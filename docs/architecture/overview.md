@@ -97,7 +97,15 @@ Everything is under `shared/src/commonMain/kotlin/com/orbit/app/`.
 `spacehome/expenses/` owns the space's Expenses destination, laid out as Tricount does: every member's balance, the
 user's own first and the only vivid one, under a line that says what a balance is; the payments that settle up the ones
 the signed-in user is in (`myPayments`; only who pays can record one, as the rules require); then the ledger, latest
-date first, with filters for all, spending (`EXPENSES`) or reimbursements (`REIMBURSEMENTS`). A ledger
+date first. The ledger combines a month (the current device-local month initially), a person (all, the signed-in
+user, or a member picked in a sheet), and the existing spending (`EXPENSES`) or reimbursement (`REIMBURSEMENTS`)
+filter. The month is centred between its arrows; labelled Person and Type groups keep their chips distinct
+when they wrap on narrow screens or with larger text. Person matching includes the payer, saved debt participants and selected zero shares in `customAllocation`;
+reimbursements therefore belong to both payer and recipient. Former members remain available by their saved names.
+`filterExpenses` uses the expense's `LocalDate`, not its creation timestamp, and preserves the ledger's order.
+These selections and the member sheet live in `SpaceExpensesUiState`, backed by the keyed component ViewModel,
+so switching tabs keeps them. Empty results keep the controls visible. Balances and Settle up always use the
+complete ledger, independently of every filter; changing a filter writes nothing. A ledger
 row (`OrbitAmountRow`) shows the title over who paid and the date, and the amount; a reimbursement reads "Bea paid Ana"
 with both faces on a tinted row, so it is not mistaken for spending.
 The shared add button opens `ExpenseRoute(spaceId)` there; selecting an entry opens the same form with its id.

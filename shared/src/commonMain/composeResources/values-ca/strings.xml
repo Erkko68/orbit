@@ -425,6 +425,12 @@
     <string name="expenses_balances_body">El que ha pagat cada membre, menys la seva part de cada despesa.</string>
     <string name="expenses_payments">Saldar comptes</string>
     <string name="expenses_ledger">Registre</string>
+    <string name="expenses_filter_person">Persona</string>
+    <string name="expenses_filter_kind">Tipus</string>
+    <string name="expenses_filter_choose_person">Tria una persona</string>
+    <string name="expenses_filter_all_kinds">Tots els tipus</string>
+    <string name="expenses_filter_member">Membre</string>
+    <string name="expenses_filters_empty">Cap moviment coincideix amb el mes i els filtres triats.</string>
     <string name="expenses_filter_empty">Encara no hi ha res d&apos;aquest tipus.</string>
     <string name="expenses_receives">Recupera</string>
     <string name="expenses_pays">Deu</string>

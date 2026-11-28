@@ -14,12 +14,19 @@ import com.orbit.app.testing.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceExpensesTabTest : ComposeTest() {
+    private fun currentDate(day: Int): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()).let {
+        LocalDate(it.year, it.month, day)
+    }
+
     @Test
     fun showsTheLedgerWithTitleTotalPayerAndDateAndOpensTheSelectedEntry() = runComposeUiTest {
         val auth = InMemoryAuthRepository()
@@ -28,7 +35,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         val id = runBlocking {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
-            ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 1240L), LocalDate(2026, 11, 4)))
+            ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 1240L), currentDate(4)))
         }
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         var opened = ""
@@ -45,7 +52,8 @@ class SpaceExpensesTabTest : ComposeTest() {
         }
         onNodeWithText(formatEuro(1240)).performScrollTo().assertIsDisplayed()
         onNodeWithText("Paid by Ana", substring = true).performScrollTo().assertIsDisplayed()
-        onNodeWithText("2026", substring = true).performScrollTo().assertIsDisplayed()
+        onAllNodesWithText(currentDate(1).year.toString(), substring = true).onLast().performScrollTo()
+            .assertIsDisplayed()
         onNodeWithText("Food").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(id, opened)
     }
@@ -59,7 +67,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
             spaces.addMember("space-1", Member("bea", "Bea", null, Role.MEMBER))
-            ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), LocalDate(2026, 11, 4)))
+            ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), currentDate(4)))
         }
         val controlled = ControlledExpenseRepository(ledger)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
@@ -79,7 +87,8 @@ class SpaceExpensesTabTest : ComposeTest() {
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
         onNode(hasText("Bea") and hasText("Settled up")).performScrollTo().assertIsDisplayed()
         onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
-        onNode(hasText("Ana paid Bea") and hasText("Reimbursement", substring = true)).performScrollTo().assertIsDisplayed()
+        onNode(hasText("Ana paid Bea") and hasText("Reimbursement", substring = true)).performScrollTo()
+            .assertIsDisplayed()
         runOnIdle {
             val entry =
                 runBlocking { ledger.observeExpenses("space-1").first().single { it.kind == ExpenseKind.SETTLEMENT } }
@@ -102,7 +111,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
             spaces.addMember("space-1", Member("bea", "Bea", null, Role.MEMBER))
-            ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), LocalDate(2026, 11, 4)))
+            ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), currentDate(4)))
         }
         val controlled = ControlledExpenseRepository(ledger).apply { failWrites = true }
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
@@ -128,10 +137,10 @@ class SpaceExpensesTabTest : ComposeTest() {
         runBlocking {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
-            ledger.add("space-1", NewExpense("Groceries", "ana", mapOf("ana" to 500L), LocalDate(2026, 11, 1)))
+            ledger.add("space-1", NewExpense("Groceries", "ana", mapOf("ana" to 500L), currentDate(1)))
             ledger.add(
                 "space-1",
-                NewExpense("Reimbursement", "ana", mapOf("ana" to 300L), LocalDate(2026, 11, 2), ExpenseKind.SETTLEMENT),
+                NewExpense("Reimbursement", "ana", mapOf("ana" to 300L), currentDate(2), ExpenseKind.SETTLEMENT),
             )
         }
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
@@ -170,7 +179,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
             spaces.addMember("space-1", Member("bea", "Bea", null, Role.MEMBER))
-            ledger.add("space-1", NewExpense("Food", "ana", mapOf("bea" to 1240L), LocalDate(2026, 11, 4)))
+            ledger.add("space-1", NewExpense("Food", "ana", mapOf("bea" to 1240L), currentDate(4)))
         }
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }

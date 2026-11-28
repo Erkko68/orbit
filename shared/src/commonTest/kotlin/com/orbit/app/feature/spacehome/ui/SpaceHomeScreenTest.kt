@@ -1,6 +1,9 @@
 package com.orbit.app.feature.spacehome.ui
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,7 +48,8 @@ class SpaceHomeScreenTest : ComposeTest() {
     private val spaces = InMemorySpaceRepository(auth)
     private val items = InMemoryItemRepository(auth)
     private val connectivity = FakeConnectivity()
-    private val viewModel = SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, connectivity)
+    private val viewModel =
+        SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, connectivity)
     private var settingsOpened = 0
 
     // The items get their view models from Koin.
@@ -150,7 +154,8 @@ class SpaceHomeScreenTest : ComposeTest() {
         onNodeWithText("No items yet").assertIsDisplayed()
         onNodeWithContentDescription("Add").assertIsDisplayed()
 
-        onNode(hasText("Expenses") and hasClickAction()).performClick().assertIsSelected()
+        onNode(hasText("Expenses") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+            .performClick().assertIsSelected()
         onNode(hasText("Ana López") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
         onNodeWithText("No expenses yet").performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("Add expense").assertIsDisplayed()
