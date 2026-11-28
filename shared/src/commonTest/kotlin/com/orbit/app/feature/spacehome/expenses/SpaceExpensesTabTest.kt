@@ -83,6 +83,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         runOnIdle { assertEquals(0, controlled.writes) }
         onNodeWithContentDescription("Mark as paid: You owe Bea").performScrollTo().performClick()
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000L) { onAllNodesWithText("Record this payment?").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Record this payment?").assertDoesNotExist()
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
         onNode(hasText("Bea") and hasText("Settled up")).performScrollTo().assertIsDisplayed()
@@ -118,6 +119,9 @@ class SpaceExpensesTabTest : ComposeTest() {
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
         onNodeWithContentDescription("Mark as paid: You owe Bea").performScrollTo().performClick()
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000L) {
+            onAllNodesWithText("Could not save the change. Try again.").fetchSemanticsNodes().isNotEmpty()
+        }
         onNodeWithText("Could not save the change. Try again.").performScrollTo().assertIsDisplayed()
         onNodeWithText("Record this payment?").assertIsDisplayed()
         runOnIdle {
@@ -125,6 +129,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             controlled.failWrites = false
         }
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000L) { onAllNodesWithText("Record this payment?").fetchSemanticsNodes().isEmpty() }
         onNodeWithText("Record this payment?").assertDoesNotExist()
         onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
     }
