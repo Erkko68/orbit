@@ -163,6 +163,9 @@
     <string name="calendar_overdue">In ritardo</string>
     <string name="calendar_day_empty_title">Niente in questo giorno</string>
     <string name="calendar_day_empty_body">Scegli un altro giorno, o aggiungi qualcosa con +.</string>
+    <string name="calendar_completed">Completate</string>
+    <string name="calendar_move_title">Sposta a un altro giorno</string>
+    <string name="calendar_move_named">Sposta %1$s a un altro giorno</string>
     <string name="role_owner">Proprietario</string>
     <string name="role_admin">Amministratore</string>
     <string name="role_member">Membro</string>

@@ -7,18 +7,22 @@ import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
+import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.agendaOf
 import com.orbit.app.domain.model.covers
 import com.orbit.app.domain.model.endOfWeek
+import com.orbit.app.domain.model.recurrenceErrors
+import com.orbit.app.domain.model.scheduleErrors
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.rolledForward
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,12 +31,15 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -64,30 +71,53 @@ class SpaceCalendarViewModel(
         .flatMapLatest { first -> items.observeAgenda(spaceId, maxOf(endOfWeek(start), first.lastOfMonth())) }
         .asLoad("Loading the calendar of $spaceId", retries)
 
+    /** The item whose day is being picked to move it. */
+    private val movingId = MutableStateFlow<String?>(null)
+
+    // What was completed on a past day decorates the day: a failed read leaves it out rather than hiding the items.
+    private val completed: Flow<List<Item>> = combine(
+        selected.flatMapLatest { day -> completionsOn(day) },
+        flow { emitAll(items.observeItems(spaceId)) }
+            .onStart { emit(emptyList()) }
+            .orOnFailure("Loading the items completed in $spaceId", emptyList()),
+    ) { done, all ->
+        val byId = all.associateBy { it.id }
+        // Shown checked, even when a recurring item went on to its next date and is open again.
+        done.distinctBy { it.itemId }.mapNotNull { completion ->
+            byId[completion.itemId]?.copy(status = ItemStatus.Done(completion.completedBy, completion.completedAt))
+        }
+    }
+
     private val picks = combine(view, month, selected, failed, submitting) { view, month, selected, failed, submitting ->
         SpaceCalendarUiState(view = view, month = month, selected = selected, failed = failed, submitting = submitting)
     }
 
-    val uiState: StateFlow<SpaceCalendarUiState> = combine(loaded, picks, members) { load, picks, members ->
-        val open = load.valueOrNull.orEmpty().filter { it.status is ItemStatus.Open }
-        val today = today()
-        val agenda = agendaOf(open, today)
-        val first = requireNotNull(picks.month)
-        val last = first.lastOfMonth()
-        fun rows(list: List<Item>) = list.map { toSpaceItem(it, members) }
-        picks.copy(
-            loading = load == Load.Loading,
-            loadFailed = load == Load.Failed,
-            today = today,
-            marked = open.flatMap { it.modules.schedule?.daysBetween(first, last).orEmpty() }.toSet(),
-            selectedItems = rows(
+    val uiState: StateFlow<SpaceCalendarUiState> =
+        combine(loaded, picks, members, completed, movingId) { load, picks, members, completed, moving ->
+            val open = load.valueOrNull.orEmpty().filter { it.status is ItemStatus.Open }
+            val today = today()
+            val agenda = agendaOf(open, today)
+            val first = requireNotNull(picks.month)
+            val last = first.lastOfMonth()
+            fun rows(list: List<Item>) = list.map { toSpaceItem(it, members) }
+            val selectedItems = rows(
                 open.filter { it.modules.schedule?.covers(requireNotNull(picks.selected)) == true }
                     .sortedWith(compareBy({ it.modules.schedule?.date }, { it.modules.schedule?.time })),
-            ),
-            overdue = rows(agenda.overdue),
-            days = agenda.days.map { CalendarDay(it.date, rows(it.items)) },
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
+            )
+            val overdue = rows(agenda.overdue)
+            val days = agenda.days.map { CalendarDay(it.date, rows(it.items)) }
+            picks.copy(
+                loading = load == Load.Loading,
+                loadFailed = load == Load.Failed,
+                today = today,
+                marked = open.flatMap { it.modules.schedule?.daysBetween(first, last).orEmpty() }.toSet(),
+                selectedItems = selectedItems,
+                overdue = overdue,
+                days = days,
+                completed = rows(completed),
+                moving = moving?.let { id -> (selectedItems + overdue + days.flatMap { it.items }).firstOrNull { it.id == id } },
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
 
     fun selectView(view: CalendarView) {
         this.view.value = view
@@ -101,22 +131,64 @@ class SpaceCalendarViewModel(
 
     fun nextMonth() = showMonth(month.value.plus(1, DateTimeUnit.MONTH))
 
+    /** Back to the current month, with today picked. */
+    fun goToToday() = showMonth(today().firstOfMonth())
+
     /** Only open items are shown, so a row's check only completes. A recurring item moves to its next date (ADR 0011). */
-    fun complete(itemId: String) {
+    fun complete(itemId: String) = write("Completing item $itemId in space $spaceId") {
+        val item = items.observeItems(spaceId).first().firstOrNull { it.id == itemId }
+        items.complete(spaceId, itemId, item?.modules?.rolledForward(today()))
+    }
+
+    /** Opens the sheet that picks the day [itemId] moves to. */
+    fun startMove(itemId: String) {
+        movingId.value = itemId
+    }
+
+    fun cancelMove() {
+        movingId.value = null
+    }
+
+    /**
+     * Moves the item being moved to [day] without opening it, its window and the time along with it. A recurring item
+     * moves only the occurrence it is on: it keeps its recurrence, and the next date counts from this one (ADR 0011).
+     */
+    fun move(day: LocalDate) {
+        val itemId = movingId.value ?: return
+        movingId.value = null
+        write("Moving item $itemId in space $spaceId to $day") {
+            val item = items.observeItems(spaceId).first().first { it.id == itemId }
+            val moved = requireNotNull(item.modules.schedule) { "Item $itemId has no day to move" }.movedTo(day)
+            require(scheduleErrors(moved).isEmpty() && recurrenceErrors(item.modules.recurrence, moved).isEmpty()) {
+                "Item $itemId cannot move to $day"
+            }
+            items.setModule(spaceId, itemId, moved)
+        }
+    }
+
+    /** One write at a time: its failure is flagged, and the next attempt clears it. */
+    private fun write(what: String, block: suspend () -> Unit) {
         if (submitting.value) return
         submitting.value = true
         failed.value = false
         viewModelScope.launch {
             try {
-                val result = attempt("Completing item $itemId in space $spaceId") {
-                    val item = items.observeItems(spaceId).first().firstOrNull { it.id == itemId }
-                    items.complete(spaceId, itemId, item?.modules?.rolledForward(today()))
-                }
-                failed.value = result.isFailure
+                failed.value = attempt(what, block).isFailure
             } finally {
                 submitting.value = false
             }
         }
+    }
+
+    /** The completions made on [day], when it is in the past: today and what comes have none to show. */
+    private fun completionsOn(day: LocalDate): Flow<List<Completion>> {
+        if (day >= today()) return flowOf(emptyList())
+        val zone = TimeZone.currentSystemDefault()
+        val end = day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        return flow { emitAll(items.observeRecentCompletions(spaceId, day.atStartOfDayIn(zone))) }
+            .map { all -> all.filter { !it.reopened && it.completedAt < end } }
+            .onStart { emit(emptyList()) }
+            .orOnFailure("Loading what was completed on $day in $spaceId", emptyList())
     }
 
     fun retry() {
@@ -136,6 +208,10 @@ private fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
 private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
 
 private fun LocalDate.lastOfMonth() = firstOfMonth().plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+
+/** The schedule on [day]: a window keeps its length, and the time and the duration stay. */
+private fun Schedule.movedTo(day: LocalDate) =
+    copy(date = day, endDate = endDate?.plus(date.daysUntil(day), DateTimeUnit.DAY))
 
 /** The days the schedule covers between [first] and [last]. */
 private fun Schedule.daysBetween(first: LocalDate, last: LocalDate): List<LocalDate> {

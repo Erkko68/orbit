@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -1163,6 +1164,40 @@ class ItemViewModelTest {
         model.onTitleChange("Rent")
         model.create()
         assertEquals(planned, items.observeItems("space-1").first().single().modules.cost)
+    }
+
+    @Test
+    fun aNewItemMadeFromADayOfCalendarStartsOnItAndKeepsItOnCreate() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val model = loadedModel("")
+
+        model.startOn(monday)
+        assertEquals(Schedule(monday), model.uiState.value.schedule)
+        model.onTitleChange("Dentist")
+        model.create()
+
+        assertEquals(Schedule(monday), items.observeItems("space-1").first().single().modules.schedule)
+    }
+
+    @Test
+    fun theDayOfCalendarIsTakenOnceAndNeverOverADateTheUserPicked() = runTest {
+        val model = loadedModel("")
+
+        model.startOn(monday)
+        model.removeSchedule()
+        model.startOn(monday.plus(1, DateTimeUnit.DAY))
+
+        assertNull(model.uiState.value.schedule)
+    }
+
+    @Test
+    fun aWrittenItemIgnoresTheDayOfCalendar() = runTest {
+        val id = createItem()
+        val model = loadedModel(id)
+
+        model.startOn(monday)
+
+        assertNull(model.uiState.value.schedule)
     }
 
     private suspend fun storedStatusIn(repository: ItemRepository, id: String) =

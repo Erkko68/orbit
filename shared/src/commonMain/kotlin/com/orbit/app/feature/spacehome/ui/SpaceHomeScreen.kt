@@ -26,6 +26,7 @@ import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.calendar.SpaceCalendarTab
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesTab
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
+import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
 import orbit.shared.generated.resources.assistant_offline
@@ -52,7 +53,7 @@ import org.koin.core.parameter.parametersOf
  * and its destinations in the bottom bar. Beside the name the members' faces and a settings button open the space's
  * settings through [onOpenSettings]. Calendar says where the user stands, with the month or the agenda under it. Tasks has the items, and
  * Expenses has the ledger. The components load themselves. The add button opens an expense on Expenses; elsewhere it opens a menu: a new item
- * by hand, or the assistant through [onOpenAssistant]. The account avatar calls [onOpenAccount].
+ * by hand, which starts on the day picked in Calendar's month, or the assistant through [onOpenAssistant]. The account avatar calls [onOpenAccount].
  */
 @Composable
 fun SpaceHomeScreen(
@@ -60,7 +61,7 @@ fun SpaceHomeScreen(
     onBack: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenItem: (String) -> Unit,
-    onNewItem: () -> Unit,
+    onNewItem: (LocalDate?) -> Unit,
     onOpenAssistant: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenExpense: (String) -> Unit = {},
@@ -105,7 +106,11 @@ fun SpaceHomeScreen(
                     contentDescription = stringResource(Res.string.space_new_item),
                     closeDescription = stringResource(Res.string.close),
                     actions = listOf(
-                        OrbitAddMenuAction(stringResource(Res.string.space_new_task), Res.drawable.ic_task, onNewItem),
+                        OrbitAddMenuAction(
+                            label = stringResource(Res.string.space_new_task),
+                            icon = Res.drawable.ic_task,
+                            onClick = { onNewItem(state.newItemDay) },
+                        ),
                         OrbitAddMenuAction(
                             label = stringResource(Res.string.space_assistant),
                             icon = Res.drawable.ic_sparkle,
@@ -128,7 +133,7 @@ fun SpaceHomeScreen(
                     datum = state.today?.let { dateLabel(it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SpaceCalendarTab(spaceId, onOpenItem, Modifier.fillMaxWidth())
+                SpaceCalendarTab(spaceId, onOpenItem, viewModel::pickDay, Modifier.fillMaxWidth())
             }
 
             SpaceHomeTab.TASKS -> SpaceItemsTab(spaceId, onOpenItem, Modifier.fillMaxWidth())

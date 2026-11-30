@@ -85,6 +85,9 @@ class ItemViewModel(
 
     /** The modules of the new item, until it is created. */
     private val draft = MutableStateFlow(proposal?.modules ?: ItemModules())
+
+    /** The day Calendar started a new item on was taken: coming back to the screen does not take it again. */
+    private var startedOn = false
     private val retries = Channel<Unit>(Channel.CONFLATED)
 
     private val item: Flow<Load<Item?>> = if (isNew) {
@@ -195,6 +198,16 @@ class ItemViewModel(
             if (state.removingEffort) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
             else items.setModule(spaceId, itemId, effort)
         }
+    }
+
+    /**
+     * A new item made from a day of Calendar starts on it: its schedule, kept with the rest of it until Create (#332).
+     * Only once, and never over a date the user already gave it.
+     */
+    fun startOn(day: LocalDate) {
+        if (!isNew || proposing || startedOn) return
+        startedOn = true
+        draft.update { if (it.schedule == null) it.with(Schedule(day)) else it }
     }
 
     /** A new item's cost, planned on the expense screen: kept with the rest of it until Create (#300). */

@@ -12,12 +12,18 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+
+/** Pixels a test swipe travels: well past, and well short of, the distance that turns the page. */
+private const val LONG_SWIPE = 400f
+private const val SHORT_SWIPE = 10f
 
 @OptIn(ExperimentalTestApi::class)
 class OrbitMonthTest : ComposeTest() {
@@ -57,5 +63,57 @@ class OrbitMonthTest : ComposeTest() {
         onNodeWithContentDescription("Previous month").performClick()
         onNodeWithContentDescription("Previous month").performClick()
         assertEquals(-1, moves)
+    }
+
+    @Test
+    fun swipingTheMonthTurnsThePageAsTheArrowsDo() = runComposeUiTest {
+        var moves = 0
+        setContent {
+            OrbitTheme {
+                OrbitMonth(
+                    month = LocalDate(2026, 11, 1),
+                    today = null,
+                    selected = null,
+                    marked = emptySet(),
+                    markedLabel = "Has items",
+                    onSelect = {},
+                    previousLabel = "Previous month",
+                    onPrevious = { moves-- },
+                    nextLabel = "Next month",
+                    onNext = { moves++ },
+                )
+            }
+        }
+
+        // A swipe much longer than the day it starts on, in either direction.
+        onNodeWithText("15").performTouchInput { swipe(center, center.copy(x = center.x - LONG_SWIPE)) }
+        assertEquals(1, moves)
+        onNodeWithText("15").performTouchInput { swipe(center, center.copy(x = center.x + LONG_SWIPE)) }
+        onNodeWithText("15").performTouchInput { swipe(center, center.copy(x = center.x + LONG_SWIPE)) }
+        assertEquals(-1, moves)
+    }
+
+    @Test
+    fun aShortDragDoesNotTurnThePage() = runComposeUiTest {
+        var moves = 0
+        setContent {
+            OrbitTheme {
+                OrbitMonth(
+                    month = LocalDate(2026, 11, 1),
+                    today = null,
+                    selected = null,
+                    marked = emptySet(),
+                    markedLabel = "Has items",
+                    onSelect = {},
+                    previousLabel = "Previous month",
+                    onPrevious = { moves-- },
+                    nextLabel = "Next month",
+                    onNext = { moves++ },
+                )
+            }
+        }
+
+        onNodeWithText("15").performTouchInput { swipe(center, center.copy(x = center.x - SHORT_SWIPE)) }
+        assertEquals(0, moves)
     }
 }
