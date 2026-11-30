@@ -5,8 +5,10 @@ import com.orbit.app.core.network.IosConnectivity
 import com.orbit.app.core.notification.foregroundNotifications
 import com.orbit.app.core.notification.IosNotificationAccess
 import com.orbit.app.core.notification.IosNotificationScheduler
+import com.orbit.app.core.notification.IosPushTopics
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
+import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.share.IosTextSharer
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.core.speech.Dictation
@@ -22,6 +24,7 @@ actual val platformModule = module {
     single<TextSharer> { IosTextSharer() }
     single<NotificationScheduler> { IosNotificationScheduler() }
     single<NotificationAccess> { IosNotificationAccess() }
+    single<PushTopics> { IosPushTopics() }
     single<Dictation> { IosDictation() }
     single<Connectivity> { IosConnectivity() }
 }

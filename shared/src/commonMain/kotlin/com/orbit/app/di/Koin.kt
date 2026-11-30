@@ -2,7 +2,9 @@ package com.orbit.app.di
 
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.PlanDraft
+import com.orbit.app.core.notification.ReceivedChanges
 import com.orbit.app.core.notification.ReminderSync
+import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.core.notification.permission.NotificationPermissionViewModel
 import com.orbit.app.data.repository.FirebaseAuthRepository
 import com.orbit.app.data.repository.FirestoreActivityRepository
@@ -11,6 +13,7 @@ import com.orbit.app.data.repository.FirestoreInvitationRepository
 import com.orbit.app.data.repository.FirestoreItemRepository
 import com.orbit.app.data.repository.FirestorePlanRepository
 import com.orbit.app.data.repository.FirestoreSpaceRepository
+import com.orbit.app.data.repository.ItemChangePush
 import com.orbit.app.data.repository.ServerAssistantRepository
 import com.orbit.app.data.repository.SettingsLastSpaceRepository
 import com.orbit.app.domain.repository.ActivityRepository
@@ -91,6 +94,9 @@ val dataModule = module {
     single { Settings() }
     singleOf(::SettingsLastSpaceRepository) bind LastSpaceRepository::class
     singleOf(::ReminderSync)
+    single { ItemChangePush(HttpClient(), get()) }
+    singleOf(::SpaceTopicSync)
+    singleOf(::ReceivedChanges)
 }
 
 val featureModule = module {

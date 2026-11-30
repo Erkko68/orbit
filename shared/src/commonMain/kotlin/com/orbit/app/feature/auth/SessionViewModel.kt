@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.attempt
 import com.orbit.app.core.notification.ReminderSync
+import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.LastSpaceRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -19,16 +20,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
-/** Backs the auth gate, decides where the app starts, and keeps the phone's reminders in step while the app runs. */
+/**
+ * Backs the auth gate, decides where the app starts, and keeps the phone's reminders and push topics in step while the
+ * app runs.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionViewModel(
     auth: AuthRepository,
     private val spaces: SpaceRepository,
     private val lastSpace: LastSpaceRepository,
     reminders: ReminderSync,
+    topics: SpaceTopicSync,
 ) : ViewModel() {
     init {
         viewModelScope.launch { reminders.run() }
+        viewModelScope.launch { topics.run() }
     }
 
     /**

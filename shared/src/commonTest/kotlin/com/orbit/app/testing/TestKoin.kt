@@ -3,7 +3,9 @@ package com.orbit.app.testing
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
+import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.notification.ReminderSync
+import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.domain.repository.ActivityRepository
@@ -63,7 +65,9 @@ internal fun startTestKoin(
             single { notifications }
             single { scheduler }
             single { settings }
+            single<PushTopics> { RecordingPushTopics() }
             singleOf(::ReminderSync)
+            singleOf(::SpaceTopicSync)
         },
         featureModule,
     )

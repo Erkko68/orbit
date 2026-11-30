@@ -311,6 +311,7 @@
     <string name="notification_permission_body">Orbit can only remind you if it may send notifications. Turn them on in the settings.</string>
     <string name="notification_permission_open_settings">Open settings</string>
     <string name="notification_permission_not_now">Not now</string>
+    <string name="notification_item_completed">%1$s completed %2$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictate</string>
     <string name="dictation_stop">Stop dictating</string>
