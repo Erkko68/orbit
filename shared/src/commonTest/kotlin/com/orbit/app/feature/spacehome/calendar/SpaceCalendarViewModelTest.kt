@@ -268,6 +268,23 @@ class SpaceCalendarViewModelTest {
     }
 
     @Test
+    fun repeatedTapsWhileACompletionIsPendingWriteOnlyOnce() = runTest {
+        val id = space()
+        recurring(id, "Bins", today, Recurrence.Days(1))
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val controlled = ControlledItemRepository(items).apply { beforeWrite = { release.await() } }
+        val vm = SpaceCalendarViewModel(id, controlled, spaces)
+        watch(vm)
+        val key = vm.uiState.value.selectedItems.single().key
+        vm.complete(key)
+        assertTrue(vm.uiState.value.submitting)
+        vm.complete(key)
+        assertEquals(listOf("complete"), controlled.writes)
+        release.complete(Unit)
+        assertFalse(vm.uiState.value.submitting)
+    }
+
+    @Test
     fun completionRechecksTheOccurrenceAfterTheRowWasDrawn() = runTest {
         val id = space()
         recurring(id, "Bins", today, Recurrence.Days(1))
