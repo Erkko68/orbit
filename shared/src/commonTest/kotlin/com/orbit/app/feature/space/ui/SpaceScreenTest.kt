@@ -39,6 +39,7 @@ class SpaceScreenTest : ComposeTest() {
         val viewModel = SpaceViewModel(InMemorySpaceRepository(auth), auth, PendingInvitation(), FakeConnectivity())
         var assistantOpened = 0
         var manualOpened = 0
+        var templatesOpened = 0
         setContent {
             OrbitTheme {
                 SpaceScreen(
@@ -46,6 +47,7 @@ class SpaceScreenTest : ComposeTest() {
                     onOpenAccount = {},
                     onNewSpace = { manualOpened++ },
                     onOpenAssistant = { assistantOpened++ },
+                    onOpenTemplates = { templatesOpened++ },
                     viewModel = viewModel
                 )
             }
@@ -55,6 +57,8 @@ class SpaceScreenTest : ComposeTest() {
         onNodeWithContentDescription("New space").assertIsDisplayed()
         onNodeWithText("Set up with the assistant").performScrollTo().performClick()
         assertEquals(1, assistantOpened)
+        onNodeWithText("Start from a template").performScrollTo().performClick()
+        assertEquals(1, templatesOpened)
         onNodeWithText("New space").performScrollTo().performClick()
         assertEquals(1, manualOpened)
     }
@@ -72,6 +76,7 @@ class SpaceScreenTest : ComposeTest() {
                     onOpenAccount = {},
                     onNewSpace = { manualOpened++ },
                     onOpenAssistant = { assistantOpened++ },
+                    onOpenTemplates = {},
                     viewModel = viewModel,
                 )
             }
@@ -106,6 +111,7 @@ class SpaceScreenTest : ComposeTest() {
                     onOpenAccount = {},
                     onNewSpace = {},
                     onOpenAssistant = {},
+                    onOpenTemplates = {},
                     viewModel = viewModel
                 )
             }
@@ -132,6 +138,7 @@ class SpaceScreenTest : ComposeTest() {
                     onOpenAccount = {},
                     onNewSpace = { asked++ },
                     onOpenAssistant = {},
+                    onOpenTemplates = {},
                     viewModel = viewModel
                 )
             }
@@ -164,6 +171,7 @@ class SpaceScreenTest : ComposeTest() {
                     onOpenAccount = {},
                     onNewSpace = {},
                     onOpenAssistant = {},
+                    onOpenTemplates = {},
                     viewModel = viewModel
                 )
             }

@@ -39,6 +39,7 @@ import orbit.shared.generated.resources.spaces_loading
 import orbit.shared.generated.resources.spaces_new
 import orbit.shared.generated.resources.spaces_section
 import orbit.shared.generated.resources.spaces_setup_assistant
+import orbit.shared.generated.resources.spaces_setup_template
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -52,6 +53,7 @@ fun SpaceScreen(
     onOpenAccount: () -> Unit,
     onNewSpace: () -> Unit,
     onOpenAssistant: () -> Unit,
+    onOpenTemplates: () -> Unit,
     viewModel: SpaceViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -106,6 +108,11 @@ fun SpaceScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    OrbitTonalButton(
+                        stringResource(Res.string.spaces_setup_template),
+                        onOpenTemplates,
+                        Modifier.fillMaxWidth(),
+                    )
                     // Creating by hand and joining are both on the New space screen: one way there.
                     OrbitTonalButton(stringResource(Res.string.spaces_new), onNewSpace, Modifier.fillMaxWidth())
                 }

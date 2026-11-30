@@ -16,6 +16,7 @@ import com.orbit.app.feature.account.ui.AccountScreen
 import com.orbit.app.feature.activity.ui.ActivityScreen
 import com.orbit.app.feature.assistant.ui.InterviewScreen
 import com.orbit.app.feature.planreview.ui.PlanReviewScreen
+import com.orbit.app.feature.spacetemplate.ui.SpaceTemplateScreen
 import com.orbit.app.feature.auth.SessionStart
 import com.orbit.app.feature.auth.SessionViewModel
 import com.orbit.app.feature.auth.ui.CreateAccountScreen
@@ -66,6 +67,16 @@ fun OrbitNavHost(
                     onOpenAccount = { navController.navigate(AccountRoute) },
                     onNewSpace = { navController.navigate(NewSpaceRoute) { launchSingleTop = true } },
                     onOpenAssistant = { navController.navigate(InterviewRoute()) { launchSingleTop = true } },
+                    onOpenTemplates = { navController.navigate(TemplatesRoute) { launchSingleTop = true } },
+                )
+            }
+            composable<TemplatesRoute> {
+                SpaceTemplateScreen(
+                    onBack = { navController.popBackStack() },
+                    // The board takes the template's place, as it does the assistant's chat.
+                    onPlanReady = {
+                        navController.navigate(PlanReviewRoute("")) { popUpTo<TemplatesRoute> { inclusive = true } }
+                    },
                 )
             }
             composable<NewSpaceRoute> {
