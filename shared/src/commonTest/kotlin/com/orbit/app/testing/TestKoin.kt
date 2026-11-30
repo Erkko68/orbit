@@ -6,6 +6,7 @@ import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.ReminderSync
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.core.speech.Dictation
+import com.orbit.app.domain.repository.ActivityRepository
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.testing.InMemoryInvitationRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -40,6 +41,7 @@ internal fun startTestKoin(
     expenses: ExpenseRepository = InMemoryExpenseRepository(auth),
     plans: PlanRepository = InMemoryPlanRepository(spaces, items),
     connectivity: Connectivity = FakeConnectivity(),
+    activity: ActivityRepository = InMemoryActivityRepository(),
     notifications: NotificationAccess = FakeNotificationAccess(),
     scheduler: NotificationScheduler = RecordingNotificationScheduler(),
     settings: Settings = MapSettings(),
@@ -57,6 +59,7 @@ internal fun startTestKoin(
             single { expenses }
             single { plans }
             single { connectivity }
+            single { activity }
             single { notifications }
             single { scheduler }
             single { settings }
