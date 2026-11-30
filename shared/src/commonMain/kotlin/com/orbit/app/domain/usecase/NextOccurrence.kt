@@ -1,5 +1,6 @@
 package com.orbit.app.domain.usecase
 
+import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Schedule
@@ -37,6 +38,28 @@ fun ItemModules.rolledForward(today: LocalDate): Schedule? {
     val schedule = schedule ?: return null
     val recurrence = recurrence ?: return null
     return nextOccurrence(schedule, recurrence, maxOf(schedule.date, today))
+}
+
+/**
+ * The versions of this item whose scheduled windows overlap [first] through [last]. A recurring item keeps one
+ * stored schedule (ADR 0011), so Calendar projects the later occurrences without writing extra items.
+ */
+fun Item.occurrencesBetween(first: LocalDate, last: LocalDate): List<Item> {
+    if (first > last) return emptyList()
+    val schedule = modules.schedule ?: return emptyList()
+    val recurrence = modules.recurrence
+        ?: return listOf(this).filter { schedule.deadline >= first && schedule.date <= last }
+    val occurrences = mutableListOf<Item>()
+    // Seek from the original anchor, including windows that started before the requested interval.
+    val earliestStart = first.minus(schedule.date.daysUntil(schedule.deadline), DateTimeUnit.DAY)
+    var occurrence: Schedule? = if (schedule.deadline >= first) schedule else {
+        nextOccurrence(schedule, recurrence, earliestStart.minus(1, DateTimeUnit.DAY))
+    }
+    while (occurrence != null && occurrence.date <= last) {
+        if (occurrence.deadline >= first) occurrences += copy(modules = modules.copy(schedule = occurrence))
+        occurrence = nextOccurrence(occurrence, recurrence, occurrence.date)
+    }
+    return occurrences
 }
 
 private fun nextDay(anchor: LocalDate, every: Int, start: LocalDate): LocalDate {

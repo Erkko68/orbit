@@ -24,9 +24,9 @@ data class SpaceCalendarUiState(
     /** The days of [month] that have open items. */
     val marked: Set<LocalDate> = emptySet(),
     /** The open items on [selected]. */
-    val selectedItems: List<SpaceItem> = emptyList(),
+    val selectedItems: List<CalendarOccurrence> = emptyList(),
     /** The list: what is overdue, then each day to the end of the week that has something. */
-    val overdue: List<SpaceItem> = emptyList(),
+    val overdue: List<CalendarOccurrence> = emptyList(),
     val days: List<CalendarDay> = emptyList(),
     /** Completing an item failed. Cleared by the next attempt. */
     val failed: Boolean = false,
@@ -36,7 +36,12 @@ data class SpaceCalendarUiState(
     val agendaEmpty: Boolean get() = overdue.isEmpty() && days.isEmpty()
 }
 
-data class CalendarDay(val date: LocalDate, val items: List<SpaceItem>)
+data class CalendarDay(val date: LocalDate, val items: List<CalendarOccurrence>)
+
+/** A projection has its own row key; navigation still opens the stored item. */
+data class CalendarOccurrence(val item: SpaceItem, val date: LocalDate, val canComplete: Boolean) {
+    val key: String get() = "${item.id}-$date"
+}
 
 /** How Calendar shows the items. */
 enum class CalendarView(val label: StringResource, val icon: DrawableResource) {
