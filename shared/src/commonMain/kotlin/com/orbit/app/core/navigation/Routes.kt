@@ -40,6 +40,10 @@ data class MemberRoute(val spaceId: String, val userId: String)
 @Serializable
 data class InterviewRoute(val spaceId: String = "")
 
+/** The templates a new space can start from (#105). */
+@Serializable
+data object TemplatesRoute
+
 /** The review board of the plan the interview proposed (#75), for [spaceId] or, when it is empty, a new space. */
 @Serializable
 data class PlanReviewRoute(val spaceId: String)

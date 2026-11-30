@@ -40,6 +40,7 @@ import com.orbit.app.feature.member.fairness.FairnessViewModel
 import com.orbit.app.feature.newspace.NewSpaceViewModel
 import com.orbit.app.feature.planreview.PlanReviewViewModel
 import com.orbit.app.feature.space.SpaceViewModel
+import com.orbit.app.feature.spacetemplate.SpaceTemplateViewModel
 import com.orbit.app.feature.space.card.SpaceCardViewModel
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.calendar.SpaceCalendarViewModel
@@ -100,6 +101,7 @@ val featureModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::InterviewViewModel)
     viewModelOf(::PlanReviewViewModel)
+    viewModelOf(::SpaceTemplateViewModel)
     viewModelOf(::DictationViewModel)
     viewModelOf(::AiConsentViewModel)
     viewModelOf(::SessionViewModel)
