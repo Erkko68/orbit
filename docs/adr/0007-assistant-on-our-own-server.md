@@ -1,6 +1,6 @@
 # ADR 0007: The assistant runs on our own server, next to its model
 
-- Status: Accepted, amended by #297 (Gemma only, no Gemini fallback)
+- Status: Accepted, amended by #297 (Gemma only, no Gemini fallback) and [ADR 0019](0019-item-changes-pushed-through-fcm-topics.md) (it also pushes item changes, and installs `cryptography`)
 - Date: 2026-11-03
 - Issue: #258 (follows #43)
 

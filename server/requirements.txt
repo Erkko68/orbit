@@ -1,0 +1,2 @@
+# What the server runs with (ADR 0019). Pinned: updated on purpose, like the app's dependencies.
+cryptography==50.0.2
