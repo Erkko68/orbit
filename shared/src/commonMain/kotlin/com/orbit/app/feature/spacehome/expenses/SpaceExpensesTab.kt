@@ -2,7 +2,7 @@ package com.orbit.app.feature.spacehome.expenses
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +22,9 @@ import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitFilterChip
+import com.orbit.app.core.designsystem.component.OrbitCheck
+import com.orbit.app.core.designsystem.component.OrbitGroupRow
+import com.orbit.app.core.designsystem.component.OrbitMonthSelector
 import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
@@ -31,6 +34,7 @@ import com.orbit.app.core.designsystem.component.OrbitTransferRow
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatDate
+import com.orbit.app.core.formatMonth
 import com.orbit.app.core.formatEuro
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
@@ -66,11 +70,13 @@ internal fun SpaceExpensesTab(
             else -> {
                 Balances(state)
                 SettleUp(state, viewModel::requestSettlement)
-                Ledger(state, viewModel::selectFilter, onOpenExpense)
+                Ledger(state, viewModel, onOpenExpense)
             }
         }
     }
     if (state.pendingPayment != null) SettlementConfirmation(state, viewModel)
+    // Keep the page's loading/error and retry reachable if a read fails while the picker is open.
+    if (state.pickingMember && !state.loading && !state.loadFailed) MemberFilterSheet(state, viewModel)
 }
 
 @Composable
@@ -167,8 +173,46 @@ private fun SettleUp(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) 
 }
 
 @Composable
-private fun Ledger(state: SpaceExpensesUiState, onFilter: (ExpenseFilter) -> Unit, onOpenExpense: (String) -> Unit) {
+private fun Ledger(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel, onOpenExpense: (String) -> Unit) {
     OrbitSectionHeader(stringResource(Res.string.expenses_ledger), Modifier.fillMaxWidth())
+    OrbitMonthSelector(
+        title = formatMonth(state.month, Locale.current.toLanguageTag()),
+        previousLabel = stringResource(Res.string.calendar_previous_month),
+        onPrevious = viewModel::previousMonth,
+        nextLabel = stringResource(Res.string.calendar_next_month),
+        onNext = viewModel::nextMonth,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+        Text(stringResource(Res.string.expenses_filter_person), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+            OrbitFilterChip(
+                stringResource(Res.string.filter_all),
+                state.memberFilter == ExpenseMemberFilter.All,
+                viewModel::selectAllMembers
+            )
+            OrbitFilterChip(
+                stringResource(Res.string.filter_mine),
+                state.memberFilter == ExpenseMemberFilter.Mine,
+                viewModel::selectMine
+            )
+            OrbitFilterChip(
+                state.selectedMemberName ?: stringResource(Res.string.expenses_filter_choose_person),
+                state.memberFilter is ExpenseMemberFilter.Member,
+                viewModel::openMemberPicker,
+                icon = Res.drawable.ic_expand_more,
+            )
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+        Text(stringResource(Res.string.expenses_filter_kind), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+            for (filter in ExpenseFilter.entries) {
+                val label = if (filter == ExpenseFilter.ALL) Res.string.expenses_filter_all_kinds else filter.label
+                OrbitFilterChip(stringResource(label), filter == state.filter, { viewModel.selectFilter(filter) })
+            }
+        }
+    }
     if (state.entries.isEmpty()) {
         OrbitEmptyState(
             stringResource(Res.string.expenses_empty_title),
@@ -177,19 +221,49 @@ private fun Ledger(state: SpaceExpensesUiState, onFilter: (ExpenseFilter) -> Uni
         )
         return
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
-        for (filter in ExpenseFilter.entries) {
-            OrbitFilterChip(stringResource(filter.label), filter == state.filter, { onFilter(filter) })
-        }
-    }
     if (state.shownEntries.isEmpty()) {
         Text(
-            stringResource(Res.string.expenses_filter_empty),
+            stringResource(Res.string.expenses_filters_empty),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        OrbitGroup(state.shownEntries, key = { it.id }, Modifier.fillMaxWidth()) { entry -> LedgerRow(entry, state, onOpenExpense) }
+        OrbitGroup(state.shownEntries, key = { it.id }, Modifier.fillMaxWidth()) { entry ->
+            LedgerRow(
+                entry,
+                state,
+                onOpenExpense
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemberFilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel) {
+    OrbitSheet(
+        title = stringResource(Res.string.expenses_filter_member),
+        closeDescription = stringResource(Res.string.close),
+        onDismiss = viewModel::dismissMemberPicker,
+    ) {
+        OrbitGroup(state.filterMembers, key = { it.id }, Modifier.fillMaxWidth()) { person ->
+            OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectMember(person.id) }) {
+                val face = person.face()
+                OrbitAvatar(
+                    face.initials,
+                    face.color,
+                    photoUrl = face.photoUrl,
+                    shape = face.shape,
+                    size = OrbitAvatarSize.Medium
+                )
+                Text(person.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                OrbitCheck(
+                    state.memberFilter == ExpenseMemberFilter.Member(person.id),
+                    { viewModel.selectMember(person.id) },
+                    person.name,
+                    compact = true,
+                )
+            }
+        }
     }
 }
 
@@ -252,7 +326,8 @@ private fun SettlementConfirmation(state: SpaceExpensesUiState, viewModel: Space
 @Composable
 private fun paymentLabel(payment: SuggestedPayment, state: SpaceExpensesUiState): AnnotatedString {
     val amount = formatEuro(payment.cents)
-    val text = stringResource(Res.string.expenses_payment, state.name(payment.paidBy), amount, state.name(payment.paidTo))
+    val text =
+        stringResource(Res.string.expenses_payment, state.name(payment.paidBy), amount, state.name(payment.paidTo))
     val amountStart = text.indexOf(amount)
     val style = OrbitTheme.data.large.toSpanStyle()
     return buildAnnotatedString {

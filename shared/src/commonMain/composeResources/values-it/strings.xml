@@ -425,6 +425,12 @@
     <string name="expenses_balances_body">Quanto ha pagato ogni membro, meno la sua parte di ogni spesa.</string>
     <string name="expenses_payments">Salda i conti</string>
     <string name="expenses_ledger">Registro</string>
+    <string name="expenses_filter_person">Persona</string>
+    <string name="expenses_filter_kind">Tipo</string>
+    <string name="expenses_filter_choose_person">Scegli persona</string>
+    <string name="expenses_filter_all_kinds">Tutti i tipi</string>
+    <string name="expenses_filter_member">Membro</string>
+    <string name="expenses_filters_empty">Nessun movimento corrisponde al mese e ai filtri scelti.</string>
     <string name="expenses_filter_empty">Ancora niente di questo tipo.</string>
     <string name="expenses_receives">Deve ricevere</string>
     <string name="expenses_pays">Deve dare</string>

@@ -425,6 +425,12 @@
     <string name="expenses_balances_body">What each member paid, minus their share of every expense.</string>
     <string name="expenses_payments">Settle up</string>
     <string name="expenses_ledger">Ledger</string>
+    <string name="expenses_filter_person">Person</string>
+    <string name="expenses_filter_kind">Type</string>
+    <string name="expenses_filter_choose_person">Choose person</string>
+    <string name="expenses_filter_all_kinds">All kinds</string>
+    <string name="expenses_filter_member">Member</string>
+    <string name="expenses_filters_empty">No entries match this month and these filters.</string>
     <string name="expenses_filter_empty">Nothing of this kind yet.</string>
     <string name="expenses_receives">Gets back</string>
     <string name="expenses_pays">Owes</string>

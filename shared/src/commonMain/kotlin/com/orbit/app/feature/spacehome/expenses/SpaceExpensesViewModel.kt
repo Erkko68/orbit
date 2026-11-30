@@ -18,14 +18,20 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.calculateBalances
+import com.orbit.app.domain.usecase.filterExpenses
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.expenses_settlement_title
@@ -49,11 +55,28 @@ data class SpaceExpensesUiState(
     val submitting: Boolean = false,
     val failed: Boolean = false,
     val filter: ExpenseFilter = ExpenseFilter.ALL,
+    val month: LocalDate = currentMonth(),
+    val memberFilter: ExpenseMemberFilter = ExpenseMemberFilter.All,
+    val pickingMember: Boolean = false,
 ) {
     fun name(id: String): String = faces[id]?.name ?: id
 
-    /** The ledger's entries that pass [filter]. */
-    val shownEntries: List<Expense> get() = entries.filter(filter.matches)
+    private val filteredMemberId: String?
+        get() = when (val selected = memberFilter) {
+            ExpenseMemberFilter.All -> null
+            ExpenseMemberFilter.Mine -> me
+            is ExpenseMemberFilter.Member -> selected.id
+        }
+
+    val selectedMemberName: String?
+        get() = (memberFilter as? ExpenseMemberFilter.Member)?.let { name(it.id) }
+
+    /** All three filters affect the ledger alone, never balances or settlement proposals. */
+    val shownEntries: List<Expense>
+        get() = if (memberFilter == ExpenseMemberFilter.Mine && me == null) emptyList() else
+            filterExpenses(entries, month, filteredMemberId).filter(filter.matches)
+
+    val filterMembers: List<ItemFace> get() = faces.values.sortedWith(compareBy({ it.name }, { it.id }))
 
     /** Every member's balance, the user's own first. */
     val balanceRows: List<MemberBalance> get() = balances.members.sortedByDescending { it.memberId == me }
@@ -67,6 +90,23 @@ data class SpaceExpensesUiState(
 
     val canConfirm: Boolean
         get() = pendingPayment != null && pendingPayment.paidBy == me && pendingPayment in balances.payments && !loading && !loadFailed && !submitting
+}
+
+sealed interface ExpenseMemberFilter {
+    data object All : ExpenseMemberFilter
+    data object Mine : ExpenseMemberFilter
+    data class Member(val id: String) : ExpenseMemberFilter
+}
+
+private data class LedgerFilters(
+    val kind: ExpenseFilter = ExpenseFilter.ALL,
+    val month: LocalDate = currentMonth(),
+    val member: ExpenseMemberFilter = ExpenseMemberFilter.All,
+    val pickingMember: Boolean = false,
+)
+
+private fun currentMonth(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()).let {
+    LocalDate(it.year, it.month, 1)
 }
 
 /** The filters over the ledger: spending, or the reimbursements recorded through Settle up. */
@@ -94,7 +134,7 @@ class SpaceExpensesViewModel(
 ) : ViewModel() {
     private val retries = Channel<Unit>(Channel.CONFLATED)
     private val settlement = MutableStateFlow(SettlementState())
-    private val filter = MutableStateFlow(ExpenseFilter.ALL)
+    private val filters = MutableStateFlow(LedgerFilters())
     private val loaded = combine(
         expenses.observeExpenses(spaceId),
         spaces.observeMembers(spaceId),
@@ -115,19 +155,51 @@ class SpaceExpensesViewModel(
         )
     }.asLoad("Loading the ledger of $spaceId", retries)
 
-    val uiState = combine(loaded, settlement, filter) { load, selected, filter ->
+    val uiState = combine(loaded, settlement, filters) { load, selected, filters ->
         val state =
             load.valueOrNull ?: SpaceExpensesUiState(loading = load == Load.Loading, loadFailed = load == Load.Failed)
         state.copy(
             pendingPayment = selected.payment,
             submitting = selected.submitting,
             failed = selected.failed,
-            filter = filter,
+            filter = filters.kind,
+            month = filters.month,
+            memberFilter = filters.member,
+            pickingMember = filters.pickingMember,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceExpensesUiState())
 
     fun selectFilter(filter: ExpenseFilter) {
-        this.filter.value = filter
+        filters.update { it.copy(kind = filter) }
+    }
+
+    fun selectAllMembers() {
+        filters.update { it.copy(member = ExpenseMemberFilter.All) }
+    }
+
+    fun selectMine() {
+        filters.update { it.copy(member = ExpenseMemberFilter.Mine) }
+    }
+
+    fun openMemberPicker() {
+        filters.update { it.copy(pickingMember = true) }
+    }
+
+    fun dismissMemberPicker() {
+        filters.update { it.copy(pickingMember = false) }
+    }
+
+    fun selectMember(id: String) {
+        if (id !in uiState.value.faces) return
+        filters.update { it.copy(member = ExpenseMemberFilter.Member(id), pickingMember = false) }
+    }
+
+    fun previousMonth() {
+        filters.update { it.copy(month = it.month.minus(1, DateTimeUnit.MONTH)) }
+    }
+
+    fun nextMonth() {
+        filters.update { it.copy(month = it.month.plus(1, DateTimeUnit.MONTH)) }
     }
 
     fun retry() {
