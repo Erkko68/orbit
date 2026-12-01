@@ -415,8 +415,8 @@
     <string name="activity_by_assistant">%1$s · amb l&apos;assistent</string>
     <string name="activity_undo">Desfés</string>
     <string name="activity_undo_failed">No s&apos;ha pogut desfer. Torna-ho a provar.</string>
-    <string name="activity_undo_too_old">No es pot desfer: va ser fa més de 24 hores</string>
     <string name="activity_undo_changed_since">No es pot desfer: ha canviat després</string>
+    <string name="activity_undo_moved_on">No es pot desfer: ja ha passat a la seva propera data</string>
     <string name="activity_undo_not_allowed">No es pot desfer: només qui ho va afegir o un admin ho pot eliminar</string>
     <string name="activity_undo_nothing_kept">No es pot desfer: no s&apos;ha desat res per restaurar</string>
     <string name="activity_undo_plan">Desfés tot el pla</string>

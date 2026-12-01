@@ -9,6 +9,7 @@ import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Activity
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.repository.ActivityRepository
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -55,18 +56,22 @@ class ActivityViewModel(
     private val retries = Channel<Unit>(Channel.CONFLATED)
     private val undoState = MutableStateFlow(UndoState())
 
-    /** Who is in the space, and the names the history can still give to someone who left. */
-    private class Roster(val names: Map<String, String>, val members: List<Member>)
+    /**
+     * Who is in the space, the names the history can still give to someone who left, and what the space lets its
+     * members do, which decides what they may undo (ADR 0022).
+     */
+    private class Roster(val names: Map<String, String>, val members: List<Member>, val permissions: Permissions)
 
     private val roster: Flow<Roster> = combine(
         spaces.observeMembers(spaceId).orOnFailure("Loading the members of $spaceId", emptyList())
             .onStart { emit(emptyList()) },
         spaces.observeSpaces().orOnFailure("Loading the spaces", emptyList()).onStart { emit(emptyList()) },
     ) { members, all ->
+        val space = all.firstOrNull { it.id == spaceId }
         Roster(
-            names = all.firstOrNull { it.id == spaceId }?.formerMembers.orEmpty() +
-                members.associate { it.userId to it.displayName },
+            names = space?.formerMembers.orEmpty() + members.associate { it.userId to it.displayName },
             members = members,
+            permissions = space?.permissions ?: Permissions(),
         )
     }
 
@@ -80,10 +85,11 @@ class ActivityViewModel(
         val today = Clock.System.todayIn(zone)
         val now = Clock.System.now()
         val history = load.valueOrNull.orEmpty().sortedByDescending { it.at }
-        val managesSpace = roster.members.firstOrNull { it.userId == user?.id }?.role?.managesSpace == true
+        val role = roster.members.firstOrNull { it.userId == user?.id }?.role
+        fun undo(entry: Activity) = undoOf(entry, history, now, user?.id, role, roster.permissions)
         // One row per confirmation offers to undo all of it: its newest entry.
         val plans = history.filter { it.planId != null }.distinctBy { it.planId }
-            .filter { planUndoable(it.planId.orEmpty(), history, now, user?.id, managesSpace) }
+            .filter { planUndoable(it.planId.orEmpty(), spaceId, history, now, user?.id, role, roster.permissions) }
             .associate { it.id to it.planId }
         ActivityUiState(
             loading = load is Load.Loading,
@@ -92,7 +98,7 @@ class ActivityViewModel(
                 .map { (date, day) ->
                     ActivityDay(
                         date, relativeTo(date, today),
-                        day.map { it.toEntry(roster.names, user?.id, undoOf(it, history, now, user?.id, managesSpace), plans[it.id]) },
+                        day.map { it.toEntry(roster.names, user?.id, undo(it), plans[it.id]) },
                     )
                 },
             undoing = undoing.writing,

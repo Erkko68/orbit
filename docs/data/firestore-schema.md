@@ -287,11 +287,11 @@ The history of a space (#83, [ADR 0019](../adr/0018-activity-history.md)): one d
 | `title` | string | yes | Its title as the write left it, so a deleted one still reads |
 | `changes` | map | for an edit or a delete | Each stored field path the write changed (`title`, `modules.schedule`, `modules.checklist.entries.<id>.checked`) to its previous value as JSON text, `null` when it was not there. A delete keeps every field it took away but `createdAt`. A completion that rolls a recurring item forward keeps the schedule and turn it moved |
 | `source` | string | for the assistant | `assistant` on what a confirmed assistant plan or proposal wrote |
-| `planId` | string | for the assistant | Shared by the entries of one confirmation, so the whole plan can be undone (#84) |
+| `planId` | string | for the assistant | Shared by the entries of one confirmation, so the whole plan can be undone (#84). A plan that created its space takes the space's id, and is not undone whole (ADR 0021) |
 
 A completion that charges a cost adds two entries: the item's `complete` and the expense's `create`.
 
-Undo (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)) reads these entries and writes the opposite change plus an entry of its own, in one batch, so it adds no field and needs no rule: the undo of a creation is a `delete`, of a deletion a `create` (the item returns `open` and the expense with the undoer as `createdBy`, as the create rules require), of an edit or of a recurring completion an `edit` that puts the kept `changes` back, and of a plain completion a `reopen`. An entry is undoable for 24 hours and only while no later entry names the same `target` and `targetId`. All the entries of a `planId` are undone together.
+Undo (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)) reads these entries and writes the opposite change plus an entry of its own, in one batch, so it adds no field, and the rules of every write apply to it ([ADR 0022](../adr/0022-what-members-may-do.md)): the undo of a creation is a `delete`, of a deletion a `create` (the item returns `open` and the expense with the undoer as `createdBy`, as the create rules require), of an edit an `edit` that puts the kept `changes` back, and of a plain completion a `reopen`. A recurring completion that moved on is not undone. An entry is undoable for 24 hours and only while no later entry names the same `target` and `targetId`. All the entries of a `planId` are undone together. An undo of an item is pushed like the write it reverses.
 
 ### `spaces/{spaceId}/expenses/{expenseId}`
 

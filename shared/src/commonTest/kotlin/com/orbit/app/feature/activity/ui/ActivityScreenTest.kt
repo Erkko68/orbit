@@ -2,6 +2,8 @@ package com.orbit.app.feature.activity.ui
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -118,11 +120,14 @@ class ActivityScreenTest : ComposeTest() {
     @Test
     fun saysWhyAChangeCannotBeUndone() = runComposeUiTest {
         val history = InMemoryActivityRepository()
-        history.record("space-1", recent("Bins", ActivityAction.EDIT, 25.hours))
+        history.record("space-1", recent("Bins", ActivityAction.EDIT, 10.minutes, targetId = "same"))
+        history.record("space-1", recent("Plants", ActivityAction.EDIT, 1.minutes, targetId = "same"))
+        history.record("space-1", recent("Old", ActivityAction.EDIT, 25.hours))
         show(history)
 
-        onNodeWithText("Can't undo: it was more than 24 hours ago").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Undo").assertDoesNotExist()
+        onNodeWithText("Can't undo: it changed afterwards").performScrollTo().assertIsDisplayed()
+        // Older than a day is history: no button, no reason (#331).
+        onAllNodesWithText("Undo").assertCountEquals(1)
     }
 
     @Test

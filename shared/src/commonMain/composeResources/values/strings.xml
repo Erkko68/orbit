@@ -415,8 +415,8 @@
     <string name="activity_by_assistant">%1$s · with the assistant</string>
     <string name="activity_undo">Undo</string>
     <string name="activity_undo_failed">Could not undo that. Try again.</string>
-    <string name="activity_undo_too_old">Can&apos;t undo: it was more than 24 hours ago</string>
     <string name="activity_undo_changed_since">Can&apos;t undo: it changed afterwards</string>
+    <string name="activity_undo_moved_on">Can&apos;t undo: it moved on to its next date</string>
     <string name="activity_undo_not_allowed">Can&apos;t undo: only who added it or an admin can delete it</string>
     <string name="activity_undo_nothing_kept">Can&apos;t undo: nothing was kept to put back</string>
     <string name="activity_undo_plan">Undo the whole plan</string>
