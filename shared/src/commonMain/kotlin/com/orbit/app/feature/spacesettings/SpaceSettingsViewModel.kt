@@ -34,17 +34,62 @@ class SpaceSettingsViewModel(
         form.copy(
             role = members.firstOrNull { it.userId == user?.id }?.role,
             spaceName = space?.name.orEmpty(),
+            currency = space?.currency,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceSettingsUiState())
 
     /** Opens the rename sheet on the name as saved, for an owner or admin. */
+    fun openCurrency() {
+        val state = uiState.value
+        if (state.canEdit && state.currency != null) form.update {
+            it.copy(
+                pickingCurrency = true,
+                currencyDraft = state.currency,
+                currencyQuery = "",
+                currencyFailed = false,
+                currencyPrecisionFailed = false
+            )
+        }
+    }
+
+    fun dismissCurrency() = form.update { if (it.savingCurrency) it else it.copy(pickingCurrency = false) }
+    fun searchCurrency(query: String) = form.update { it.copy(currencyQuery = query) }
+    fun selectCurrency(currency: com.orbit.app.domain.model.SpaceCurrency) = form.update {
+        if (it.savingCurrency) it else it.copy(
+            currencyDraft = currency,
+            currencyFailed = false,
+            currencyPrecisionFailed = false
+        )
+    }
+
+    fun saveCurrency() {
+        val state = uiState.value
+        if (!state.canSaveCurrency || form.value.savingCurrency) return
+        val currency = state.currencyDraft ?: return
+        form.update { it.copy(savingCurrency = true, currencyFailed = false, currencyPrecisionFailed = false) }
+        viewModelScope.launch {
+            attempt("Saving currency of space $spaceId") { spaces.changeCurrency(spaceId, currency) }
+                .onSuccess { form.update { it.copy(savingCurrency = false, pickingCurrency = false) } }
+                .onFailure { failure ->
+                    form.update {
+                        it.copy(
+                            savingCurrency = false,
+                            currencyPrecisionFailed = failure is com.orbit.app.domain.model.CurrencyPrecisionException,
+                            currencyFailed = failure !is com.orbit.app.domain.model.CurrencyPrecisionException
+                        )
+                    }
+                }
+        }
+    }
+
     fun openRename() {
         val state = uiState.value
         if (state.canEdit) form.update { it.copy(renaming = true, nameDraft = state.spaceName, failed = false) }
     }
 
     /** Closes the rename sheet and forgets what was typed, unless the save is still running. */
-    fun dismissRename() = form.update { if (it.saving) it else it.copy(renaming = false, nameDraft = null, failed = false) }
+    fun dismissRename() =
+        form.update { if (it.saving) it else it.copy(renaming = false, nameDraft = null, failed = false) }
 
     fun onNameChange(name: String) = form.update { it.copy(nameDraft = name, failed = false) }
 

@@ -18,7 +18,11 @@ interface SpaceRepository {
     fun observeMembers(spaceId: String): Flow<List<Member>>
 
     /** Creates a space owned by the signed-in user and returns its id. */
-    suspend fun createSpace(name: String, accent: Int): String
+    suspend fun createSpace(
+        name: String,
+        accent: Int,
+        currency: com.orbit.app.domain.model.SpaceCurrency = com.orbit.app.domain.model.SpaceCurrency.EUR
+    ): String
 
     /**
      * Sets the role of another member to [Role.ADMIN] or [Role.MEMBER]. Only an owner or admin can, the
@@ -36,6 +40,9 @@ interface SpaceRepository {
 
     /** Renames a space. Only an owner or admin can. Throws when it is not allowed or when the name is blank. */
     suspend fun renameSpace(spaceId: String, name: String)
+
+    /** Changes currency only when every stored share remains exactly representable. */
+    suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency)
 
     /**
      * Takes the signed-in user out of the space. The owner cannot leave: they delete the space with [deleteSpace],

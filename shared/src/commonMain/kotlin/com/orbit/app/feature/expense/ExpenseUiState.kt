@@ -1,8 +1,8 @@
 package com.orbit.app.feature.expense
 
-import com.orbit.app.core.EURO
+import com.orbit.app.domain.model.SpaceCurrency
+import com.orbit.app.core.formatMoney
 import com.orbit.app.core.MoneyLocale
-import com.orbit.app.core.euroBeforeAmount
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.parseMoney
 import com.orbit.app.domain.model.Expense
@@ -31,6 +31,8 @@ data class ExpenseUiState(
     val loadFailed: Boolean = false,
     val missing: Boolean = false,
     val spaceName: String = "",
+    val currency: SpaceCurrency = SpaceCurrency.EUR,
+    val currencyChanged: Boolean = false,
     val title: String = "",
     val amount: String = "",
     val paidBy: String = "",
@@ -93,13 +95,14 @@ data class ExpenseUiState(
         }
 
     /** The euro sign on the side of the amount the device writes it. */
-    val currencyPrefix: String? get() = EURO.takeIf { euroBeforeAmount() }
-    val currencySuffix: String? get() = EURO.takeUnless { euroBeforeAmount() }
+    private val formattedZero: String get() = formatMoney(0, currency)
+    val currencyPrefix: String? get() = formattedZero.takeWhile { !it.isDigit() }.trim().takeIf { it.isNotEmpty() }
+    val currencySuffix: String? get() = formattedZero.takeLastWhile { !it.isDigit() }.trim().takeIf { it.isNotEmpty() }
     val payer: ItemFace? get() = people.firstOrNull { it.id == paidBy }
-    val cents: Long? get() = parseMoney(amount, locale)?.takeIf { it > 0 }
+    val cents: Long? get() = parseMoney(amount, locale, currency.decimals)?.takeIf { it > 0 }
 
     /** What the empty amount shows: nothing yet, written the way the device writes money. */
-    val amountPlaceholder: String get() = "0${locale.decimal}00"
+    val amountPlaceholder: String get() = moneyInput(0, locale, currency.decimals)
 
     /** Something is typed that is not an amount above zero. */
     val amountInvalid: Boolean get() = amount.isNotEmpty() && cents == null
@@ -119,7 +122,7 @@ data class ExpenseUiState(
     val automaticInputs: Map<String, String>
         get() = automaticIds.mapNotNull { id ->
             when (mode) {
-                ExpenseSplit.EXACT -> split?.let { moneyInput(it[id] ?: 0L, locale) }
+                ExpenseSplit.EXACT -> split?.let { moneyInput(it[id] ?: 0L, locale, currency.decimals) }
                 else -> automaticPercentage?.takeIf { cents != null }?.let { moneyInput(it, locale) }
             }?.let { id to it }
         }.toMap()
@@ -128,7 +131,7 @@ data class ExpenseUiState(
     private fun typed(id: String): Long? {
         return when (mode) {
             ExpenseSplit.EQUAL -> null
-            ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale)
+            ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, currency.decimals)
             ExpenseSplit.PERCENTAGES -> parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
             ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
         }
@@ -183,7 +186,7 @@ data class ExpenseUiState(
             if (mode == ExpenseSplit.EXACT && id !in automaticIds) typed(id) ?: 0L else split?.get(id) ?: 0L
         }
     val canSave: Boolean
-        get() = !loading && !loadFailed && !missing && !submitting && !closed && member != null && date != null &&
+        get() = !currencyChanged && !loading && !loadFailed && !missing && !submitting && !closed && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,

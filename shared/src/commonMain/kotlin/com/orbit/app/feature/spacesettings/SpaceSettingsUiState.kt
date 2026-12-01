@@ -7,6 +7,13 @@ import com.orbit.app.domain.model.Role
  * the owner deletes it and everyone else leaves it.
  */
 data class SpaceSettingsUiState(
+    val currency: com.orbit.app.domain.model.SpaceCurrency? = null,
+    val currencyDraft: com.orbit.app.domain.model.SpaceCurrency? = null,
+    val currencyQuery: String = "",
+    val pickingCurrency: Boolean = false,
+    val savingCurrency: Boolean = false,
+    val currencyFailed: Boolean = false,
+    val currencyPrecisionFailed: Boolean = false,
     /** The user's role in the space. Null until the members load, and for someone outside it. */
     val role: Role? = null,
     /** The space's name as saved. */
@@ -27,8 +34,13 @@ data class SpaceSettingsUiState(
     /** The user left or deleted the space, so the app goes back to the list of spaces. */
     val gone: Boolean = false,
 ) {
+    val currencyOptions get() = com.orbit.app.feature.spacesettings.currency.currencyOptions(currencyQuery)
+
     /** An owner or admin edits the name. */
     val canEdit: Boolean get() = role?.managesSpace == true
+    val canSaveCurrency: Boolean
+        get() = canEdit && currency != null && currencyDraft != null &&
+                currencyDraft != currency && !savingCurrency
 
     /** The owner's way out is deleting the space for everyone; everyone else leaves it. */
     val deletes: Boolean get() = role == Role.OWNER

@@ -30,6 +30,8 @@ data class ItemFace(val id: String, val name: String, val index: Int, val photoU
  */
 data class ItemUiState(
     /** Opened from the add button, and not written yet. */
+    val currency: com.orbit.app.domain.model.SpaceCurrency = com.orbit.app.domain.model.SpaceCurrency.EUR,
+    val currencyAvailable: Boolean = false,
     val isNew: Boolean = false,
     /** A proposal of the assistant's plan (#75): Done gives it back to the plan, and delete takes it out. */
     val proposing: Boolean = false,

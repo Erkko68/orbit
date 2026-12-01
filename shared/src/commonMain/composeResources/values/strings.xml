@@ -566,4 +566,13 @@
     <string name="fairness_failed">Could not load effort</string>
     <string name="fairness_share">%1$d% · equal share %2$d%</string>
     <string name="fairness_points">%1$d of %2$d points · rounded percentages</string>
+
+    <string name="space_currency">Currency</string>
+    <string name="currency_search">Search by currency name or code</string>
+    <string name="currency_no_conversion">Changing currency does not convert or round existing amounts. Expenses, balances and item costs will use the new currency.</string>
+    <string name="currency_precision_failed">Cannot change currency: an existing share or item cost would need rounding, or exceeds the supported range. Your amounts have not changed.</string>
+    <string name="currency_save_failed">Could not save the currency. A connection is required to check all existing amounts. Try again.</string>
+    <string name="currency_no_results">No matching currencies</string>
+    <string name="currency_changed_reopen">The space currency changed. Reopen this form before saving.</string>
+    <string name="currency_unavailable">Currency unavailable. Reopen this item to try again.</string>
 </resources>

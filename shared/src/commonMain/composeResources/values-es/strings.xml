@@ -566,4 +566,13 @@
     <string name="fairness_failed">No se pudo cargar el esfuerzo</string>
     <string name="fairness_share">%1$d% · parte igual %2$d%</string>
     <string name="fairness_points">%1$d de %2$d puntos · porcentajes redondeados</string>
+
+    <string name="space_currency">Moneda</string>
+    <string name="currency_search">Buscar por nombre o código de moneda</string>
+    <string name="currency_no_conversion">Cambiar la moneda no convierte ni redondea los importes existentes. Los gastos, saldos y costes de las tareas usarán la nueva moneda.</string>
+    <string name="currency_precision_failed">No se puede cambiar la moneda: una cuota o un coste necesitaría redondearse o supera el límite admitido. Los importes no han cambiado.</string>
+    <string name="currency_save_failed">No se ha podido guardar la moneda. Se necesita conexión para comprobar todos los importes existentes. Inténtalo de nuevo.</string>
+    <string name="currency_no_results">No hay monedas coincidentes</string>
+    <string name="currency_changed_reopen">La moneda del espacio ha cambiado. Vuelve a abrir este formulario antes de guardar.</string>
+    <string name="currency_unavailable">Moneda no disponible. Vuelve a abrir este elemento para reintentar.</string>
 </resources>

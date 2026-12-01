@@ -566,4 +566,13 @@
     <string name="fairness_failed">No s’ha pogut carregar l’esforç</string>
     <string name="fairness_share">%1$d% · part igual %2$d%</string>
     <string name="fairness_points">%1$d de %2$d punts · percentatges arrodonits</string>
+
+    <string name="space_currency">Moneda</string>
+    <string name="currency_search">Cerca pel nom o codi de la moneda</string>
+    <string name="currency_no_conversion">Canviar la moneda no converteix ni arrodoneix els imports existents. Les despeses, els saldos i els costos de les tasques faran servir la nova moneda.</string>
+    <string name="currency_precision_failed">No es pot canviar la moneda: una quota o un cost necessitaria arrodoniment o supera el límit admès. Els imports no han canviat.</string>
+    <string name="currency_save_failed">No s’ha pogut desar la moneda. Cal connexió per comprovar tots els imports existents. Torna-ho a provar.</string>
+    <string name="currency_no_results">No hi ha monedes coincidents</string>
+    <string name="currency_changed_reopen">La moneda de l’espai ha canviat. Torna a obrir aquest formulari abans de desar.</string>
+    <string name="currency_unavailable">Moneda no disponible. Torna a obrir aquest element per reintentar-ho.</string>
 </resources>

@@ -37,9 +37,21 @@ class InMemorySpaceRepository(
     override fun observeMembers(spaceId: String): Flow<List<Member>> =
         members.map { it[spaceId].orEmpty() }
 
-    override suspend fun createSpace(name: String, accent: Int): String {
+    override suspend fun createSpace(
+        name: String,
+        accent: Int,
+        currency: com.orbit.app.domain.model.SpaceCurrency
+    ): String {
         val user = auth.requireUser()
-        val before = spaces.getAndUpdate { it + Space("space-${it.size + 1}", name, accent, listOf(user.id)) }
+        val before = spaces.getAndUpdate {
+            it + Space(
+                "space-${it.size + 1}",
+                name,
+                accent,
+                listOf(user.id),
+                currency = currency
+            )
+        }
         val id = "space-${before.size + 1}"
         members.update { it + (id to listOf(Member(user.id, user.displayName, user.photoUrl, Role.OWNER))) }
         return id
@@ -73,6 +85,12 @@ class InMemorySpaceRepository(
         members.update { all -> all + (spaceId to team.map { if (it.userId == userId) change(it) else it }) }
     }
 
+    override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) {
+        val user = auth.requireUser()
+        check(members.value[spaceId].orEmpty().first { it.userId == user.id }.role.managesSpace)
+        spaces.update { list -> list.map { if (it.id == spaceId) it.copy(currency = currency) else it } }
+    }
+
     override suspend fun renameSpace(spaceId: String, name: String) {
         require(name.isNotBlank()) { "A space needs a name" }
         val actorId = auth.requireUser().id
@@ -92,7 +110,10 @@ class InMemorySpaceRepository(
         spaces.update { all ->
             all.map {
                 if (it.id != spaceId) return@map it
-                it.copy(memberIds = it.memberIds - userId, formerMembers = it.formerMembers + (userId to me.displayName))
+                it.copy(
+                    memberIds = it.memberIds - userId,
+                    formerMembers = it.formerMembers + (userId to me.displayName)
+                )
             }
         }
         members.update { all -> all + (spaceId to team - me) }

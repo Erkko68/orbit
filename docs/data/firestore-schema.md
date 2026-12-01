@@ -289,7 +289,7 @@ A completion that charges a cost adds two entries: the item's `complete` and the
 
 ### `spaces/{spaceId}/expenses/{expenseId}`
 
-An entry of the ledger. Balances are derived from these on the device and never stored ([ADR 0003](../adr/0003-balances-on-device.md)). Amounts are in euro cents until the space has a currency (#111).
+An entry of the ledger. Balances are derived from these on the device and never stored ([ADR 0003](../adr/0003-balances-on-device.md)). Amounts are exact `Long` minor units. Optional `amountDecimals` records the scale (0, 2, 3 or 4; absent means 2). The space has one ISO 4217 `currency`; absent means EUR. Reads normalize shares exactly to its scale before balances and display, rejecting precision loss or overflow. Changing the currency does not apply exchange rates or rewrite the ledger (ADR 0019).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -462,3 +462,7 @@ Each write also adds an entry to `spaces/{id}/activity` in the same batch. An ed
 ## Coming next
 
 Each extends this page in the PR that adds it: undo from the history (#84).
+
+### Space currency (#111)
+
+`spaces/{spaceId}.currency` is an ISO 4217 code from the bundled catalog (numeric minor units only). Creation proposes the device region currency, with EUR fallback. Only a manager changes it, after explicit confirmation and server reads checking each ledger share and planned cost. The update writes only `currency`. Item `modules.cost.amountDecimals` has the same legacy default and precision semantics as expenses. Existing documents need no migration. See [ADR 0019](../adr/0019-space-currency-and-exact-precision.md) for exact scale normalization, offline and concurrent-write limits.

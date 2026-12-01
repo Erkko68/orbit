@@ -73,6 +73,10 @@ import orbit.shared.generated.resources.space_settings_leave
 import orbit.shared.generated.resources.space_settings_leave_body
 import orbit.shared.generated.resources.space_settings_name
 import orbit.shared.generated.resources.space_settings_save
+import com.orbit.app.core.currencyName
+import com.orbit.app.feature.spacesettings.currency.CurrencySheet
+import orbit.shared.generated.resources.space_currency
+import orbit.shared.generated.resources.ic_wallet
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -109,7 +113,13 @@ fun SpaceSettingsScreen(
         topBar = {
             OrbitTopBar(
                 title = stringResource(Res.string.space_settings),
-                navigationIcon = { OrbitIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.back), onBack) },
+                navigationIcon = {
+                    OrbitIconButton(
+                        Res.drawable.ic_arrow_back,
+                        stringResource(Res.string.back),
+                        onBack
+                    )
+                },
             )
         },
         scrollable = true,
@@ -124,6 +134,13 @@ fun SpaceSettingsScreen(
                     shape = OrbitShape.Cookie,
                     onClick = viewModel::openRename,
                 ).takeIf { state.canEdit },
+                SpaceAction(
+                    title = stringResource(Res.string.space_currency),
+                    supporting = state.currency?.let { "${it.code} · ${currencyName(it)}" }.orEmpty(),
+                    icon = Res.drawable.ic_wallet,
+                    shape = OrbitShape.Cookie,
+                    onClick = viewModel::openCurrency,
+                ).takeIf { state.canEdit && state.currency != null },
                 SpaceAction(
                     title = stringResource(Res.string.invite_title),
                     supporting = stringResource(Res.string.space_settings_invite_body),
@@ -170,6 +187,19 @@ fun SpaceSettingsScreen(
             ),
         )
     }
+    if (state.pickingCurrency) CurrencySheet(
+        state.currencyDraft,
+        state.currencyQuery,
+        state.currencyOptions,
+        viewModel::searchCurrency,
+        viewModel::selectCurrency,
+        viewModel::dismissCurrency,
+        onSave = viewModel::saveCurrency,
+        canSave = state.canSaveCurrency,
+        saving = state.savingCurrency,
+        failed = state.currencyFailed,
+        precisionFailed = state.currencyPrecisionFailed,
+    )
     if (state.renaming) RenameSheet(state, viewModel)
     if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit) ExitDialog(state, viewModel)

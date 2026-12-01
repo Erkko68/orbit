@@ -63,11 +63,15 @@ class FirestoreSpaceRepository(
      * The space and its owner's membership go in one batch, so the member ids and the members
      * subcollection cannot drift. The id is made on the device, so this works offline ([writeLocally]).
      */
-    override suspend fun createSpace(name: String, accent: Int): String {
+    override suspend fun createSpace(
+        name: String,
+        accent: Int,
+        currency: com.orbit.app.domain.model.SpaceCurrency
+    ): String {
         val user = auth.requireUser()
         val space = firestore.collection(SPACES).document
         val batch = firestore.batch()
-        batch.set(space, spaceDocument(name, accent, user.id))
+        batch.set(space, spaceDocument(name, accent, user.id, currency))
         batch.set(space.collection(MEMBERS).document(user.id), ownerMemberDocument(user.displayName, user.photoUrl))
         writeLocally("Space ${space.id}") { batch.commit() }
         return space.id
@@ -134,6 +138,22 @@ class FirestoreSpaceRepository(
         batch.set(space.collection(MEMBERS).document(user.id), membership)
         writeOnServer("Joining space ${invitation.spaceId}") { batch.commit() }
         return invitation.spaceId
+    }
+
+    override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) {
+        val space = firestore.collection(SPACES).document(spaceId)
+        val ledger = space.collection(EXPENSES).get(Source.SERVER)
+        val items = space.collection(ITEMS).get(Source.SERVER)
+        fun fits(split: Map<String, Long>?, decimals: Int): Boolean = split != null && decimals in 0..4 &&
+                com.orbit.app.domain.model.rescaleShares(split, decimals, currency) != null
+
+        val expensesFit = ledger.documents.all { fits(it.field("split"), it.field<Int>("amountDecimals") ?: 2) }
+        val costsFit = items.documents.all {
+            val cost = it.get<com.orbit.app.data.mapper.ModulesDocument>("modules").cost
+            cost == null || fits(cost.split, cost.amountDecimals)
+        }
+        if (!expensesFit || !costsFit) throw com.orbit.app.domain.model.CurrencyPrecisionException()
+        writeOnServer("Currency of space $spaceId") { space.updateFields { "currency" to currency.code } }
     }
 
     /** Writes only the name. The rules decide who may. */
@@ -204,6 +224,7 @@ class FirestoreSpaceRepository(
             accent = document.field("accent"),
             memberIds = document.field("memberIds"),
             formerMembers = document.field("formerMembers"),
+            currency = document.field("currency"),
         ).also {
             if (it == null) Logger.w { "Skipping the malformed space ${document.id}" }
         }

@@ -16,13 +16,15 @@ private class PlannedCost(
     val paidBy: String,
     val split: Map<String, Long>,
     val customAllocation: Map<String, Boolean>? = null,
+    val amountDecimals: Int = 2,
 )
 
 /** "null" when there is no cost, so it is never empty: an empty text means nothing was planned. */
 fun encodePlannedCost(cost: Cost?): String = Json.encodeToString(
     PlannedCost.serializer().nullable,
-    cost?.let { PlannedCost(it.paidBy, it.split, it.customAllocation) },
+    cost?.let { PlannedCost(it.paidBy, it.split, it.customAllocation, it.amountDecimals) },
 )
 
 fun decodePlannedCost(text: String): Cost? =
-    Json.decodeFromString(PlannedCost.serializer().nullable, text)?.let { Cost(it.paidBy, it.split, it.customAllocation) }
+    Json.decodeFromString(PlannedCost.serializer().nullable, text)
+        ?.let { Cost(it.paidBy, it.split, it.customAllocation, it.amountDecimals) }

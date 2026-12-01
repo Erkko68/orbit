@@ -22,6 +22,7 @@ internal class ExpenseDocument(
     val kind: String,
     val itemId: String? = null,
     val customAllocation: Map<String, Boolean>? = null,
+    val amountDecimals: Int = 2,
 )
 
 /** An expense's fields as read, each null when missing or not of the expected type. */
@@ -35,4 +36,5 @@ internal data class StoredExpense(
     val kind: String? = null,
     val itemId: String? = null,
     val customAllocation: Map<String, Boolean>? = null,
+    val amountDecimals: Int = 2,
 )

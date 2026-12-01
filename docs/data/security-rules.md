@@ -182,3 +182,7 @@ npx firebase emulators:exec --only firestore "npm test"
 ```
 
 CI runs the same in the `Firestore rules` job. A change to `firestore.rules` changes the tests, and this page, in the same PR.
+
+## Space currency (#111)
+
+A space currency must be a supported ISO 4217 code; missing fields remain EUR for legacy clients. Owners and admins can change it, ordinary members cannot. An established currency cannot be removed by a settings update. New or edited expenses and changed item costs accept only integer `amountDecimals` in 0, 2, 3 or 4, no greater than the current space currency precision (missing means 2). Unchanged legacy costs are preserved by unrelated edits. Rules cannot check every existing share during a currency change: the application checks server data before saving, with concurrent and older-client limitations documented in [ADR 0019](../adr/0019-space-currency-and-exact-precision.md). No exchange conversion or historical rewrite is performed.

@@ -2,6 +2,9 @@ package com.orbit.app.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.InkSoft
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
@@ -62,29 +66,78 @@ fun OrbitAmountRow(
     }
     OrbitGroupRow(modifier.semantics(mergeDescendants = true) {}, onClick = onClick, done = done, fill = fill) {
         leading?.invoke()
-        Column(Modifier.weight(1f).padding(vertical = OrbitSpacing.xs)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (fill != null) Ink else scheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (fill != null) InkSoft else scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            modifier = Modifier.padding(end = OrbitSpacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            sign?.let { AmountSign(it, onFill = fill != null) }
-            Text(text = amount, style = OrbitTheme.data.large, color = if (fill != null) Ink else scheme.onSurface, softWrap = false)
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val amountWidth = with(LocalDensity.current) {
+                rememberTextMeasurer().measure(amount, OrbitTheme.data.large).size.width.toDp()
+            }
+            val requiredWidth =
+                amountWidth + OrbitSpacing.xl * 4 + if (sign == null) 0.dp else SignSize + OrbitSpacing.xs
+            // Keep the existing horizontal row when both columns fit.
+            if (maxWidth < requiredWidth || LocalDensity.current.fontScale > 1f) {
+                Column {
+                    Column(Modifier.fillMaxWidth().padding(vertical = OrbitSpacing.xs)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (fill != null) Ink else scheme.onSurface,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = supporting,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (fill != null) InkSoft else scheme.onSurfaceVariant,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(end = OrbitSpacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        sign?.let { AmountSign(it, onFill = fill != null) }
+                        Text(
+                            text = amount.replace('\u00a0', ' '),
+                            style = OrbitTheme.data.large,
+                            color = if (fill != null) Ink else scheme.onSurface,
+                            softWrap = true
+                        )
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(vertical = OrbitSpacing.xs)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (fill != null) Ink else scheme.onSurface,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = supporting,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (fill != null) InkSoft else scheme.onSurfaceVariant,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.padding(end = OrbitSpacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        sign?.let { AmountSign(it, onFill = fill != null) }
+                        Text(
+                            text = amount,
+                            style = OrbitTheme.data.large,
+                            color = if (fill != null) Ink else scheme.onSurface,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -35,6 +35,13 @@ class NewSpaceViewModel(
         }
     }
 
+    fun openCurrency() = form.update { it.copy(pickingCurrency = true, currencyQuery = "") }
+    fun dismissCurrency() = form.update { it.copy(pickingCurrency = false) }
+    fun searchCurrency(query: String) = form.update { it.copy(currencyQuery = query) }
+    fun selectCurrency(currency: com.orbit.app.domain.model.SpaceCurrency) = form.update {
+        if (it.creating) it else it.copy(currency = currency, pickingCurrency = false)
+    }
+
     fun onNameChange(name: String) = form.update { it.copy(name = name, createFailed = false) }
 
     /**
@@ -48,7 +55,7 @@ class NewSpaceViewModel(
         viewModelScope.launch {
             attempt("Creating a space") {
                 val next = repository.observeSpaces().first().size
-                repository.createSpace(current.name.trim(), next)
+                repository.createSpace(current.name.trim(), next, current.currency)
             }
                 .onSuccess { id -> form.update { it.copy(creating = false, openSpaceId = id) } }
                 .onFailure { form.update { it.copy(creating = false, createFailed = true) } }

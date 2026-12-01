@@ -2,6 +2,7 @@ package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.SpaceCurrency
 import com.orbit.app.domain.model.Space
 import kotlinx.datetime.LocalDate
 import dev.gitlive.firebase.firestore.Timestamp
@@ -16,10 +17,13 @@ internal fun mapSpace(
     accent: Int?,
     memberIds: List<String>?,
     formerMembers: Map<String, String>? = null,
+    currency: String? = null,
 ): Space? = name?.let {
+    val unit = if (currency == null) SpaceCurrency.EUR else SpaceCurrency.of(currency) ?: return null
     Space(
         id = id,
         name = it,
+        currency = unit,
         accent = accent ?: 0,
         memberIds = memberIds.orEmpty(),
         formerMembers = formerMembers.orEmpty(),
@@ -65,8 +69,14 @@ private fun roleOf(role: String?): Role = when (role) {
 }
 
 /** The new space: its only member is its creator. */
-internal fun spaceDocument(name: String, accent: Int, creatorId: String) = SpaceDocument(
+internal fun spaceDocument(
+    name: String,
+    accent: Int,
+    creatorId: String,
+    currency: SpaceCurrency = com.orbit.app.core.deviceCurrency()
+) = SpaceDocument(
     name = name,
+    currency = currency.code,
     accent = accent,
     memberIds = listOf(creatorId),
     createdBy = creatorId,

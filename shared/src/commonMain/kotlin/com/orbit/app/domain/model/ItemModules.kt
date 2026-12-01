@@ -162,6 +162,7 @@ data class Cost(
     val paidBy: String,
     val split: Map<String, Long>,
     val customAllocation: Map<String, Boolean>? = null,
+    val amountDecimals: Int = 2,
 ) : Module {
     override val type get() = ModuleType.COST
     val total: Long get() = split.values.sum()

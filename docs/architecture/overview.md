@@ -242,3 +242,7 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
 
 iOS is built and tested on the simulator only; see the README for why.
+
+### One currency per space (#111)
+
+Creation proposes the device region currency and allows a different ISO 4217 selection. With an empty search, the picker puts EUR, USD, GBP and JPY first as shortcuts, then the remaining currencies alphabetically, without duplicates. Searching matches only the query by code or localized name. Ordering never selects a currency or writes data. Managers change it in space settings through the existing sheet and an explicit Save; the sheet explains that amounts are not converted. Existing spaces use EUR. Expenses, balances, settlements and planned item costs use the selected unit and device locale. Every saved share retains its decimal scale (`amountDecimals`, legacy default 2); normalization is exact and rejects rounding and overflow. A change checks server data before writing only the space currency. A form already being edited retains its unit and must be reopened if the space currency changes. See [ADR 0019](../adr/0019-space-currency-and-exact-precision.md) for compatibility and concurrent-write limits.

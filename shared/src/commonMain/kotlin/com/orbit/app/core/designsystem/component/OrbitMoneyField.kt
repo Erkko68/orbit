@@ -1,6 +1,7 @@
 package com.orbit.app.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,31 +70,48 @@ fun OrbitMoneyField(
     val width = with(LocalDensity.current) { measurer.measure(shown, number).size.width.toDp() } + CaretRoom
     OrbitCard(modifier) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
-            ) {
-                prefix?.let { Text(it, style = quiet) }
-                BasicTextField(
-                    value = field.value,
-                    onValueChange = {
-                        field.value = it
-                        onValueChange(it.text)
-                    },
-                    modifier = Modifier.width(width).focusRequester(requester).semantics { contentDescription = label },
-                    enabled = enabled,
-                    textStyle = number.copy(textAlign = TextAlign.Center),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    cursorBrush = SolidColor(scheme.onSurface),
-                    decorationBox = { inner ->
-                        Box(contentAlignment = Alignment.Center) {
-                            if (field.value.text.isEmpty()) Text(placeholder, style = quiet)
-                            inner()
-                        }
-                    },
-                )
-                suffix?.let { Text(it, style = quiet) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val affix = prefix ?: suffix.orEmpty()
+                val affixWidth = with(LocalDensity.current) { measurer.measure(affix, quiet).size.width.toDp() }
+                val stacked = width + affixWidth + OrbitSpacing.xs > maxWidth
+                val input: @Composable () -> Unit = {
+                    BasicTextField(
+                        value = field.value,
+                        onValueChange = {
+                            field.value = it
+                            onValueChange(it.text)
+                        },
+                        modifier = Modifier.width(width.coerceAtMost(maxWidth)).focusRequester(requester)
+                            .semantics { contentDescription = label },
+                        enabled = enabled,
+                        textStyle = number.copy(textAlign = TextAlign.Center),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        cursorBrush = SolidColor(scheme.onSurface),
+                        decorationBox = { inner ->
+                            Box(contentAlignment = Alignment.Center) {
+                                if (field.value.text.isEmpty()) Text(placeholder, style = quiet)
+                                inner()
+                            }
+                        },
+                    )
+                }
+                if (stacked) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        input()
+                        // The complete value remains readable even when the editable line scrolls.
+                        Text("$shown $affix", style = OrbitTheme.data.small)
+                    }
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs, Alignment.CenterHorizontally)
+                    ) {
+                        prefix?.let { Text(it, style = quiet) }
+                        input()
+                        suffix?.let { Text(it, style = quiet) }
+                    }
+                }
             }
             if (isError && errorText != null) OrbitErrorText(errorText)
         }

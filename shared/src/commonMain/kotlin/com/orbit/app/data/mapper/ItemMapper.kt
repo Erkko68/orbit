@@ -71,7 +71,13 @@ internal fun recurrenceDocument(recurrence: Recurrence): RecurrenceDocument {
             weekdays = recurrence.weekdays.map { it.isoDayNumber }.sorted(),
             until = until,
         )
-        is Recurrence.Months -> RecurrenceDocument("month", recurrence.every, dayOfMonth = recurrence.dayOfMonth, until = until)
+
+        is Recurrence.Months -> RecurrenceDocument(
+            "month",
+            recurrence.every,
+            dayOfMonth = recurrence.dayOfMonth,
+            until = until
+        )
     }
 }
 
@@ -91,7 +97,8 @@ internal fun checklistDocument(checklist: Checklist) = ChecklistDocument(
 internal fun reminderDocument(reminder: Reminder) =
     ReminderDocument(reminder.offsets.map { it.inWholeMinutes.toInt() })
 
-internal fun costDocument(cost: Cost) = CostDocument(cost.paidBy, cost.split, cost.customAllocation)
+internal fun costDocument(cost: Cost) =
+    CostDocument(cost.paidBy, cost.split, cost.customAllocation, cost.amountDecimals)
 
 /**
  * An item from its stored fields, or null when it has no title, creator or creation time: a malformed
@@ -133,7 +140,10 @@ private fun modulesOf(id: String, stored: StoredItem): ItemModules {
         assignment = modules.assignment?.let(::assignmentOf),
         checklist = modules.checklist?.let(::checklistOf),
         reminder = modules.reminder?.let(::reminderOf),
-        cost = modules.cost?.let { Cost(it.paidBy, it.split, it.customAllocation) },
+        cost = modules.cost?.let {
+            require(it.amountDecimals in setOf(0, 2, 3, 4)) { "Invalid monetary precision" }
+            Cost(it.paidBy, it.split, it.customAllocation, it.amountDecimals)
+        },
         effort = modules.effort?.points?.takeIf { it in Effort.POINTS }?.let(::Effort),
     )
     stored.moduleKeys.mapNotNull(known::get).filter { read[it] == null }.forEach {
@@ -166,8 +176,10 @@ private fun recurrenceOf(document: RecurrenceDocument): Recurrence? {
         "week" -> document.weekdays.orEmpty()
             .takeIf { days -> days.isNotEmpty() && days.all { it in 1..7 } }
             ?.let { days -> Recurrence.Weeks(document.every, days.map(::DayOfWeek).toSet(), until) }
+
         "month" -> document.dayOfMonth?.takeIf { it in 1..31 }
             ?.let { Recurrence.Months(document.every, it, until) }
+
         else -> null
     }
 }

@@ -37,6 +37,10 @@ import orbit.shared.generated.resources.spaces_join_title
 import orbit.shared.generated.resources.spaces_new
 import orbit.shared.generated.resources.spaces_setup_assistant
 import orbit.shared.generated.resources.spaces_create_manually
+import com.orbit.app.core.currencyName
+import com.orbit.app.feature.spacesettings.currency.CurrencySheet
+import com.orbit.app.core.designsystem.component.OrbitTextButton
+import orbit.shared.generated.resources.space_currency
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -52,6 +56,14 @@ fun NewSpaceScreen(
     viewModel: NewSpaceViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (state.pickingCurrency) CurrencySheet(
+        state.currency,
+        state.currencyQuery,
+        state.currencyOptions,
+        viewModel::searchCurrency,
+        viewModel::selectCurrency,
+        viewModel::dismissCurrency
+    )
     LaunchedEffect(state.openSpaceId) {
         state.openSpaceId?.let(onOpenSpace)
     }
@@ -98,6 +110,11 @@ private fun CreateCard(state: NewSpaceUiState, viewModel: NewSpaceViewModel) {
             isError = state.createFailed,
             supportingText = if (state.createFailed) stringResource(Res.string.spaces_create_failed) else null,
             leadingIcon = Res.drawable.ic_home,
+        )
+        OrbitTextButton(
+            "${stringResource(Res.string.space_currency)}: ${state.currency.code} · ${currencyName(state.currency)}",
+            viewModel::openCurrency,
+            enabled = !state.creating
         )
         OrbitTonalButton(
             text = stringResource(Res.string.spaces_create),

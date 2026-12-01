@@ -16,5 +16,6 @@ fun itemCostExpense(item: Item, memberIds: Collection<String>, date: LocalDate):
     require(costErrors(item.title, cost, memberIds).isEmpty()) { "Correct the item's cost before completing it" }
     return NewExpense(
         item.title, cost.paidBy, cost.split, date, itemId = item.id, customAllocation = cost.customAllocation,
+        amountDecimals = cost.amountDecimals,
     )
 }

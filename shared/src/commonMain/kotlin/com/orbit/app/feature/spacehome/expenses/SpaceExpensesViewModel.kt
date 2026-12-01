@@ -6,6 +6,8 @@ import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
 import com.orbit.app.core.valueOrNull
+import com.orbit.app.domain.model.SpaceCurrency
+import com.orbit.app.domain.model.rescaleShares
 import com.orbit.app.domain.model.Balances
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
@@ -43,6 +45,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 
 data class SpaceExpensesUiState(
+    val currency: SpaceCurrency = SpaceCurrency.EUR,
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
     val entries: List<Expense> = emptyList(),
@@ -52,6 +55,7 @@ data class SpaceExpensesUiState(
     val me: String? = null,
     val balances: Balances = Balances(emptyList(), emptyList()),
     val pendingPayment: SuggestedPayment? = null,
+    val pendingCurrency: SpaceCurrency? = null,
     val submitting: Boolean = false,
     val failed: Boolean = false,
     val filter: ExpenseFilter = ExpenseFilter.ALL,
@@ -86,10 +90,10 @@ data class SpaceExpensesUiState(
         get() = balances.payments.filter { it.paidBy == me || it.paidTo == me }
 
     val paymentChanged: Boolean
-        get() = pendingPayment != null && pendingPayment !in balances.payments && !loading && !loadFailed && !submitting
+        get() = pendingPayment != null && (pendingPayment !in balances.payments || pendingCurrency != currency) && !loading && !loadFailed && !submitting
 
     val canConfirm: Boolean
-        get() = pendingPayment != null && pendingPayment.paidBy == me && pendingPayment in balances.payments && !loading && !loadFailed && !submitting
+        get() = pendingPayment != null && pendingPayment.paidBy == me && pendingPayment in balances.payments && pendingCurrency == currency && !loading && !loadFailed && !submitting
 }
 
 sealed interface ExpenseMemberFilter {
@@ -118,6 +122,7 @@ enum class ExpenseFilter(val label: StringResource, val matches: (Expense) -> Bo
 
 private data class SettlementState(
     val payment: SuggestedPayment? = null,
+    val currency: SpaceCurrency? = null,
     val submitting: Boolean = false,
     val failed: Boolean = false,
 )
@@ -141,17 +146,26 @@ class SpaceExpensesViewModel(
         spaces.observeSpaces(),
         auth.session,
     ) { ledger, members, allSpaces, user ->
-        val former = allSpaces.firstOrNull { it.id == spaceId }?.formerMembers.orEmpty()
+        val space = allSpaces.firstOrNull { it.id == spaceId } ?: return@combine SpaceExpensesUiState()
+        val former = space.formerMembers
         val current = members.mapIndexed { index, it -> ItemFace(it.userId, it.displayName, index, it.photoUrl) }
         val left = (former.keys - current.map { it.id }.toSet()).sorted().mapIndexed { index, id ->
             ItemFace(id, former.getValue(id), members.size + index, null)
         }
+        val currency = space.currency
+        val normalized = ledger.map {
+            it.copy(
+                split = requireNotNull(rescaleShares(it.split, it.amountDecimals, currency)),
+                amountDecimals = currency.decimals
+            )
+        }
         SpaceExpensesUiState(
+            currency = currency,
             loading = false,
-            entries = ledger.newestFirst(),
+            entries = normalized.newestFirst(),
             faces = (current + left).associateBy { it.id },
             me = user?.id,
-            balances = calculateBalances(ledger, members.map { it.userId }),
+            balances = calculateBalances(normalized, members.map { it.userId }),
         )
     }.asLoad("Loading the ledger of $spaceId", retries)
 
@@ -160,6 +174,7 @@ class SpaceExpensesViewModel(
             load.valueOrNull ?: SpaceExpensesUiState(loading = load == Load.Loading, loadFailed = load == Load.Failed)
         state.copy(
             pendingPayment = selected.payment,
+            pendingCurrency = selected.currency,
             submitting = selected.submitting,
             failed = selected.failed,
             filter = filters.kind,
@@ -211,7 +226,7 @@ class SpaceExpensesViewModel(
         if (!state.loading && !state.loadFailed && !settlement.value.submitting && payment.paidBy == state.me &&
             payment in state.balances.payments
         ) {
-            settlement.value = SettlementState(payment)
+            settlement.value = SettlementState(payment, uiState.value.currency)
         }
     }
 
@@ -224,7 +239,7 @@ class SpaceExpensesViewModel(
         if (!state.canConfirm || settlement.value.submitting) return
         val payment = state.pendingPayment ?: return
         if (settlement.value.payment != payment) return
-        settlement.value = SettlementState(payment, submitting = true)
+        settlement.value = SettlementState(payment, state.currency, submitting = true)
         viewModelScope.launch {
             val result = attempt("Recording a settlement in $spaceId") {
                 val title = getString(Res.string.expenses_settlement_title)
@@ -238,11 +253,13 @@ class SpaceExpensesViewModel(
                         payment.paidBy,
                         split,
                         Clock.System.todayIn(TimeZone.currentSystemDefault()),
-                        ExpenseKind.SETTLEMENT
+                        ExpenseKind.SETTLEMENT,
+                        amountDecimals = state.currency.decimals,
                     ),
                 )
             }
-            settlement.value = if (result.isSuccess) SettlementState() else SettlementState(payment, failed = true)
+            settlement.value =
+                if (result.isSuccess) SettlementState() else SettlementState(payment, state.currency, failed = true)
         }
     }
 }

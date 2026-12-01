@@ -61,11 +61,14 @@ class FirestoreExpenseRepository(
         split: Map<String, Long>,
         date: LocalDate,
         customAllocation: Map<String, Boolean>?,
+        amountDecimals: Int,
     ) {
         val userId = auth.requireUser().id
         val document = expenses(spaceId).document(expenseId)
         val before = document.get(Source.CACHE)
         val changes = listOfNotNull(
+            before.previous<Int>("amountDecimals")
+                .takeIf { (before.field<Int>("amountDecimals") ?: 2) != amountDecimals },
             before.previous<String>("title").takeIf { before.field<String>("title") != title },
             before.previous<String>("paidBy").takeIf { before.field<String>("paidBy") != paidBy },
             before.previous<Map<String, Long>>("split").takeIf { before.field<Map<String, Long>>("split") != split },
@@ -78,6 +81,7 @@ class FirestoreExpenseRepository(
             FieldPath("title") to title
             FieldPath("paidBy") to paidBy
             FieldPath("split") to split
+            FieldPath("amountDecimals") to amountDecimals
             FieldPath("date") to date.toString()
             FieldPath(CUSTOM_ALLOCATION) to (customAllocation ?: FieldValue.delete)
         }
@@ -94,6 +98,7 @@ class FirestoreExpenseRepository(
         val document = expenses(spaceId).document(expenseId)
         val before = document.get(Source.CACHE)
         val removed = listOf(
+            before.previous<Int>("amountDecimals"),
             before.previous<String>("title"),
             before.previous<String>("paidBy"),
             before.previous<Map<String, Long>>("split"),
@@ -128,6 +133,7 @@ class FirestoreExpenseRepository(
             kind = document.field("kind"),
             itemId = document.field("itemId"),
             customAllocation = document.field(CUSTOM_ALLOCATION),
+            amountDecimals = document.field<Int>("amountDecimals") ?: 2,
         )
         return mapExpense(document.id, stored).also {
             if (it == null) Logger.w { "Skipping the malformed expense ${document.id}" }

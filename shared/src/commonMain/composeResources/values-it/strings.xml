@@ -566,4 +566,13 @@
     <string name="fairness_failed">Impossibile caricare l’impegno</string>
     <string name="fairness_share">%1$d% · quota uguale %2$d%</string>
     <string name="fairness_points">%1$d punti su %2$d · percentuali arrotondate</string>
+
+    <string name="space_currency">Valuta</string>
+    <string name="currency_search">Cerca per nome o codice della valuta</string>
+    <string name="currency_no_conversion">Cambiare valuta non converte né arrotonda gli importi esistenti. Spese, saldi e costi delle attività useranno la nuova valuta.</string>
+    <string name="currency_precision_failed">Impossibile cambiare valuta: una quota o un costo richiederebbe un arrotondamento oppure supera il limite supportato. Gli importi non sono cambiati.</string>
+    <string name="currency_save_failed">Impossibile salvare la valuta. Serve una connessione per controllare tutti gli importi esistenti. Riprova.</string>
+    <string name="currency_no_results">Nessuna valuta corrispondente</string>
+    <string name="currency_changed_reopen">La valuta dello spazio è cambiata. Riapri questo modulo prima di salvare.</string>
+    <string name="currency_unavailable">Valuta non disponibile. Riapri questo elemento per riprovare.</string>
 </resources>

@@ -49,3 +49,5 @@ What becomes easier, harder or necessary because of it.
 ```
 
 An accepted ADR is not rewritten to say something else. When a decision changes, a new ADR supersedes it and the old one's status links to the new one. Small corrections (a revised date, a renamed class) are fine.
+
+- [0019: A space has one currency; changing it preserves exact amounts](0019-space-currency-and-exact-precision.md) ? proposed in #111.

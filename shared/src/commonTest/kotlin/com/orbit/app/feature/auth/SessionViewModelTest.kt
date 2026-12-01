@@ -118,11 +118,18 @@ class SessionViewModelTest {
 
     /** Offline with nothing cached: the spaces never answer. */
     private object NeverLoadedSpaces : SpaceRepository {
+        override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) =
+            error("Not used by these tests")
+
         override fun observeSpaces(): Flow<List<Space>> = flow { awaitCancellation() }
 
         override fun observeMembers(spaceId: String): Flow<List<Member>> = flow { awaitCancellation() }
 
-        override suspend fun createSpace(name: String, accent: Int): String = error("Not used by these tests")
+        override suspend fun createSpace(
+            name: String,
+            accent: Int,
+            currency: com.orbit.app.domain.model.SpaceCurrency
+        ): String = error("Not used by these tests")
 
         override suspend fun changeRole(spaceId: String, userId: String, role: Role) = error("Not used by these tests")
 

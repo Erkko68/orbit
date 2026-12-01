@@ -94,13 +94,41 @@ service cloud.firestore {
 
     // ── spaces/{spaceId} ──────────────────────────────────────────────────────────────────────────
 
+    function isCurrency(code) {
+      return code is string && code in [
+        'AED', 'AFN', 'ALL', 'AMD', 'AOA', 'ARS', 'AUD', 'AWG', 'AZN', 'BAM', 'BBD', 'BDT',
+        'BHD', 'BIF', 'BMD', 'BND', 'BOB', 'BOV', 'BRL', 'BSD', 'BTN', 'BWP', 'BYN', 'BZD',
+        'CAD', 'CDF', 'CHE', 'CHF', 'CHW', 'CLF', 'CLP', 'CNY', 'COP', 'COU', 'CRC', 'CUP',
+        'CVE', 'CZK', 'DJF', 'DKK', 'DOP', 'DZD', 'EGP', 'ERN', 'ETB', 'EUR', 'FJD', 'FKP',
+        'GBP', 'GEL', 'GHS', 'GIP', 'GMD', 'GNF', 'GTQ', 'GYD', 'HKD', 'HNL', 'HTG', 'HUF',
+        'IDR', 'ILS', 'INR', 'IQD', 'IRR', 'ISK', 'JMD', 'JOD', 'JPY', 'KES', 'KGS', 'KHR',
+        'KMF', 'KPW', 'KRW', 'KWD', 'KYD', 'KZT', 'LAK', 'LBP', 'LKR', 'LRD', 'LSL', 'LYD',
+        'MAD', 'MDL', 'MGA', 'MKD', 'MMK', 'MNT', 'MOP', 'MRU', 'MUR', 'MVR', 'MWK', 'MXN',
+        'MXV', 'MYR', 'MZN', 'NAD', 'NGN', 'NIO', 'NOK', 'NPR', 'NZD', 'OMR', 'PAB', 'PEN',
+        'PGK', 'PHP', 'PKR', 'PLN', 'PYG', 'QAR', 'RON', 'RSD', 'RUB', 'RWF', 'SAR', 'SBD',
+        'SCR', 'SDG', 'SEK', 'SGD', 'SHP', 'SLE', 'SOS', 'SRD', 'SSP', 'STN', 'SVC', 'SYP',
+        'SZL', 'THB', 'TJS', 'TMT', 'TND', 'TOP', 'TRY', 'TTD', 'TWD', 'TZS', 'UAH', 'UGX',
+        'USD', 'USN', 'UYI', 'UYU', 'UYW', 'UZS', 'VED', 'VES', 'VND', 'VUV', 'WST', 'XAD',
+        'XAF', 'XCD', 'XCG', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG'
+      ];
+    }
+
+    // A queued write from before a change must not introduce fractions the new currency cannot show.
+    function currencyDecimals(spaceId) {
+      let code = getAfter(spacePath(spaceId)).data.get('currency', 'EUR');
+      return code in ['BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'UYI', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'] ? 0
+        : code in ['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'] ? 3
+        : code in ['CLF', 'UYW'] ? 4 : 2;
+    }
+
     match /spaces/{spaceId} {
 
       // A space keeps a name that is not blank and a whole-number colour, whatever an edit changes.
       function hasValidSpaceFields() {
         return request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
-          && request.resource.data.accent is int;
+          && request.resource.data.accent is int
+          && isCurrency(request.resource.data.get('currency', 'EUR'));
       }
 
       // Who owns the space changes only through a transfer.
@@ -180,7 +208,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && hasValidSpaceFields();
       // The settings (an owner or admin), or one half of a join, a leave, a removal or a transfer.
-      allow update: if (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields())
+      allow update: if (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields()
+          && (!('currency' in resource.data) || 'currency' in request.resource.data))
         || joinsSpace()
         || leavesSpace()
         || removesMember()
@@ -286,11 +315,13 @@ service cloud.firestore {
         function isCost(cost) {
           let members = getAfter(spacePath(spaceId)).data.memberIds;
           return cost is map
-            && cost.keys().hasOnly(['paidBy', 'split', 'customAllocation'])
+            && cost.keys().hasOnly(['paidBy', 'split', 'customAllocation', 'amountDecimals'])
             && cost.paidBy in members
             && cost.split is map && cost.split.size() > 0
             && cost.split.keys().hasOnly(members)
-            && cost.get('customAllocation', {}) is map;
+            && cost.get('customAllocation', {}) is map
+            && cost.get('amountDecimals', 2) is int && cost.get('amountDecimals', 2) in [0, 2, 3, 4]
+            && cost.get('amountDecimals', 2) <= currencyDecimals(spaceId);
         }
 
         // Checked only when it changes, so an unrelated edit still works after someone in it left.
@@ -454,6 +485,8 @@ service cloud.firestore {
 
         function isExpense(data) {
           return isTitle(data.title)
+            && data.get('amountDecimals', 2) is int && data.get('amountDecimals', 2) in [0, 2, 3, 4]
+            && data.get('amountDecimals', 2) <= currencyDecimals(spaceId)
             && data.paidBy is string
             && data.split is map
             && data.split.size() > 0
