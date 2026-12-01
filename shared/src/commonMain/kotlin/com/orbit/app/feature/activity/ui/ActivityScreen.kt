@@ -10,17 +10,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.dateLabel
+import com.orbit.app.core.designsystem.component.OrbitDialog
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorState
+import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitGroupRow
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
+import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.core.designsystem.component.orbitGroup
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.ActivityAction
+import com.orbit.app.domain.usecase.Undo
+import com.orbit.app.domain.usecase.UndoBlock
 import com.orbit.app.feature.activity.ActivityDay
 import com.orbit.app.feature.activity.ActivityEntry
 import com.orbit.app.feature.activity.ActivityViewModel
@@ -43,7 +48,18 @@ import orbit.shared.generated.resources.activity_reopen
 import orbit.shared.generated.resources.activity_reopen_you
 import orbit.shared.generated.resources.activity_someone
 import orbit.shared.generated.resources.activity_title
+import orbit.shared.generated.resources.activity_undo
+import orbit.shared.generated.resources.activity_undo_changed_since
+import orbit.shared.generated.resources.activity_undo_failed
+import orbit.shared.generated.resources.activity_undo_not_allowed
+import orbit.shared.generated.resources.activity_undo_nothing_kept
+import orbit.shared.generated.resources.activity_undo_plan
+import orbit.shared.generated.resources.activity_undo_plan_body
+import orbit.shared.generated.resources.activity_undo_plan_confirm
+import orbit.shared.generated.resources.activity_undo_plan_title
+import orbit.shared.generated.resources.activity_undo_too_old
 import orbit.shared.generated.resources.back
+import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.ic_arrow_back
 import orbit.shared.generated.resources.item_due_today
 import orbit.shared.generated.resources.item_due_yesterday
@@ -96,15 +112,34 @@ fun ActivityScreen(
                     )
                 }
 
-                else -> state.days.forEach { day ->
-                    item(key = day.date.toString()) {
-                        OrbitSectionHeader(dayLabel(day), Modifier.fillMaxWidth())
+                else -> {
+                    if (state.undoFailed) item(key = "undo-failed") {
+                        OrbitErrorText(stringResource(Res.string.activity_undo_failed), Modifier.fillMaxWidth())
                     }
-                    orbitGroup(day.entries, key = { it.id }) { EntryRow(it) }
+                    state.days.forEach { day ->
+                        item(key = day.date.toString()) {
+                            OrbitSectionHeader(dayLabel(day), Modifier.fillMaxWidth())
+                        }
+                        orbitGroup(day.entries, key = { it.id }) {
+                            EntryRow(it, state.undoing, viewModel::undo, viewModel::askUndoPlan)
+                        }
+                    }
                 }
             }
         },
     )
+    state.confirmingPlan?.let {
+        OrbitDialog(
+            title = stringResource(Res.string.activity_undo_plan_title),
+            dismissText = stringResource(Res.string.cancel),
+            onDismiss = viewModel::dismissUndoPlan,
+            confirmText = stringResource(Res.string.activity_undo_plan_confirm),
+            onConfirm = viewModel::confirmUndoPlan,
+            confirmEnabled = !state.undoing,
+        ) {
+            Text(stringResource(Res.string.activity_undo_plan_body), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }
 
 @Composable
@@ -114,8 +149,14 @@ private fun dayLabel(day: ActivityDay): String = when (day.relative) {
     RelativeDay.EARLIER -> dateLabel(day.date)
 }
 
+/** A change, with "Undo" when the history offers it (#84), or why it does not. [busy] is an undo being written. */
 @Composable
-private fun EntryRow(entry: ActivityEntry) {
+private fun EntryRow(
+    entry: ActivityEntry,
+    busy: Boolean,
+    onUndo: (String) -> Unit,
+    onUndoPlan: (String) -> Unit,
+) {
     OrbitGroupRow(Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -131,8 +172,36 @@ private fun EntryRow(entry: ActivityEntry) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+            (entry.undo as? Undo.Blocked)?.let {
+                Text(
+                    text = stringResource(blockedReason(it.reason)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            entry.undoesPlan?.let { planId ->
+                OrbitTextButton(
+                    text = stringResource(Res.string.activity_undo_plan),
+                    onClick = { onUndoPlan(planId) },
+                    enabled = !busy,
+                )
+            }
+        }
+        if (entry.undo == Undo.Available) {
+            OrbitTextButton(
+                text = stringResource(Res.string.activity_undo),
+                onClick = { onUndo(entry.id) },
+                enabled = !busy,
+            )
         }
     }
+}
+
+private fun blockedReason(reason: UndoBlock): StringResource = when (reason) {
+    UndoBlock.TOO_OLD -> Res.string.activity_undo_too_old
+    UndoBlock.CHANGED_SINCE -> Res.string.activity_undo_changed_since
+    UndoBlock.NOT_ALLOWED -> Res.string.activity_undo_not_allowed
+    UndoBlock.NOTHING_KEPT -> Res.string.activity_undo_nothing_kept
 }
 
 /** "Ana completed Dinner", or "You completed Dinner" for the user. */

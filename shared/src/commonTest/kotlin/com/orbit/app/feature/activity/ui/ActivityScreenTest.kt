@@ -19,20 +19,24 @@ import com.orbit.app.feature.activity.ActivityViewModel
 import com.orbit.app.testing.InMemoryActivityRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.InMemoryUndoRepository
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalTestApi::class)
 class ActivityScreenTest : ComposeTest() {
     private val auth = InMemoryAuthRepository()
     private val spaces = InMemorySpaceRepository(auth)
+    private val undoRepository = InMemoryUndoRepository()
     private var backs = 0
 
     /** Ana owns Flat 4B and Ben is a member. Ana is signed in. */
-    private fun ComposeUiTest.show(history: InMemoryActivityRepository) {
+    private fun ComposeUiTest.show(history: InMemoryActivityRepository, undo: InMemoryUndoRepository = undoRepository) {
         runBlocking {
             auth.signIn("ana@orbit.app", "secret")
             spaces.createSpace("Flat 4B", accent = 0)
@@ -43,7 +47,7 @@ class ActivityScreenTest : ComposeTest() {
                 ActivityScreen(
                     spaceId = "space-1",
                     onBack = { backs++ },
-                    viewModel = ActivityViewModel("space-1", history, spaces, auth),
+                    viewModel = ActivityViewModel("space-1", history, spaces, auth, undo),
                 )
             }
         }
@@ -92,6 +96,75 @@ class ActivityScreenTest : ComposeTest() {
         onNodeWithText("Try again").performScrollTo().performClick()
 
         onNodeWithText("Ben edited Dinner").assertIsDisplayed()
+    }
+
+    private fun recent(id: String, action: ActivityAction, ago: Duration, targetId: String = "item-$id", planId: String? = null) =
+        Activity(
+            id, "ana@orbit.app", Clock.System.now() - ago, action, ActivityTarget.ITEM, targetId, id,
+            changedFields = setOf("title"), byAssistant = planId != null, planId = planId,
+        )
+
+    @Test
+    fun undoesAChangeFromTheRow() = runComposeUiTest {
+        val history = InMemoryActivityRepository()
+        history.record("space-1", recent("Bins", ActivityAction.EDIT, 1.minutes))
+        show(history)
+
+        onNodeWithText("Undo").performScrollTo().performClick()
+
+        assertEquals(listOf("Bins"), undoRepository.undone)
+    }
+
+    @Test
+    fun saysWhyAChangeCannotBeUndone() = runComposeUiTest {
+        val history = InMemoryActivityRepository()
+        history.record("space-1", recent("Bins", ActivityAction.EDIT, 25.hours))
+        show(history)
+
+        onNodeWithText("Can't undo: it was more than 24 hours ago").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedUndoSaysSo() = runComposeUiTest {
+        val history = InMemoryActivityRepository()
+        history.record("space-1", recent("Bins", ActivityAction.EDIT, 1.minutes))
+        show(history, InMemoryUndoRepository(failures = 1))
+
+        onNodeWithText("Undo").performScrollTo().performClick()
+
+        onNodeWithText("Could not undo that. Try again.").assertIsDisplayed()
+    }
+
+    @Test
+    fun undoingAWholePlanAsksFirst() = runComposeUiTest {
+        val history = InMemoryActivityRepository()
+        history.record("space-1", recent("Plants", ActivityAction.CREATE, 2.minutes, planId = "p1"))
+        history.record("space-1", recent("Bins", ActivityAction.CREATE, 1.minutes, planId = "p1"))
+        show(history)
+
+        onNodeWithText("Undo the whole plan").performScrollTo().performClick()
+
+        onNodeWithText("Undo the whole plan?").assertIsDisplayed()
+        assertEquals(emptyList(), undoRepository.undonePlans)
+
+        onNodeWithText("Undo the plan").performClick()
+
+        assertEquals(listOf("p1"), undoRepository.undonePlans)
+        onNodeWithText("Undo the whole plan?").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheQuestionKeepsThePlan() = runComposeUiTest {
+        val history = InMemoryActivityRepository()
+        history.record("space-1", recent("Bins", ActivityAction.CREATE, 1.minutes, planId = "p1"))
+        show(history)
+
+        onNodeWithText("Undo the whole plan").performScrollTo().performClick()
+        onNodeWithText("Cancel").performClick()
+
+        assertEquals(emptyList(), undoRepository.undonePlans)
+        onNodeWithText("Undo the whole plan?").assertDoesNotExist()
     }
 
     @Test

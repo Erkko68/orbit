@@ -413,6 +413,16 @@
     <string name="activity_delete_you">Eliminaste %1$s</string>
     <string name="activity_someone">Alguien</string>
     <string name="activity_by_assistant">%1$s · con el asistente</string>
+    <string name="activity_undo">Deshacer</string>
+    <string name="activity_undo_failed">No se pudo deshacer. Vuelve a intentarlo.</string>
+    <string name="activity_undo_too_old">No se puede deshacer: fue hace más de 24 horas</string>
+    <string name="activity_undo_changed_since">No se puede deshacer: cambió después</string>
+    <string name="activity_undo_not_allowed">No se puede deshacer: solo quien lo añadió o un admin puede eliminarlo</string>
+    <string name="activity_undo_nothing_kept">No se puede deshacer: no se guardó nada que restaurar</string>
+    <string name="activity_undo_plan">Deshacer todo el plan</string>
+    <string name="activity_undo_plan_title">¿Deshacer todo el plan?</string>
+    <string name="activity_undo_plan_body">Todo lo que el asistente añadió o quitó en esta confirmación vuelve a como estaba. El deshacer aparece en la actividad.</string>
+    <string name="activity_undo_plan_confirm">Deshacer el plan</string>
     <string name="cancel">Cancelar</string>
     <string name="show">Mostrar</string>
     <string name="hide">Ocultar</string>

@@ -20,6 +20,7 @@ import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.LastSpaceRepository
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.repository.UndoRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
@@ -44,6 +45,7 @@ internal fun startTestKoin(
     plans: PlanRepository = InMemoryPlanRepository(spaces, items),
     connectivity: Connectivity = FakeConnectivity(),
     activity: ActivityRepository = InMemoryActivityRepository(),
+    undo: UndoRepository = InMemoryUndoRepository(),
     notifications: NotificationAccess = FakeNotificationAccess(),
     scheduler: NotificationScheduler = RecordingNotificationScheduler(),
     settings: Settings = MapSettings(),
@@ -62,6 +64,7 @@ internal fun startTestKoin(
             single { plans }
             single { connectivity }
             single { activity }
+            single { undo }
             single { notifications }
             single { scheduler }
             single { settings }

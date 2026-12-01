@@ -413,6 +413,16 @@
     <string name="activity_delete_you">Has eliminat %1$s</string>
     <string name="activity_someone">Algú</string>
     <string name="activity_by_assistant">%1$s · amb l&apos;assistent</string>
+    <string name="activity_undo">Desfés</string>
+    <string name="activity_undo_failed">No s&apos;ha pogut desfer. Torna-ho a provar.</string>
+    <string name="activity_undo_too_old">No es pot desfer: va ser fa més de 24 hores</string>
+    <string name="activity_undo_changed_since">No es pot desfer: ha canviat després</string>
+    <string name="activity_undo_not_allowed">No es pot desfer: només qui ho va afegir o un admin ho pot eliminar</string>
+    <string name="activity_undo_nothing_kept">No es pot desfer: no s&apos;ha desat res per restaurar</string>
+    <string name="activity_undo_plan">Desfés tot el pla</string>
+    <string name="activity_undo_plan_title">Vols desfer tot el pla?</string>
+    <string name="activity_undo_plan_body">Tot el que l&apos;assistent va afegir o treure en aquesta confirmació torna a com era. El desfer apareix a l&apos;activitat.</string>
+    <string name="activity_undo_plan_confirm">Desfés el pla</string>
     <string name="cancel">Cancel·la</string>
     <string name="show">Mostra</string>
     <string name="hide">Amaga</string>
