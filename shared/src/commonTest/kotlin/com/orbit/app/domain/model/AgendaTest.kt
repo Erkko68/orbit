@@ -107,4 +107,14 @@ class AgendaTest {
     }
 
     private fun Instant.dayIn(zone: TimeZone) = toLocalDateTime(zone).date
+
+    @Test
+    fun movingAScheduleKeepsItsWindowAndItsTime() {
+        val window = Schedule(LocalDate(2030, 1, 7), LocalTime(9, 0), endDate = LocalDate(2030, 1, 9))
+        assertEquals(
+            Schedule(LocalDate(2030, 1, 3), LocalTime(9, 0), endDate = LocalDate(2030, 1, 5)),
+            window.movedTo(LocalDate(2030, 1, 3)),
+        )
+        assertEquals(Schedule(LocalDate(2030, 2, 1)), Schedule(LocalDate(2030, 1, 7)).movedTo(LocalDate(2030, 2, 1)))
+    }
 }
