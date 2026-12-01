@@ -3,6 +3,7 @@ package com.orbit.app.domain.model
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 
@@ -21,6 +22,10 @@ fun endOfWeek(today: LocalDate): LocalDate =
 
 /** The schedule runs over [day]: from its date to its deadline. */
 fun Schedule.covers(day: LocalDate): Boolean = date <= day && day <= deadline
+
+/** The schedule moved to start on [day]: a window keeps its length, and the time and the duration stay. */
+fun Schedule.movedTo(day: LocalDate): Schedule =
+    copy(date = day, endDate = endDate?.plus(date.daysUntil(day), DateTimeUnit.DAY))
 
 /**
  * Sorts [items] into the agenda of [today]: overdue once their deadline has passed, today while

@@ -213,18 +213,17 @@ class SpaceItemsViewModelTest {
     }
 
     @Test
-    fun completionReadFailureCanBeRetried() = runTest {
+    fun aFailedCompletionReadStillShowsTheItems() = runTest {
         auth.signIn(ANA, "secret")
         val spaceId = spaces.createSpace("Flat 4B", accent = 0)
+        items.create(spaceId, NewItem("Water the plants"))
         val repository = ControlledItemRepository(items).apply {
             beforeCompletionRead = { error("History read failed") }
         }
         val viewModel = SpaceItemsViewModel(spaceId, repository, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        assertTrue(viewModel.uiState.value.loadFailed)
-        repository.beforeCompletionRead = {}
-        viewModel.retry()
         assertFalse(viewModel.uiState.value.loadFailed)
+        assertEquals(listOf("Water the plants"), (viewModel.uiState.value.items + listOfNotNull(viewModel.uiState.value.turn)).map { it.title })
     }
 
     @Test

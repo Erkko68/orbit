@@ -32,6 +32,14 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
             </intent-filter>
         </receiver>
+        <!-- Item changes pushed by other members (ADR 0019). Not exported: FCM delivers to it from inside the app. -->
+        <service
+                android:exported="false"
+                android:name="com.orbit.app.core.notification.OrbitMessagingService">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

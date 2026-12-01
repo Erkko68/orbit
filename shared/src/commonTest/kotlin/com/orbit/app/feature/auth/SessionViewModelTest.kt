@@ -1,6 +1,7 @@
 package com.orbit.app.feature.auth
 
 import com.orbit.app.core.notification.ReminderSync
+import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -11,6 +12,7 @@ import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryLastSpaceRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.RecordingNotificationScheduler
+import com.orbit.app.testing.RecordingPushTopics
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +51,7 @@ class SessionViewModelTest {
         spaces,
         lastSpace,
         ReminderSync(auth, this.spaces, InMemoryItemRepository(auth), RecordingNotificationScheduler(), MapSettings()),
+        SpaceTopicSync(auth, this.spaces, RecordingPushTopics(), MapSettings()),
     )
 
     private suspend fun SessionViewModel.started() = start.first { it != null }

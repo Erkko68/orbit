@@ -6,8 +6,10 @@ import com.orbit.app.core.network.AndroidConnectivity
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.AndroidNotificationAccess
 import com.orbit.app.core.notification.AndroidNotificationScheduler
+import com.orbit.app.core.notification.FirebasePushTopics
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
+import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.share.AndroidTextSharer
 import com.orbit.app.core.speech.AndroidDictation
 import com.orbit.app.core.speech.Dictation
@@ -45,6 +47,7 @@ actual val platformModule = module {
         )
     } bind NotificationScheduler::class
     single<NotificationAccess> { AndroidNotificationAccess(androidContext()) }
+    single<PushTopics> { FirebasePushTopics() }
     single<Dictation> { AndroidDictation(androidContext()) }
     single<Connectivity> { AndroidConnectivity(androidContext()) }
 }

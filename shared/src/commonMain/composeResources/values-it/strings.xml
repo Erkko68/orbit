@@ -311,6 +311,7 @@
     <string name="notification_permission_body">Orbit può inviarti promemoria solo se consenti le notifiche. Attivale nelle impostazioni.</string>
     <string name="notification_permission_open_settings">Apri impostazioni</string>
     <string name="notification_permission_not_now">Non ora</string>
+    <string name="notification_item_completed">%1$s ha completato %2$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Detta</string>
     <string name="dictation_stop">Interrompi la dettatura</string>

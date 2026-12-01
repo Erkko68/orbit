@@ -1,3 +1,4 @@
+# The tests' tools, installed after requirements.txt: a hash-locked file cannot share a pip run with unhashed ones.
 pytest
 pytest-cov
 jsonschema

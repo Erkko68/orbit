@@ -38,9 +38,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.ic_chevron_left
-import orbit.shared.generated.resources.ic_chevron_right
 
 private const val DAYS_IN_WEEK = 7
 private val TodayRing = 2.dp
@@ -92,11 +89,7 @@ fun OrbitMonth(
             ) { _, amount -> drag += amount }
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatMonth(first, language), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            OrbitIconButton(Res.drawable.ic_chevron_left, previousLabel, onPrevious)
-            OrbitIconButton(Res.drawable.ic_chevron_right, nextLabel, onNext)
-        }
+        OrbitMonthSelector(formatMonth(first, language), previousLabel, onPrevious, nextLabel, onNext)
         Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
             Row {
                 for (weekday in weekdays) {

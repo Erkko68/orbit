@@ -114,7 +114,7 @@ user's own first and the only vivid one, under a line that says what a balance i
 the signed-in user is in (`myPayments`; only who pays can record one, as the rules require); then the ledger, latest
 date first. The ledger combines a month (the current device-local month initially), a person (all, the signed-in
 user, or a member picked in a sheet), and the existing spending (`EXPENSES`) or reimbursement (`REIMBURSEMENTS`)
-filter. The month is centred between its arrows; labelled Person and Type groups keep their chips distinct
+filter. The month is `OrbitMonthSelector`, the same head as Calendar's `OrbitMonth`; labelled Person and Type groups keep their chips distinct
 when they wrap on narrow screens or with larger text. Person matching includes the payer, saved debt participants and selected zero shares in `customAllocation`;
 reimbursements therefore belong to both payer and recipient. Former members remain available by their saved names.
 `filterExpenses` uses the expense's `LocalDate`, not its creation timestamp, and preserves the ledger's order.

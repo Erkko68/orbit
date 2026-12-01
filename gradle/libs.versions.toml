@@ -22,6 +22,8 @@ navigation = "2.9.2"
 robolectric = "4.17"
 
 firebase-gitlive = "2.7.0"
+# The BoM GitLive 2.7.0 builds on: push (Android only, ADR 0019) uses the native SDK at the same versions.
+firebase-bom = "34.18.0"
 google-services = "4.5.0"
 androidx-credentials = "1.3.0"
 googleid = "1.1.1"
@@ -75,6 +77,8 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 firebase-auth = { module = "dev.gitlive:firebase-auth", version.ref = "firebase-gitlive" }
 firebase-firestore = { module = "dev.gitlive:firebase-firestore", version.ref = "firebase-gitlive" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 multiplatformSettings = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatformSettings" }
 multiplatformSettingsTest = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }

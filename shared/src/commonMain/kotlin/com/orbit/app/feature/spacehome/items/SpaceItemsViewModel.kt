@@ -47,12 +47,11 @@ class SpaceItemsViewModel(
     private val submitting = MutableStateFlow(false)
     private val showingDone = MutableStateFlow(false)
     private val retries = Channel<Unit>(Channel.CONFLATED)
-    private val completionRetries = Channel<Unit>(Channel.CONFLATED)
-    private val loaded = combine(
-        items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
-        items.observeRecentCompletions(spaceId, Instant.fromEpochSeconds(0))
-            .asLoad("Loading completed occurrences of $spaceId", completionRetries),
-    ) { items, completions -> items to completions }
+
+    // Earlier completions of a recurring item only add rows to Done: a failed read must not hide the items (#341).
+    private val completions = flow { emitAll(items.observeRecentCompletions(spaceId, Instant.fromEpochSeconds(0))) }
+        .onStart { emit(emptyList()) }
+        .orOnFailure("Loading completed occurrences of $spaceId", emptyList())
 
     // Members only decorate the rows: a slow or failed read must not hide the items.
     private val memberIds = flow { emitAll(spaces.observeMembers(spaceId)) }
@@ -64,15 +63,15 @@ class SpaceItemsViewModel(
     }
 
     val uiState: StateFlow<SpaceItemsUiState> = combine(
-        loaded,
+        items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
+        completions,
         request,
         memberIds,
         auth.session,
-    ) { loaded, request, members, user ->
-        val (load, completionLoad) = loaded
+    ) { load, completionList, request, members, user ->
         val visible = load.valueOrNull.orEmpty().filter { request.filter.matches(it, user?.id) }
         val turn = visible.nextTurn(user?.id)
-        val completions = completionLoad.valueOrNull.orEmpty().filterNot { it.reopened }
+        val completions = completionList.filterNot { it.reopened }
             .sortedByDescending { it.completedAt }
         val completedOccurrences = visible.filter { it.status is ItemStatus.Open && it.modules.recurrence != null }
             .flatMap { item ->
@@ -89,8 +88,8 @@ class SpaceItemsViewModel(
             }
         SpaceItemsUiState(
             filter = request.filter,
-            loading = load == Load.Loading || completionLoad == Load.Loading,
-            loadFailed = load == Load.Failed || completionLoad == Load.Failed,
+            loading = load == Load.Loading,
+            loadFailed = load == Load.Failed,
             items = visible.filter { it.id != turn?.id }.map { item ->
                 val row = toSpaceItem(item, members)
                 if (item.status is ItemStatus.Done && item.modules.recurrence != null) {
@@ -141,10 +140,7 @@ class SpaceItemsViewModel(
     }
 
     fun retry() {
-        if (uiState.value.loadFailed) {
-            retries.trySend(Unit)
-            completionRetries.trySend(Unit)
-        }
+        if (uiState.value.loadFailed) retries.trySend(Unit)
     }
 
     private fun submit(description: String, write: suspend () -> Unit) {
