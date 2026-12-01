@@ -91,7 +91,8 @@ occurrence remains in To do (or the turn card). Tapping a completed row opens th
 Once the recurring item is done, Done shows only the item itself with the latest completion date; the individual
 events remain in History. This grouping is only visual. Filters apply to the current item's fields, and historical
 rows use its current title. Completion dates are not the original scheduled occurrence dates. Reopening a final
-item keeps its history, while undoing an individual roll-forward remains activity-history work (#84).
+item keeps its history. Undoing an individual roll-forward is done from the activity history (#84, ADR 0020): it puts
+the schedule and the turn back, and the completion record stays.
 
 Calendar projects recurring scheduled windows into the displayed month and the agenda through the end of the
 current week (#270). The projections exist only in memory; there is still one stored item (ADR 0011).

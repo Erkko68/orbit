@@ -413,6 +413,16 @@
     <string name="activity_delete_you">Hai eliminato %1$s</string>
     <string name="activity_someone">Qualcuno</string>
     <string name="activity_by_assistant">%1$s · con l&apos;assistente</string>
+    <string name="activity_undo">Annulla modifica</string>
+    <string name="activity_undo_failed">Impossibile annullare. Riprova.</string>
+    <string name="activity_undo_too_old">Non si può annullare: è passato più di un giorno</string>
+    <string name="activity_undo_changed_since">Non si può annullare: è cambiato dopo</string>
+    <string name="activity_undo_not_allowed">Non si può annullare: solo chi l&apos;ha aggiunto o un admin può eliminarlo</string>
+    <string name="activity_undo_nothing_kept">Non si può annullare: non è stato salvato nulla da ripristinare</string>
+    <string name="activity_undo_plan">Annulla tutto il piano</string>
+    <string name="activity_undo_plan_title">Annullare tutto il piano?</string>
+    <string name="activity_undo_plan_body">Tutto ciò che l&apos;assistente ha aggiunto o tolto in questa conferma torna com&apos;era. L&apos;annullamento compare nell&apos;attività.</string>
+    <string name="activity_undo_plan_confirm">Annulla il piano</string>
     <string name="cancel">Annulla</string>
     <string name="show">Mostra</string>
     <string name="hide">Nascondi</string>

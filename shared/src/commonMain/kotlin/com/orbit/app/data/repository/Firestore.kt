@@ -23,6 +23,14 @@ internal const val COMPLETIONS = "completions"
 internal const val INVITATIONS = "invitations"
 internal const val ACTIVITY = "activity"
 
+/* Fields that more than one repository reads or writes. */
+internal const val MODULES = "modules"
+internal const val STATUS = "status"
+internal const val COMPLETED_BY = "completedBy"
+internal const val COST_EXPENSE_ID = "costExpenseId"
+internal const val EFFORT_RECORDED = "effortRecorded"
+internal const val CUSTOM_ALLOCATION = "customAllocation"
+
 /**
  * A field of the document, or null when it is missing or not of the type asked for. A dotted [name]
  * reads a nested field. Read timestamps with [ServerTimestampBehavior.ESTIMATE]: one still pending

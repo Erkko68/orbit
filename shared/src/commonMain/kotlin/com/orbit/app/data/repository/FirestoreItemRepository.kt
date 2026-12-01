@@ -8,7 +8,6 @@ import com.orbit.app.data.mapper.CompletionDocument
 import com.orbit.app.data.mapper.CostDocument
 import com.orbit.app.data.mapper.EffortDocument
 import com.orbit.app.data.mapper.EntryDocument
-import com.orbit.app.data.mapper.ModulesDocument
 import com.orbit.app.data.mapper.RecurrenceDocument
 import com.orbit.app.data.mapper.ReminderDocument
 import com.orbit.app.data.mapper.STATUS_DONE
@@ -121,7 +120,7 @@ class FirestoreItemRepository(
         batch.delete(document)
         batch.logActivity(
             firestore, spaceId,
-            activityDocument(userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), removed(before)),
+            activityDocument(userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), before.removedItem()),
         )
         writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
@@ -137,7 +136,7 @@ class FirestoreItemRepository(
             batch.logActivity(
                 firestore, spaceId,
                 activityDocument(
-                    userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), removed(before), planId,
+                    userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), before.removedItem(), planId,
                 ),
             )
         }
@@ -421,32 +420,8 @@ class FirestoreItemRepository(
         }
     }
 
-    /** Every field a delete takes away that undo (#84) needs to put the item back. Only `createdAt` is the server's. */
-    private fun removed(document: DocumentSnapshot): Map<String, String> = listOf(
-        document.previous<String>("title"),
-        document.previous<String>("description"),
-        document.previous<String>("details"),
-        document.previous<String>(STATUS),
-        document.previous<String>("createdBy"),
-        document.previous<String>(COMPLETED_BY),
-        MODULES to activityJson.encodeToString(ModulesDocument.serializer(), modulesOf(document)),
-        document.previous<String>(COST_EXPENSE_ID),
-        document.previous<Boolean>(EFFORT_RECORDED),
-    ).filterNot { it.second == "null" }.toMap()
-
-    /** Read module by module, so one this build cannot read is left out instead of losing them all. */
-    private fun modulesOf(document: DocumentSnapshot) = ModulesDocument(
-            schedule = document.field("$MODULES.${moduleKey(ModuleType.SCHEDULE)}"),
-            recurrence = document.field("$MODULES.${moduleKey(ModuleType.RECURRENCE)}"),
-            assignment = document.field("$MODULES.${moduleKey(ModuleType.ASSIGNMENT)}"),
-            checklist = document.field("$MODULES.${moduleKey(ModuleType.CHECKLIST)}"),
-            reminder = document.field("$MODULES.${moduleKey(ModuleType.REMINDER)}"),
-            cost = document.field("$MODULES.${moduleKey(ModuleType.COST)}"),
-            effort = document.field("$MODULES.${moduleKey(ModuleType.EFFORT)}"),
-        )
-
     private fun toItem(document: DocumentSnapshot): Item? {
-        val modules = modulesOf(document)
+        val modules = document.modulesDocument()
         val stored = StoredItem(
             title = document.field("title"),
             description = document.field("description"),
@@ -468,13 +443,8 @@ class FirestoreItemRepository(
     }
 
     private companion object {
-        const val MODULES = "modules"
-        const val STATUS = "status"
         const val CREATED_AT = "createdAt"
-        const val COMPLETED_BY = "completedBy"
         const val COMPLETED_AT = "completedAt"
-        const val COST_EXPENSE_ID = "costExpenseId"
-        const val EFFORT_RECORDED = "effortRecorded"
         const val LATEST_COMPLETIONS = 10
     }
 }

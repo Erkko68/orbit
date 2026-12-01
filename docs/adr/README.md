@@ -24,6 +24,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0017](0017-monetisation-spike-revenuecat-and-admob.md) | RevenueCat and AdMob fit the stack; billing stays simulated until the team wants real stores | Proposed |
 | [0018](0018-activity-history.md) | The activity history is an append-only collection written in the batch of each change | Proposed |
 | [0019](0019-item-changes-pushed-through-fcm-topics.md) | Item changes are pushed through an FCM topic per space, by the assistant server | Proposed |
+| [0020](0020-undo-from-the-history.md) | Undo is the opposite write, offered while nothing changed its target after the entry | Proposed |
 
 ## Writing one
 
