@@ -18,7 +18,6 @@ import com.orbit.app.core.designsystem.component.OrbitMonth
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.feature.item.ui.itemDueLabel
-import com.orbit.app.feature.spacehome.items.SpaceItem
 import com.orbit.app.feature.spacehome.items.SpaceItemRow
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_day_empty_body
@@ -119,7 +118,13 @@ private fun Agenda(state: SpaceCalendarUiState, viewModel: SpaceCalendarViewMode
         )
         return
     }
-    if (state.overdue.isNotEmpty()) Section(stringResource(Res.string.calendar_overdue), state.overdue, state, viewModel, onOpen)
+    if (state.overdue.isNotEmpty()) Section(
+        stringResource(Res.string.calendar_overdue),
+        state.overdue,
+        state,
+        viewModel,
+        onOpen
+    )
     for (day in state.days) {
         Section(itemDueLabel(day.date, state.today), day.items, state, viewModel, onOpen)
     }
@@ -128,7 +133,7 @@ private fun Agenda(state: SpaceCalendarUiState, viewModel: SpaceCalendarViewMode
 @Composable
 private fun Section(
     title: String,
-    items: List<SpaceItem>,
+    items: List<CalendarOccurrence>,
     state: SpaceCalendarUiState,
     viewModel: SpaceCalendarViewModel,
     onOpen: (String) -> Unit,
@@ -138,13 +143,13 @@ private fun Section(
         modifier = Modifier.fillMaxWidth(),
         count = pluralStringResource(Res.plurals.space_items_open, items.size, items.size),
     )
-    OrbitGroup(items, key = { it.id }, modifier = Modifier.fillMaxWidth()) { item ->
+    OrbitGroup(items, key = { it.key }, modifier = Modifier.fillMaxWidth()) { occurrence ->
         SpaceItemRow(
-            item = item,
+            item = occurrence.item,
             today = state.today,
-            onClick = { onOpen(item.id) },
-            onDoneChange = { viewModel.complete(item.id) },
-            submitting = state.submitting,
+            onClick = { onOpen(occurrence.item.id) },
+            onDoneChange = { viewModel.complete(occurrence.key) },
+            submitting = state.submitting || !occurrence.canComplete,
             modifier = Modifier.fillMaxWidth(),
         )
     }
