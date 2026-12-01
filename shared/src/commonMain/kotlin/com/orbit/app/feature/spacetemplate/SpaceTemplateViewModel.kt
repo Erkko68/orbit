@@ -1,14 +1,17 @@
 package com.orbit.app.feature.spacetemplate
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PlanDraft
 import com.orbit.app.domain.model.SpaceTemplate
 import com.orbit.app.domain.model.TemplateText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 
 /**
@@ -20,10 +23,13 @@ class SpaceTemplateViewModel(private val plan: PlanDraft) : ViewModel() {
 
     val uiState: StateFlow<SpaceTemplateUiState> = state.asStateFlow()
 
-    /** Proposes [template]'s plan, with its titles in [text]'s language. */
-    fun choose(template: SpaceTemplate, text: (TemplateText) -> String) {
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        plan.propose(template.plan(today, text))
-        state.value = SpaceTemplateUiState(planReady = true)
+    /** Proposes [template]'s plan, with its titles in the phone's language. */
+    fun choose(template: SpaceTemplate) {
+        viewModelScope.launch {
+            val words = TemplateText.entries.associateWith { getString(it.resource()) }
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+            plan.propose(template.plan(today, words::getValue))
+            state.value = SpaceTemplateUiState(planReady = true)
+        }
     }
 }

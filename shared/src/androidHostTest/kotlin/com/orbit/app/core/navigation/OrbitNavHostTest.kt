@@ -34,6 +34,7 @@ import com.orbit.app.testing.FakeDictation
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.notification.ReminderSync
+import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryInvitationRepository
@@ -42,6 +43,7 @@ import com.orbit.app.testing.InMemoryLastSpaceRepository
 import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.RecordingNotificationScheduler
+import com.orbit.app.testing.RecordingPushTopics
 import com.orbit.app.di.featureModule
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
@@ -97,6 +99,7 @@ class OrbitNavHostTest : ComposeTest() {
                     single<PlanRepository> { InMemoryPlanRepository(spaces, items) }
                     single<Connectivity> { FakeConnectivity() }
                     single { ReminderSync(auth, spaces, items, RecordingNotificationScheduler(), MapSettings()) }
+                    single { SpaceTopicSync(auth, spaces, RecordingPushTopics(), MapSettings()) }
                 },
                 featureModule,
             )

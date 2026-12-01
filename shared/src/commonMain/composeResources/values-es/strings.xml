@@ -311,6 +311,7 @@
     <string name="notification_permission_body">Orbit solo puede enviarte recordatorios si permites las notificaciones. Actívalas en los ajustes.</string>
     <string name="notification_permission_open_settings">Abrir ajustes</string>
     <string name="notification_permission_not_now">Ahora no</string>
+    <string name="notification_item_completed">%1$s ha completado %2$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictar</string>
     <string name="dictation_stop">Dejar de dictar</string>

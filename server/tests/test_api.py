@@ -176,3 +176,41 @@ def test_every_answer_carries_the_security_headers(running):
 def test_answers_errors_over_http_as_json(running):
     assert call(f"{running}/interview", "POST", body={"data": {}})[0] == 401
     assert call(f"{running}/health", "GET") == (200, {"ok": True})
+
+
+CHANGE = {"spaceId": "space1", "itemId": "item1", "event": "changed"}
+
+
+def push_change(authorization="Bearer valid", notify=lambda uid, token, data: None, enabled=True):
+    body = json.dumps({"data": CHANGE}).encode()
+    return api.respond("POST", "/changes", authorization, verify, lambda *a: None, body, enabled, notify=notify)
+
+
+def test_pushes_a_change_as_the_verified_caller_even_with_the_assistant_off():
+    calls = []
+
+    status, body = push_change(notify=lambda *args: calls.append(args), enabled=False)
+
+    assert (status, body) == (200, {"result": {}})
+    assert calls == [("ana", "valid", CHANGE)]
+
+
+@pytest.mark.parametrize("authorization", ["", "Bearer forged"])
+def test_refuses_to_push_for_a_caller_without_a_valid_token(authorization):
+    calls = []
+
+    status, body = push_change(authorization, notify=lambda *args: calls.append(args))
+
+    assert status == 401
+    assert body["error"]["status"] == "UNAUTHENTICATED"
+    assert calls == []
+
+
+def test_answers_a_refused_push_with_its_status():
+    def notify(uid, token, data):
+        raise api.AssistantError("PERMISSION_DENIED", "Not a member.")
+
+    status, body = push_change(notify=notify)
+
+    assert status == 403
+    assert body["error"]["status"] == "PERMISSION_DENIED"

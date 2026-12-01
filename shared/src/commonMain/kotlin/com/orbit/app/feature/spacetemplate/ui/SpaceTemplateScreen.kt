@@ -13,7 +13,6 @@ import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.domain.model.SpaceTemplate
-import com.orbit.app.domain.model.TemplateText
 import com.orbit.app.feature.spacetemplate.SpaceTemplateViewModel
 import com.orbit.app.feature.spacetemplate.about
 import com.orbit.app.feature.spacetemplate.icon
@@ -37,7 +36,6 @@ fun SpaceTemplateScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.planReady) { if (state.planReady) onPlanReady() }
-    val words = TemplateText.entries.associateWith { stringResource(it.resource()) }
     OrbitScreen(
         topBar = {
             OrbitTopBar(
@@ -50,10 +48,10 @@ fun SpaceTemplateScreen(
         OrbitHero(stringResource(Res.string.templates_title), Modifier.fillMaxWidth())
         OrbitGroup(SpaceTemplate.entries, key = { it.name }, modifier = Modifier.fillMaxWidth()) { template ->
             OrbitActionRow(
-                title = words.getValue(template.title),
+                title = stringResource(template.title.resource()),
                 supporting = stringResource(template.about()),
                 icon = template.icon(),
-                onClick = { viewModel.choose(template, words::getValue) },
+                onClick = { viewModel.choose(template) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }

@@ -52,10 +52,15 @@ import dev.gitlive.firebase.firestore.FieldsAndValuesUpdateDSL
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.Timestamp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -65,12 +70,17 @@ import kotlin.time.Instant
 /**
  * Items in Firestore (ADR 0002), read through a live listener that Firestore's offline cache answers
  * first. Every write is narrow: one core field, one module or one checklist entry, by field path, so
- * concurrent edits merge and keys written by a newer build survive.
+ * concurrent edits merge and keys written by a newer build survive. A write that can move a reminder or
+ * show a notice is pushed to the other members once Firestore has it (ADR 0019).
  */
 class FirestoreItemRepository(
     private val auth: AuthRepository,
     private val firestore: FirebaseFirestore,
+    private val push: ItemChangePush,
 ) : ItemRepository {
+    /** Lives as long as the app: this repository is a singleton. A push outlives the screen that wrote. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     /** Refused while a space made a moment ago is not on the server yet, so asked again for a few seconds. */
     override fun observeItems(spaceId: String): Flow<List<Item>> =
         items(spaceId).orderBy(CREATED_AT).snapshots.map { snapshot ->
@@ -98,7 +108,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.CREATE, ActivityTarget.ITEM, document.id, item.title),
         )
-        writeLocally("Item ${document.id}") { batch.commit() }
+        writePushed("Item ${document.id}", spaceId, listOf(document.id)) { batch.commit() }
         return document.id
     }
 
@@ -120,7 +130,7 @@ class FirestoreItemRepository(
                 removed(before)
             ),
         )
-        writeLocally("Deleting item $itemId") { batch.commit() }
+        writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
 
     override suspend fun deleteProposed(spaceId: String, itemIds: List<String>) {
@@ -144,14 +154,14 @@ class FirestoreItemRepository(
                 ),
             )
         }
-        writeLocally("Deleting ${itemIds.size} items the assistant proposed") { batch.commit() }
+        writePushed("Deleting ${itemIds.size} items the assistant proposed", spaceId, itemIds.distinct()) { batch.commit() }
     }
 
     override suspend fun rename(spaceId: String, itemId: String, title: String) =
-        update(spaceId, itemId, { mapOf(it.previous<String>("title")) }, title) { FieldPath("title") to title }
+        update(spaceId, itemId, pushed = true, { mapOf(it.previous<String>("title")) }, title) { FieldPath("title") to title }
 
     override suspend fun setDescription(spaceId: String, itemId: String, description: String?) =
-        update(spaceId, itemId, { before ->
+        update(spaceId, itemId, pushed = false, { before ->
             listOfNotNull(
                 before.previous<String>("description"),
                 before.previous<String>("details").takeIf { before.field<String>("details") != null },
@@ -162,7 +172,7 @@ class FirestoreItemRepository(
         }
 
     override suspend fun setModule(spaceId: String, itemId: String, module: Module) =
-        update(spaceId, itemId, { mapOf(it.previousModule(module.type)) }) {
+        update(spaceId, itemId, pushed = true, { mapOf(it.previousModule(module.type)) }) {
             val path = FieldPath(MODULES, moduleKey(module.type))
             when (module) {
                 is Schedule -> path.to(ScheduleDocument.serializer(), scheduleDocument(module))
@@ -176,24 +186,24 @@ class FirestoreItemRepository(
         }
 
     override suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType) =
-        update(spaceId, itemId, { mapOf(it.previousModule(type)) }) {
+        update(spaceId, itemId, pushed = true, { mapOf(it.previousModule(type)) }) {
             FieldPath(MODULES, moduleKey(type)) to FieldValue.delete
         }
 
     override suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean) =
-        update(spaceId, itemId, { mapOf(it.previous<Boolean>("${entryKey(entryId)}.checked")) }) {
+        update(spaceId, itemId, pushed = false, { mapOf(it.previous<Boolean>("${entryKey(entryId)}.checked")) }) {
             FieldPath(MODULES, moduleKey(ModuleType.CHECKLIST), "entries", entryId, "checked") to checked
         }
 
     override suspend fun addEntry(spaceId: String, itemId: String, text: String, quantity: Int?, order: Int) {
         val entryId = items(spaceId).document.id
-        update(spaceId, itemId, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
+        update(spaceId, itemId, pushed = false, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
             entryPath(entryId).to(EntryDocument.serializer(), EntryDocument(text, false, quantity, order))
         }
     }
 
     override suspend fun updateEntry(spaceId: String, itemId: String, entryId: String, text: String, quantity: Int?) =
-        update(spaceId, itemId, { before ->
+        update(spaceId, itemId, pushed = false, { before ->
             mapOf(
                 before.previous<String>("${entryKey(entryId)}.text"),
                 before.previous<Int>("${entryKey(entryId)}.quantity"),
@@ -205,7 +215,7 @@ class FirestoreItemRepository(
         }
 
     override suspend fun removeEntry(spaceId: String, itemId: String, entryId: String) =
-        update(spaceId, itemId, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
+        update(spaceId, itemId, pushed = false, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
             entryPath(entryId) to FieldValue.delete
         }
 
@@ -318,7 +328,7 @@ class FirestoreItemRepository(
                 activityDocument(userId, ActivityAction.CREATE, ActivityTarget.EXPENSE, charge.id, expense.title),
             )
         }
-        writeLocally("Completing item $itemId") { batch.commit() }
+        writePushed("Completing item $itemId", spaceId, listOf(itemId), completed = true) { batch.commit() }
     }
 
     /** Like [complete], the item, the entry in its history and the one in the space's activity go in one batch. */
@@ -338,7 +348,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.REOPEN, ActivityTarget.ITEM, itemId, titleOf(before)),
         )
-        writeLocally("Reopening item $itemId") { batch.commit() }
+        writePushed("Reopening item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
 
     private fun items(spaceId: String) = firestore.collection(SPACES).document(spaceId).collection(ITEMS)
@@ -367,11 +377,13 @@ class FirestoreItemRepository(
 
     /**
      * One narrow edit and its entry in the history, in one batch (#83). The entry keeps the [changes] the write makes,
-     * read from the item as the cache holds it before the write, and its title as the write leaves it.
+     * read from the item as the cache holds it before the write, and its title as the write leaves it. A description
+     * or a checklist entry moves no reminder, so it is not [pushed].
      */
     private suspend fun update(
         spaceId: String,
         itemId: String,
+        pushed: Boolean,
         changes: (DocumentSnapshot) -> Map<String, String>,
         title: String? = null,
         fields: FieldsAndValuesUpdateDSL.() -> Unit,
@@ -390,7 +402,36 @@ class FirestoreItemRepository(
                 userId, ActivityAction.EDIT, ActivityTarget.ITEM, itemId, title ?: titleOf(before), changes(before),
             ),
         )
-        writeLocally("A change to item $itemId") { batch.commit() }
+        val what = "A change to item $itemId"
+        if (pushed) writePushed(what, spaceId, listOf(itemId)) { batch.commit() } else writeLocally(what) { batch.commit() }
+    }
+
+    /**
+     * [writeLocally], then the push of each of [itemIds] to the other members once Firestore has the write (ADR 0019),
+     * even after the caller stopped waiting. A write the server refuses pushes nothing. A push that fails is only
+     * logged: the other phones catch up when they next open the app.
+     */
+    private suspend fun writePushed(
+        what: String,
+        spaceId: String,
+        itemIds: List<String>,
+        completed: Boolean = false,
+        write: suspend () -> Unit,
+    ) {
+        val committed = scope.async { write() }
+        scope.launch {
+            if (runCatching { committed.await() }.isFailure) return@launch
+            itemIds.forEach { itemId ->
+                try {
+                    push.send(spaceId, itemId, completed)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w(e) { "Could not push the change of item $itemId" }
+                }
+            }
+        }
+        writeLocally(what) { committed.await() }
     }
 
     private fun titleOf(document: DocumentSnapshot): String = document.field<String>("title").orEmpty()

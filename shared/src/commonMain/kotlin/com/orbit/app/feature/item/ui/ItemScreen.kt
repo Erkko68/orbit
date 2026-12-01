@@ -38,7 +38,6 @@ import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
-import kotlinx.datetime.LocalDate
 import com.orbit.app.feature.item.history.ItemHistory
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.checklist_add_expense
@@ -109,17 +108,13 @@ fun ItemScreen(
     onBack: () -> Unit,
     proposalId: String = "",
     date: String = "",
-    viewModel: ItemViewModel = koinViewModel { parametersOf(spaceId, itemId, proposalId) },
+    viewModel: ItemViewModel = koinViewModel { parametersOf(spaceId, itemId, proposalId, date) },
     onOpenCost: (draftCost: String) -> Unit = {},
     plannedCost: String = "",
     onPlannedCostTaken: () -> Unit = {},
     onAddExpense: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // A new item made from a day of Calendar starts on it (#332).
-    LaunchedEffect(date) {
-        if (date.isNotEmpty()) viewModel.startOn(LocalDate.parse(date))
-    }
     // What the expense screen planned for a new item, kept with the rest of it until Create.
     LaunchedEffect(plannedCost) {
         if (plannedCost.isNotEmpty()) {

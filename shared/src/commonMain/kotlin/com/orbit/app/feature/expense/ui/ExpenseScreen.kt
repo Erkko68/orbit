@@ -401,18 +401,9 @@ private fun PayerSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
         onDismiss = viewModel::dismissPayerPicker,
     ) {
         OrbitGroup(state.people, key = { it.id }, Modifier.fillMaxWidth()) { person ->
-            OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectPayer(person.id) }) {
-                val face = person.face()
-                OrbitAvatar(
-                    face.initials,
-                    face.color,
-                    photoUrl = face.photoUrl,
-                    shape = face.shape,
-                    size = OrbitAvatarSize.Medium
-                )
-                Text(person.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                OrbitCheck(person.id == state.paidBy, { viewModel.selectPayer(person.id) }, person.name, compact = true)
-            }
+            OrbitMemberRow(
+                person.face(), person.id == state.paidBy, { viewModel.selectPayer(person.id) }, Modifier.fillMaxWidth(),
+            )
         }
     }
 }

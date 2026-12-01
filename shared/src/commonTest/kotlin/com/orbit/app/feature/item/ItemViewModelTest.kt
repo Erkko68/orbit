@@ -37,7 +37,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -1169,9 +1168,8 @@ class ItemViewModelTest {
     @Test
     fun aNewItemMadeFromADayOfCalendarStartsOnItAndKeepsItOnCreate() = runTest {
         auth.signIn("ana@orbit.app", "secret")
-        val model = loadedModel("")
+        val model = loadedModel("", date = monday.toString())
 
-        model.startOn(monday)
         assertEquals(Schedule(monday), model.uiState.value.schedule)
         model.onTitleChange("Dentist")
         model.create()
@@ -1180,22 +1178,9 @@ class ItemViewModelTest {
     }
 
     @Test
-    fun theDayOfCalendarIsTakenOnceAndNeverOverADateTheUserPicked() = runTest {
-        val model = loadedModel("")
-
-        model.startOn(monday)
-        model.removeSchedule()
-        model.startOn(monday.plus(1, DateTimeUnit.DAY))
-
-        assertNull(model.uiState.value.schedule)
-    }
-
-    @Test
     fun aWrittenItemIgnoresTheDayOfCalendar() = runTest {
         val id = createItem()
-        val model = loadedModel(id)
-
-        model.startOn(monday)
+        val model = loadedModel(id, date = monday.toString())
 
         assertNull(model.uiState.value.schedule)
     }
@@ -1205,8 +1190,8 @@ class ItemViewModelTest {
 
     private val monday = LocalDate(2030, 1, 7)
 
-    private suspend fun TestScope.loadedModel(id: String): ItemViewModel {
-        val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
+    private suspend fun TestScope.loadedModel(id: String, date: String = ""): ItemViewModel {
+        val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft(), date))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
         return model

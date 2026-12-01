@@ -271,7 +271,7 @@ share. Exact totals stay integer; the UI rounds percentages only, comparing agai
 
 ### `spaces/{spaceId}/activity/{entryId}`
 
-The history of a space (#83, [ADR 0018](../adr/0018-activity-history.md)): one document per write to an item or an expense, added in the same batch as the write, so the history never misses a change nor records one that did not happen. Append-only, like the completions. The completion history of an item and a member's "Lately" keep reading `completions`.
+The history of a space (#83, [ADR 0019](../adr/0018-activity-history.md)): one document per write to an item or an expense, added in the same batch as the write, so the history never misses a change nor records one that did not happen. Append-only, like the completions. The completion history of an item and a member's "Lately" keep reading `completions`.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -406,6 +406,8 @@ No method saves a whole existing item: every update writes only its field paths,
 
 Every write above but the reads also adds an entry to `spaces/{id}/activity` in the same batch. An edit, delete or reopening first reads the item from the cache the screen keeps, for the previous values and the title.
 
+Once Firestore has a `create`, `delete`, `rename`, `setModule`, `removeModule`, `complete` or `reopen`, the repository asks the assistant server to push it to the other members (`ItemChangePush`, [ADR 0019](../adr/0019-item-changes-pushed-through-fcm-topics.md)). A description or a checklist entry moves no reminder and is not pushed.
+
 ### `FirestorePlanRepository`
 
 | Method | Path | Operation |
@@ -443,6 +445,7 @@ Each write also adds an entry to `spaces/{id}/activity` in the same batch. An ed
 |---|---|
 | The space opened last | Multiplatform Settings, key `last_space_id` (`SettingsLastSpaceRepository`) |
 | Scheduled local notifications | Android `SharedPreferences` file `notifications` |
+| The push topics this phone follows, one per space (`space-<spaceId>`, ADR 0019) | Multiplatform Settings, key `push_topics` (`SpaceTopicSync`). FCM keeps the subscriptions; no push token is stored in Firestore |
 
 ## Queries and indexes
 

@@ -13,6 +13,7 @@ import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.agendaOf
 import com.orbit.app.domain.model.endOfWeek
+import com.orbit.app.domain.model.movedTo
 import com.orbit.app.domain.model.recurrenceErrors
 import com.orbit.app.domain.model.scheduleErrors
 import com.orbit.app.domain.repository.ItemRepository
@@ -231,10 +232,6 @@ private fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
 private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
 
 private fun LocalDate.lastOfMonth() = firstOfMonth().plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
-
-/** The schedule on [day]: a window keeps its length, and the time and the duration stay. */
-private fun Schedule.movedTo(day: LocalDate) =
-    copy(date = day, endDate = endDate?.plus(date.daysUntil(day), DateTimeUnit.DAY))
 
 /** The days the schedule covers between [first] and [last]. */
 private fun Schedule.daysBetween(first: LocalDate, last: LocalDate): List<LocalDate> {

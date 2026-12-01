@@ -10,12 +10,13 @@ import logging
 from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from assistant import auth, providers, quota
+from assistant import auth, providers, push, quota
 from assistant.interview import AssistantError, Generate, next_step
 
 HTTP_STATUS = {
     "INVALID_ARGUMENT": 400,
     "UNAUTHENTICATED": 401,
+    "PERMISSION_DENIED": 403,
     "FAILED_PRECONDITION": 412,
     "RESOURCE_EXHAUSTED": 429,
     "UNAVAILABLE": 503,
@@ -58,10 +59,12 @@ def respond(
     body: bytes = b"",
     enabled: bool = True,
     meter: quota.Meter = lambda uid: None,
+    notify: push.Notify = push.unavailable,
 ) -> tuple[int, dict]:
     """
     The HTTP status and JSON body for a request, apart from the socket so tests can call it directly. Every signed-in
-    call to the interview counts against the caller's quota ([meter]) before the model is asked.
+    call to the interview counts against the caller's quota ([meter]) before the model is asked. A change to an item
+    is pushed to the space's other members ([notify]), whether the assistant is on or not.
     """
     if (method, path) == ("GET", "/health"):
         return 200, {"ok": True}
@@ -74,8 +77,21 @@ def respond(
                 meter(uid)
             return 200, {"result": next_step(uid, call_data(body), generate)}
         except AssistantError as e:
-            return HTTP_STATUS[e.status], {"error": {"status": e.status, "message": e.message, "details": e.details}}
+            return error(e)
+    if (method, path) == ("POST", "/changes"):
+        try:
+            uid = caller(authorization, verify_token)
+            if uid is None:
+                raise AssistantError("UNAUTHENTICATED", "Sign in to push a change.")
+            notify(uid, authorization.removeprefix("Bearer "), call_data(body))
+            return 200, {"result": {}}
+        except AssistantError as e:
+            return error(e)
     return 404, {"error": {"status": "NOT_FOUND", "message": "No such endpoint."}}
+
+
+def error(e: AssistantError) -> tuple[int, dict]:
+    return HTTP_STATUS[e.status], {"error": {"status": e.status, "message": e.message, "details": e.details}}
 
 
 def call_data(body: bytes) -> object:
@@ -88,9 +104,13 @@ def call_data(body: bytes) -> object:
 
 
 def handler(
-    verify_token: auth.VerifyToken, generate: Generate, enabled: bool = True, meter: quota.Meter = lambda uid: None
+    verify_token: auth.VerifyToken,
+    generate: Generate,
+    enabled: bool = True,
+    meter: quota.Meter = lambda uid: None,
+    notify: push.Notify = push.unavailable,
 ) -> type[BaseHTTPRequestHandler]:
-    """The request handler, bound to how tokens are checked, which model answers, whether it is on and the quota."""
+    """The request handler, bound to how tokens are checked, which model answers, whether it is on, the quota and push."""
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -101,7 +121,9 @@ def handler(
 
         def answer(self, method: str, request: bytes = b""):
             authorization = self.headers.get("Authorization", "")
-            status, body = respond(method, self.path, authorization, verify_token, generate, request, enabled, meter)
+            status, body = respond(
+                method, self.path, authorization, verify_token, generate, request, enabled, meter, notify
+            )
             data = json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -124,6 +146,12 @@ def server(env: Mapping[str, str]) -> ThreadingHTTPServer:
         logging.warning("The assistant is switched off (ASSISTANT_ENABLED=%s)", env.get("ASSISTANT_ENABLED"))
     return ThreadingHTTPServer(
         address,
-        handler(auth.firebase_tokens(env), providers.from_env(env), assistant_enabled(env), quota.from_env(env)),
+        handler(
+            auth.firebase_tokens(env),
+            providers.from_env(env),
+            assistant_enabled(env),
+            quota.from_env(env),
+            push.from_env(env),
+        ),
     )
 

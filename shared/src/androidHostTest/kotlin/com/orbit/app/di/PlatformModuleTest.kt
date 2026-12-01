@@ -5,6 +5,7 @@ import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
+import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.data.auth.ActivityProvider
 import com.orbit.app.data.auth.GoogleAuthClient
@@ -38,6 +39,7 @@ class PlatformModuleTest : ComposeTest() {
 
         assertNotNull(koin.get<NotificationScheduler>())
         assertNotNull(koin.get<NotificationAccess>())
+        assertNotNull(koin.get<PushTopics>())
         assertNotNull(koin.get<Dictation>())
         assertNotNull(koin.get<Connectivity>())
         koinApp.close()

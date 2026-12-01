@@ -1,6 +1,6 @@
 # The assistant server
 
-Firebase is the backend for everything but the assistant: Authentication, and Firestore with its rules. The assistant runs on our own server: a small Python HTTP server in Docker, next to the model it asks ([ADR 0007](../adr/0007-assistant-on-our-own-server.md)). The app never calls an AI provider directly.
+Firebase is the backend for everything but the assistant: Authentication, and Firestore with its rules. The assistant runs on our own server: a small Python HTTP server in Docker, next to the model it asks ([ADR 0007](../adr/0007-assistant-on-our-own-server.md)). The app never calls an AI provider directly. The same server pushes item changes to the other members' phones ([ADR 0019](../adr/0019-item-changes-pushed-through-fcm-topics.md)).
 
 ## Where it is
 
@@ -15,15 +15,17 @@ server/
 │   ├── providers.py     the model it asks: Gemma 4 on Ollama, its size by configuration
 │   ├── quota.py         each user's calls a day and a month, counted in SQLite
 │   ├── net.py           JSON over HTTP
+│   ├── push.py          item changes sent to a space's FCM topic, and the OAuth token that sends them
 │   └── proposals.py     the catalogue's schemas, loaded whole for the model
 ├── prompts/             the prompts, as versioned files: question.v4.md, plan.v3.md, removal.v1.md
 ├── schemas/             what the assistant may propose, as JSON Schemas, and samples/ of each (the app reads them too)
 ├── tests/               pytest, one file per module, with a fake model and a fake token check
-├── Dockerfile           the server's image (port 8080); installs nothing
+├── Dockerfile           the server's image (port 8080); installs requirements.txt, hashes required
 ├── compose.yaml         the server and Ollama, side by side
-└── requirements-dev.txt pytest, pytest-cov, jsonschema: the tests' only dependencies
+├── requirements.txt     cryptography and what it needs, locked with hashes (ADR 0019)
+└── requirements-dev.txt pytest, pytest-cov, jsonschema for the tests
 
-The server is Python's standard library only: no web framework, no Firebase or Google SDK. Its image installs nothing, so there are no dependencies to pin, patch or trust at build time.
+The server is Python's standard library and `cryptography`, which signs the OAuth token FCM asks for: no web framework, no Firebase or Google SDK. The image installs only that pinned wheel, nothing built from source.
 ```
 
 ## What runs here, and what does not
@@ -33,6 +35,7 @@ The server is worth it only for what the phone cannot or must not do. Everything
 | Runs on the server | Why |
 |---|---|
 | The assistant (#43, #64–#76) | Provider keys must stay on the server, and quotas and the kill switch must be enforced there (#67, #68) |
+| Pushing item changes (#102) | Sending through FCM needs a service account's key, which must not reach the app |
 
 | Stays on the device | Why |
 |---|---|
@@ -41,7 +44,7 @@ The server is worth it only for what the phone cannot or must not do. Everything
 | Joining a space | A security rule checks the invitation ([ADR 0002](../adr/0002-firestore-data-model.md)) |
 | Local reminders | Each phone schedules its own |
 
-Entitlements (#117, #120) and push notices to other members (#102) need a server too; where they run is decided when they land.
+Entitlements (#117, #120) need a server too; where they run is decided when they land.
 
 ## Rules for the server
 
@@ -115,6 +118,26 @@ The count is checked after the token and before the model. A caller over either 
 
 `ServerAssistantRepository` (`shared/…/data/repository/`) posts to `ASSISTANT_SERVER_URL` with the user's ID token, through Ktor, and waits up to three minutes for a small model. It reads the space's members and item titles from the repositories for each call (the user alone for a new space), and a failed read is a network error. No connection reads as a network error, and a reply that is not the callable shape (a proxy's error page) as `UNAVAILABLE`. `ASSISTANT_SERVER_URL` is `https://orbit.biri.es`, the Cloudflare tunnel to our server.
 
+## Pushing item changes
+
+When a member changes an item, the other members' Android phones hear about it with the app closed (#102, [ADR 0019](../adr/0019-item-changes-pushed-through-fcm-topics.md)): their reminders follow, and a completion that matters to them shows a notice. iOS has no push without an APNs key, so iPhones send changes but receive none.
+
+- **Topics, not tokens.** Each phone follows `space-<spaceId>` for every space it belongs to (`SpaceTopicSync` in the app), drops a space it left, and deletes its FCM token on sign-out. No token is stored anywhere of ours.
+- **The app calls `POST /changes` after the write reaches Firestore** (`ItemChangePush`, from `FirestoreItemRepository`), with `{"data": {"spaceId", "itemId", "event"}}`, `event` being `completed` or `changed`. Only writes that can move a reminder or show a notice call it: not a description, not a checklist entry. A call that fails is logged; the other phones then catch up when they open the app.
+- **The server checks the caller is a member** by reading `spaces/{spaceId}` through Firestore's REST API with the caller's own ID token, so the rules decide, and the caller's uid must be in `memberIds`. Then it sends a data message to the topic: `{spaceId, itemId, event, actor}`, `actor` being the uid it verified. A completion goes as high priority, anything else as normal.
+- **Ids only.** The phone that receives it (`OrbitMessagingService`, then `ReceivedChanges`) reads the item itself, shows "Ana completed Dinner" when someone else completed an item the user created or is assigned, and resyncs its reminders for a few seconds. The author's own phone gets the message too and shows nothing.
+- **Not the assistant.** The kill switch and the quota do not apply: pushing a change asks no model.
+
+| Call | HTTP | Body |
+|---|---|---|
+| A member's change, sent | 200 | `{"result": {}}` |
+| `data` is not a change | 400 | `INVALID_ARGUMENT` |
+| No token, or not a valid one | 401 | `UNAUTHENTICATED` |
+| Not a member of the space | 403 | `PERMISSION_DENIED`, nothing sent |
+| No `FCM_SERVICE_ACCOUNT`, or Firestore or FCM failed | 503 | `UNAVAILABLE` |
+
+The OAuth token comes from the service account: `push.access_tokens` signs a JWT with RS256 (`cryptography`) and trades it at Google's token endpoint, then keeps the token until a minute before it expires.
+
 ## The catalogue
 
 What the assistant may propose, and nothing else (#64). Each proposal is a JSON Schema in `server/schemas/`, and each maps to something the app already does by hand, so every proposal has its manual path:
@@ -144,7 +167,7 @@ The schemas say the shape: the fields, their types, the date and time formats, t
 
 A model can still break a schema, or follow it and propose something the app would refuse by hand. So every proposal is checked twice, and one that fails is dropped, never shown (#65):
 
-- **The server**, before it answers: `checked_plan(plan, handles)` in `proposals.py` checks each item against the item schema and then against the rules across its fields above, with `handles` the members the request names. It drops an item that fails and logs why (`Dropped proposal 2 of the plan: modules.cost is not allowed`). The runtime has only the standard library, so `schema_errors` checks the part of JSON Schema that `schemas/` uses, and the pytest checks it agrees with the `jsonschema` package on every sample and every invalid plan.
+- **The server**, before it answers: `checked_plan(plan, handles)` in `proposals.py` checks each item against the item schema and then against the rules across its fields above, with `handles` the members the request names. It drops an item that fails and logs why (`Dropped proposal 2 of the plan: modules.cost is not allowed`). The runtime has no JSON Schema library, so `schema_errors` checks the part of JSON Schema that `schemas/` uses, and the pytest checks it agrees with the `jsonschema` package on every sample and every invalid plan.
 - **The app**, when it reads the reply: `planOf` (`ProposalMapper.kt`) reads each item on its own, with the strict `Json` so a field it does not know (an unknown module) makes that item unreadable. It maps each handle to its member's uid and checks the item with `validateItem`, as manual input is. `InterviewStep.PlanReady` carries only the items that pass, as `NewItem`s for the review board (#75). A dropped item is logged with Kermit.
 
 A plan that is not one is not used at all, on either side: another version, no `items`, or a `space` without a name or with an accent outside the six colours. `checked_plan` raises a `ValueError`, which the interview (#66, which calls it on the model's plan) answers as `UNAVAILABLE`, and the app reads it the same way, with the manual path.
@@ -170,6 +193,7 @@ The plan says which version it follows (`"version": 1`), and `PLAN_VERSION` is t
 | `ASSISTANT_DAILY_QUOTA`, `ASSISTANT_MONTHLY_QUOTA` | `50`, `500` | Each user's calls a UTC day and a UTC month. `0` refuses every call. See [the quota](#the-quota) |
 | `QUOTA_DB` | `quota.sqlite3` | The SQLite file with the counts. Compose sets `/data/quota.sqlite3`, on the `quota` volume, so they survive a redeploy |
 | `MODEL_URL` | `http://ollama:11434/v1` | Ollama's OpenAI-compatible endpoint |
+| `FCM_SERVICE_ACCOUNT` | | The JSON key of a service account that may send FCM messages, on one line in single quotes in `.env`. Make it in the Firebase console (Project settings → Service accounts → Generate new private key). Its project is the one the pushes and the membership check go to. Unset, `POST /changes` answers `UNAVAILABLE` and the assistant still works. See [Pushing item changes](#pushing-item-changes) |
 | `ASSISTANT_PORT` | `8080` | The host port compose publishes the server on |
 
 ## Deploying
@@ -182,17 +206,18 @@ docker compose up -d --build
 
 The `model` service pulls `ASSISTANT_MODEL` into Ollama and exits, and the assistant starts only after it. The first start downloads the model, so it takes a few minutes; later ones only check it.
 
-On our server it runs as a Portainer stack from this repository (compose path `server/compose.yaml`, `FIREBASE_API_KEY` and `ASSISTANT_PORT` as the stack's variables), behind a Cloudflare tunnel. The published port needs HTTPS in front of it (a reverse proxy or a tunnel): the app only talks HTTPS. Ollama is not published, so only the server reaches the model.
+On our server it runs as a Portainer stack from this repository (compose path `server/compose.yaml`, `FIREBASE_API_KEY`, `FCM_SERVICE_ACCOUNT` and `ASSISTANT_PORT` as the stack's variables), behind a Cloudflare tunnel. The published port needs HTTPS in front of it (a reverse proxy or a tunnel): the app only talks HTTPS. Ollama is not published, so only the server reaches the model.
 
 The Firestore rules and indexes still deploy from `firebase/`: `npx firebase deploy --only firestore:rules,firestore:indexes`.
 
 ## Tests and coverage
 
-pytest covers the server with a fake model and a fake token check, so the tests never call an AI or Firebase. CI runs them in the `Assistant server tests` job, and `sonarqube.yml` sends their coverage to SonarCloud, which needs 80% on new code like the Kotlin side.
+pytest covers the server with a fake model, a fake token check and fake Firestore and FCM calls, so the tests never call an AI, Firebase or Google. CI runs them in the `Assistant server tests` job, and `sonarqube.yml` sends their coverage to SonarCloud, which needs 80% on new code like the Kotlin side.
 
 ```sh
 cd server
 python3 -m venv .venv && source .venv/bin/activate   # .venv\Scripts\activate on Windows
+pip install --require-hashes -r requirements.txt
 pip install -r requirements-dev.txt
 pytest --cov
 ```

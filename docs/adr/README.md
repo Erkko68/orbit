@@ -10,7 +10,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0004](0004-leaving-and-handing-over-a-space.md) | The space names its owner in `ownerId`; the owner hands over or deletes, never leaves | Accepted, who receives it narrowed by 0009 |
 | [0005](0005-bottom-bar-inside-a-space.md) | Only a space has a bottom bar, and its title switches spaces | Accepted |
 | [0006](0006-dictation-through-the-platform-recognisers.md) | Voice dictation uses each platform's own speech recogniser, not ML Kit | Accepted |
-| [0007](0007-assistant-on-our-own-server.md) | The assistant runs on our own server in Docker, next to its model (Gemma 4) | Accepted, Gemini fallback dropped by #297 |
+| [0007](0007-assistant-on-our-own-server.md) | The assistant runs on our own server in Docker, next to its model (Gemma 4) | Accepted, Gemini fallback dropped by #297, `cryptography` added by 0019 |
 | [0007](0007-one-item.md) | There is one item, and it can have several people | Accepted |
 | [0008](0008-summary-details-and-checklists.md) | An item has a summary and details, and a checklist finishes it | Accepted, two texts superseded by 0010 |
 | [0009](0009-only-the-owner-changes-roles.md) | Only the owner changes roles, and the space goes only to an admin | Accepted |
@@ -23,6 +23,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0016](0016-effort-per-occurrence.md) | Optional effort is credited once per occurrence; fairness uses recent snapshots and current members | Proposed |
 | [0017](0017-monetisation-spike-revenuecat-and-admob.md) | RevenueCat and AdMob fit the stack; billing stays simulated until the team wants real stores | Proposed |
 | [0018](0018-activity-history.md) | The activity history is an append-only collection written in the batch of each change | Proposed |
+| [0019](0019-item-changes-pushed-through-fcm-topics.md) | Item changes are pushed through an FCM topic per space, by the assistant server | Proposed |
 
 ## Writing one
 

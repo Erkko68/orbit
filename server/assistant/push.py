@@ -1,0 +1,111 @@
+"""Item changes pushed to the other members' phones through an FCM topic per space (ADR 0019, #102)."""
+
+import base64
+import json
+import logging
+import re
+import time
+import urllib.error
+from collections.abc import Callable, Mapping
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+from assistant.interview import AssistantError
+from assistant.net import Get, Post, get_json, post_form, post_json
+
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+SPACE_URL = "https://firestore.googleapis.com/v1/projects/{project}/databases/(default)/documents/spaces/{space}"
+SEND_URL = "https://fcm.googleapis.com/v1/projects/{project}/messages:send"
+
+# Firestore's ids, which are also valid in a topic name.
+ID = re.compile(r"[A-Za-z0-9]{1,128}")
+EVENTS = {"changed", "completed"}
+
+# Sends a change for the caller (uid, their ID token) described by the call's data. Raises AssistantError.
+Notify = Callable[[str, str, object], None]
+
+
+def from_env(env: Mapping[str, str], post: Post = post_json, get: Get = get_json, form: Post = post_form) -> Notify:
+    """Pushes with the service account in FCM_SERVICE_ACCOUNT (its JSON key). Without one, every call is UNAVAILABLE."""
+    if not env.get("FCM_SERVICE_ACCOUNT"):
+        logging.warning("Push is off: FCM_SERVICE_ACCOUNT is not set")
+        return unavailable
+    account = json.loads(env["FCM_SERVICE_ACCOUNT"])
+    return notifier(account["project_id"], access_tokens(account, form), post, get)
+
+
+def unavailable(uid: str, id_token: str, data: object) -> None:
+    raise AssistantError("UNAVAILABLE", "Push is not configured.", {"reason": "unavailable"})
+
+
+def notifier(project: str, access_token: Callable[[], str], post: Post, get: Get) -> Notify:
+    def notify(uid: str, id_token: str, data: object) -> None:
+        space, item, event = change(data)
+        if uid not in members(project, space, id_token, get):
+            raise AssistantError("PERMISSION_DENIED", "Only a member of the space can push its changes.")
+        message = {
+            "topic": f"space-{space}",
+            "data": {"spaceId": space, "itemId": item, "event": event, "actor": uid},
+            # Only a completion may show a notice; a silent resync can wait for the phone to leave Doze.
+            "android": {"priority": "high" if event == "completed" else "normal"},
+        }
+        try:
+            post(SEND_URL.format(project=project), {"message": message}, headers={"Authorization": f"Bearer {access_token()}"})
+        except Exception as e:
+            logging.warning("Could not push a change in space %s: %s", space, e)
+            raise AssistantError("UNAVAILABLE", "Could not push the change.", {"reason": "unavailable"}) from e
+
+    return notify
+
+
+def change(data: object) -> tuple[str, str, str]:
+    """The space, item and event of a call's data, or INVALID_ARGUMENT."""
+    if isinstance(data, dict):
+        space, item, event = data.get("spaceId"), data.get("itemId"), data.get("event")
+        if all(isinstance(i, str) and ID.fullmatch(i) for i in (space, item)) and event in EVENTS:
+            return space, item, event
+    raise AssistantError("INVALID_ARGUMENT", "Expected spaceId, itemId and an event (changed or completed).")
+
+
+def members(project: str, space: str, id_token: str, get: Get) -> set[str]:
+    """The space's memberIds, read as the caller so the rules apply. A space they may not read has none."""
+    try:
+        document = get(SPACE_URL.format(project=project, space=space), headers={"Authorization": f"Bearer {id_token}"})
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            return set()
+        raise AssistantError("UNAVAILABLE", "Could not read the space.", {"reason": "unavailable"}) from e
+    except Exception as e:
+        raise AssistantError("UNAVAILABLE", "Could not read the space.", {"reason": "unavailable"}) from e
+    values = document.get("fields", {}).get("memberIds", {}).get("arrayValue", {}).get("values", [])
+    return {v.get("stringValue") for v in values}
+
+
+def access_tokens(account: dict, form: Post, clock: Callable[[], float] = time.time) -> Callable[[], str]:
+    """An OAuth access token for FCM, minted from the service account and kept until a minute before it expires."""
+    key = serialization.load_pem_private_key(account["private_key"].encode(), password=None)
+    cached = {"token": "", "until": 0.0}
+
+    def token() -> str:
+        now = clock()
+        if now >= cached["until"]:
+            claims = {"iss": account["client_email"], "scope": SCOPE, "aud": TOKEN_URL, "iat": int(now), "exp": int(now) + 3600}
+            reply = form(TOKEN_URL, {"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": jwt(claims, key)})
+            cached.update(token=reply["access_token"], until=now + int(reply.get("expires_in", 3600)) - 60)
+        return cached["token"]
+
+    return token
+
+
+def jwt(claims: dict, key) -> str:
+    """A JWT signed with RS256."""
+    signing_input = f"{b64(json.dumps({'alg': 'RS256', 'typ': 'JWT'}))}.{b64(json.dumps(claims))}"
+    signature = key.sign(signing_input.encode(), padding.PKCS1v15(), hashes.SHA256())
+    return f"{signing_input}.{b64(signature)}"
+
+
+def b64(data: str | bytes) -> str:
+    raw = data.encode() if isinstance(data, str) else data
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()

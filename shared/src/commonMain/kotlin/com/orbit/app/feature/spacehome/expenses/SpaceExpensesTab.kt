@@ -22,10 +22,9 @@ import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitFilterChip
-import com.orbit.app.core.designsystem.component.OrbitCheck
-import com.orbit.app.core.designsystem.component.OrbitGroupRow
 import com.orbit.app.core.designsystem.component.OrbitMonthSelector
 import com.orbit.app.core.designsystem.component.OrbitGroup
+import com.orbit.app.core.designsystem.component.OrbitMemberRow
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
@@ -208,8 +207,7 @@ private fun Ledger(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMode
         Text(stringResource(Res.string.expenses_filter_kind), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
             for (filter in ExpenseFilter.entries) {
-                val label = if (filter == ExpenseFilter.ALL) Res.string.expenses_filter_all_kinds else filter.label
-                OrbitFilterChip(stringResource(label), filter == state.filter, { viewModel.selectFilter(filter) })
+                OrbitFilterChip(stringResource(filter.label), filter == state.filter, { viewModel.selectFilter(filter) })
             }
         }
     }
@@ -246,23 +244,12 @@ private fun MemberFilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpen
         onDismiss = viewModel::dismissMemberPicker,
     ) {
         OrbitGroup(state.filterMembers, key = { it.id }, Modifier.fillMaxWidth()) { person ->
-            OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectMember(person.id) }) {
-                val face = person.face()
-                OrbitAvatar(
-                    face.initials,
-                    face.color,
-                    photoUrl = face.photoUrl,
-                    shape = face.shape,
-                    size = OrbitAvatarSize.Medium
-                )
-                Text(person.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                OrbitCheck(
-                    state.memberFilter == ExpenseMemberFilter.Member(person.id),
-                    { viewModel.selectMember(person.id) },
-                    person.name,
-                    compact = true,
-                )
-            }
+            OrbitMemberRow(
+                person.face(),
+                state.memberFilter == ExpenseMemberFilter.Member(person.id),
+                { viewModel.selectMember(person.id) },
+                Modifier.fillMaxWidth(),
+            )
         }
     }
 }
