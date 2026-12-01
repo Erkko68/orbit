@@ -26,6 +26,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0019](0019-item-changes-pushed-through-fcm-topics.md) | Item changes are pushed through an FCM topic per space, by the assistant server | Proposed |
 | [0020](0020-one-currency-per-space.md) | A space has one currency, and changing it converts nothing | Proposed |
 | [0021](0021-undo-from-the-history.md) | Undo is the opposite write, offered while nothing changed its target after the entry | Proposed |
+| [0022](0022-what-members-may-do.md) | The owner and admins decide what members may do | Proposed |
 
 ## Writing one
 
