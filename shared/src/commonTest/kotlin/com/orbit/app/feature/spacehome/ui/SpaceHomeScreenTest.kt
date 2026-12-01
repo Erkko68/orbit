@@ -2,6 +2,7 @@ package com.orbit.app.feature.spacehome.ui
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -33,6 +35,8 @@ import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.hasClickLabel
 import com.orbit.app.testing.startTestKoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import kotlinx.datetime.LocalDate
 import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -317,5 +321,91 @@ class SpaceHomeScreenTest : ComposeTest() {
         onNodeWithText("The assistant needs a connection. You can still add items by hand.").assertDoesNotExist()
         onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
         assertEquals(1, assistantOpened)
+    }
+
+    private fun ComposeUiTest.showTheSpaceWith(onNewItem: (LocalDate?) -> Unit) = setContent {
+        OrbitTheme {
+            SpaceHomeScreen(
+                "space-1",
+                onBack = {},
+                onOpenAccount = {},
+                onOpenItem = {},
+                onNewItem = onNewItem,
+                onOpenAssistant = {},
+                onOpenSettings = {},
+                viewModel = viewModel,
+            )
+        }
+    }
+
+    private fun addTaskDueToday(): LocalDate {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            val id = spaces.createSpace("Flat 4B", accent = 0)
+            items.create(id, NewItem("Take the bins out", modules = ItemModules(schedule = Schedule(today))))
+        }
+        return today
+    }
+
+    /** The host window is small and the add button floats over the end of a row: press the button by its action. */
+    private fun ComposeUiTest.moveTheBinsOut() {
+        onNodeWithContentDescription("Move Take the bins out to another day")
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    @Test
+    fun theAddButtonCreatesOnTheDayPickedInTheMonthAndOnNoneFromTheList() = runComposeUiTest {
+        val today = addTaskDueToday()
+        val days = mutableListOf<LocalDate?>()
+        showTheSpaceWith { days += it }
+
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("New task").performClick()
+        onNodeWithText("List").performScrollTo().performClick()
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("New task").performClick()
+
+        assertEquals(listOf(today, null), days)
+    }
+
+    @Test
+    fun aRowMovesToAnotherDayFromItsOwnButton() = runComposeUiTest {
+        val today = addTaskDueToday()
+        showTheSpaceWith {}
+
+        moveTheBinsOut()
+        waitForIdle()
+        onNodeWithText("Move to another day").assertExists()
+        onNodeWithText("Choose").performScrollTo().performClick()
+        waitForIdle()
+
+        onNodeWithText("Move to another day").assertDoesNotExist()
+        assertEquals(today, runBlocking { items.observeItems("space-1").first().single().modules.schedule?.date })
+    }
+
+    @Test
+    fun closingTheMoveSheetLeavesTheRowWhereItWas() = runComposeUiTest {
+        addTaskDueToday()
+        showTheSpaceWith {}
+
+        moveTheBinsOut()
+        onNodeWithContentDescription("Close").performClick()
+        waitForIdle()
+
+        onNodeWithText("Move to another day").assertDoesNotExist()
+    }
+
+    @Test
+    fun todayBringsBackTheMonthAfterLeavingIt() = runComposeUiTest {
+        addTaskDueToday()
+        showTheSpaceWith {}
+        onNodeWithText("Take the bins out").performScrollTo().assertIsDisplayed()
+
+        onNodeWithContentDescription("Next month").performScrollTo().performClick()
+        onNodeWithText("Take the bins out").assertDoesNotExist()
+        onNodeWithText("Today").performScrollTo().performClick()
+
+        onNodeWithText("Take the bins out").performScrollTo().assertIsDisplayed()
     }
 }

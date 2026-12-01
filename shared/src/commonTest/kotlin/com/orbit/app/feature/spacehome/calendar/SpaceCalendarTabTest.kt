@@ -64,7 +64,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         setContent {
             OrbitTheme {
                 OrbitScreen(scrollable = true) {
-                    SpaceCalendarTab(spaceId, { opened += it }, viewModel = vm)
+                    SpaceCalendarTab(spaceId, { opened += it }, onDayPicked = {}, viewModel = vm)
                 }
             }
         }
@@ -105,7 +105,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         setContent {
             OrbitTheme {
                 OrbitScreen(scrollable = true) {
-                    SpaceCalendarTab(spaceId, { opened += it }, viewModel = viewModel)
+                    SpaceCalendarTab(spaceId, { opened += it }, onDayPicked = {}, viewModel = viewModel)
                 }
             }
         }

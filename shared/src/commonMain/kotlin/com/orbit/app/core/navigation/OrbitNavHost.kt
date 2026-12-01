@@ -100,7 +100,7 @@ fun OrbitNavHost(
                     onBack = { navController.showSpaces() },
                     onOpenAccount = { navController.navigate(AccountRoute) },
                     onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId = spaceId, itemId = itemId)) },
-                    onNewItem = { navController.navigate(ItemRoute(spaceId = spaceId)) },
+                    onNewItem = { day -> navController.navigate(ItemRoute(spaceId = spaceId, date = day?.toString().orEmpty())) },
                     onOpenAssistant = { navController.navigate(InterviewRoute(spaceId)) },
                     onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
                     onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
@@ -141,6 +141,7 @@ fun OrbitNavHost(
                     itemId = route.itemId,
                     onBack = { navController.popBackStack() },
                     proposalId = route.proposalId,
+                    date = route.date,
                     onOpenCost = { draft ->
                         navController.navigate(ExpenseRoute(route.spaceId, itemId = route.itemId, draftCost = draft))
                     },

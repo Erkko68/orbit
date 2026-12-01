@@ -186,4 +186,23 @@ class SpaceHomeViewModelTest {
         assertEquals("", state.name)
         assertNull(state.headline)
     }
+
+    @Test
+    fun aNewItemStartsOnTheDayPickedInCalendarAndOnNoneElsewhere() = runTest {
+        val viewModel = collected(SpaceHomeViewModel("space-1", spaces, items, lastSpace, auth, connectivity))
+        val day = LocalDate(2026, 12, 9)
+        assertNull(viewModel.uiState.value.newItemDay)
+
+        viewModel.pickDay(day)
+        assertEquals(day, viewModel.uiState.value.newItemDay)
+
+        viewModel.selectTab(SpaceHomeTab.TASKS)
+        assertNull(viewModel.uiState.value.newItemDay)
+
+        viewModel.selectTab(SpaceHomeTab.CALENDAR)
+        assertEquals(day, viewModel.uiState.value.newItemDay)
+
+        viewModel.pickDay(null)
+        assertNull(viewModel.uiState.value.newItemDay)
+    }
 }

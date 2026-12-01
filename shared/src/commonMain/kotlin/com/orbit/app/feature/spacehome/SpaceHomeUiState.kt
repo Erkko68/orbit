@@ -31,9 +31,14 @@ data class SpaceHomeUiState(
     val addMenuOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
+    /** The day picked in Calendar's month, which its add button creates on (#332). Null when Calendar picks none. */
+    val pickedDay: LocalDate? = null,
 ) {
     /** The shared add button creates an expense on Expenses, an item elsewhere. */
     val canAddItem: Boolean get() = tab != SpaceHomeTab.EXPENSES
+
+    /** The day a new item starts on: the one picked in Calendar's month. Tasks and the list have none. */
+    val newItemDay: LocalDate? get() = pickedDay.takeIf { tab == SpaceHomeTab.CALENDAR }
 }
 
 /** What Calendar says first, so a member knows where they stand without reading the agenda. */

@@ -30,10 +30,19 @@ data class SpaceCalendarUiState(
     val days: List<CalendarDay> = emptyList(),
     /** Completing an item failed. Cleared by the next attempt. */
     val failed: Boolean = false,
-    /** A complete write is in progress. */
+    /** A complete or a move write is in progress. */
     val submitting: Boolean = false,
+    /** What was completed on [selected], checked, when that day is in the past. */
+    val completed: List<CalendarOccurrence> = emptyList(),
+    /** The item whose new day is being picked, in the sheet that moves it. Null while the sheet is closed. */
+    val moving: SpaceItem? = null,
 ) {
     val agendaEmpty: Boolean get() = overdue.isEmpty() && days.isEmpty()
+
+    /** The month and the day shown are not today's: the month offers the way back. */
+    val showToday: Boolean
+        get() = today != null && month != null &&
+            (selected != today || month.year != today.year || month.month != today.month)
 }
 
 data class CalendarDay(val date: LocalDate, val items: List<CalendarOccurrence>)

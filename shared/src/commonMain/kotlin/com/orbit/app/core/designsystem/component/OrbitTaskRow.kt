@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.ic_event
 
 private const val TITLE_LINES = 2
 
@@ -19,7 +21,8 @@ private const val TITLE_LINES = 2
  * at the end of the row.
  * [checkDescription] says what the check does for screen readers. A row that is [checked] is tinted and its title goes
  * quiet. An [overdue] one paints its [label] in the error colour; the label still says the date, so colour is not
- * the only sign.
+ * the only sign. With [onMove] the row ends in a button, described by [moveDescription], that moves the item to another
+ * day.
  */
 @Composable
 fun OrbitTaskRow(
@@ -34,6 +37,8 @@ fun OrbitTaskRow(
     faces: List<OrbitFace> = emptyList(),
     enabled: Boolean = true,
     overdue: Boolean = false,
+    onMove: (() -> Unit)? = null,
+    moveDescription: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     OrbitGroupRow(modifier, onClick = onClick, done = checked) {
@@ -66,5 +71,6 @@ fun OrbitTaskRow(
             }
         }
         if (faces.isNotEmpty()) OrbitFaceStack(faces)
+        onMove?.let { OrbitIconButton(Res.drawable.ic_event, moveDescription, it) }
     }
 }

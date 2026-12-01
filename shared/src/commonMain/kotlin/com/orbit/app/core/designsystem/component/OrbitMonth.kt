@@ -13,8 +13,12 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -41,11 +45,13 @@ import orbit.shared.generated.resources.ic_chevron_right
 private const val DAYS_IN_WEEK = 7
 private val TodayRing = 2.dp
 private val DayGap = 2.dp
+private val SwipeDistance = 48.dp
 
 /**
  * A month on a panel, laid out like the date picker: its name with the buttons to the month before and after, then its
  * weeks, starting on the day the phone's region starts them. [marked] days are filled, the [selected] one is ink,
  * today has a ring and the days before it are greyed out, as done. [month] is any day of the month to show. [markedLabel] tells a screen reader that a day is marked.
+ * Swiping the panel left or right does what [onNext] and [onPrevious] do.
  */
 @Composable
 fun OrbitMonth(
@@ -72,7 +78,20 @@ fun OrbitMonth(
     val weekdays = List(DAYS_IN_WEEK) { initials[(firstDay.isoDayNumber - 1 + it) % DAYS_IN_WEEK] }
     val scheme = MaterialTheme.colorScheme
 
-    OrbitCard(modifier) {
+    val toPrevious by rememberUpdatedState(onPrevious)
+    val toNext by rememberUpdatedState(onNext)
+    OrbitCard(
+        modifier.pointerInput(Unit) {
+            // A swipe across the month turns the page, as the arrows do: left for the next month, right for the one before.
+            var drag = 0f
+            detectHorizontalDragGestures(
+                onDragStart = { drag = 0f },
+                onDragEnd = {
+                    if (drag <= -SwipeDistance.toPx()) toNext() else if (drag >= SwipeDistance.toPx()) toPrevious()
+                },
+            ) { _, amount -> drag += amount }
+        },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatMonth(first, language), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             OrbitIconButton(Res.drawable.ic_chevron_left, previousLabel, onPrevious)
