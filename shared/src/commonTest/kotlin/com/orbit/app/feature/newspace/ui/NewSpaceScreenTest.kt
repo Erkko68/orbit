@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.PendingInvitation
+import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.repository.SpaceRepository
@@ -117,6 +120,27 @@ class NewSpaceScreenTest : ComposeTest() {
         val space = runBlocking { spaces.observeSpaces().first() }.single()
         assertEquals(space.id, opened)
         assertEquals(0, space.accent)
+    }
+
+    @Test
+    fun createsTheSpaceInAPickedCurrency() = runComposeUiTest {
+        runBlocking { auth.signIn("ana@orbit.app", "secret") }
+        showNewSpace()
+
+        onNodeWithText("Currency", substring = true).performScrollTo().performClick()
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("jpy")
+        onNodeWithText(currencyLabel("JPY")).performClick()
+        waitForIdle()
+        onNodeWithText("Currency: ${currencyLabel("JPY")}").performScrollTo().assertIsDisplayed()
+
+        onNodeWithText("Currency", substring = true).performScrollTo().performClick()
+        onAllNodesWithContentDescription("Close").onLast().performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction())[0].performTextInput("Tokyo trip")
+        onNodeWithText("Create space").performScrollTo().performClick()
+        waitForIdle()
+
+        assertEquals("JPY", runBlocking { spaces.observeSpaces().first() }.single().currency)
     }
 
     @Test

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.share.TextSharer
@@ -186,6 +187,46 @@ class SpaceSettingsScreenTest : ComposeTest() {
         onNodeWithText("Could not save the changes. Try again.").assertIsDisplayed()
         onNodeWithText("Save").assertIsEnabled()
         assertEquals("Flat 4B", spaceNow().name)
+    }
+
+    @Test
+    fun changesTheCurrencyInASheetThatSaysNothingIsConverted() = runComposeUiTest {
+        showSettingsAs("ana@orbit.app")
+
+        onNodeWithText(currencyLabel("EUR")).performScrollTo().performClick()
+        onNodeWithText("Amounts are not converted", substring = true).assertIsDisplayed()
+        onNode(hasSetTextAction()).performTextReplacement("usd")
+        onNodeWithText(currencyLabel("JPY")).assertDoesNotExist()
+        onNodeWithText(currencyLabel("USD")).performClick()
+
+        waitForIdle()
+        assertEquals("USD", spaceNow().currency)
+        onNodeWithText(currencyLabel("USD")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun keepsTheCurrencySheetOpenWhenTheChangeFails() = runComposeUiTest {
+        val offline = object : SpaceRepository by spaces {
+            override suspend fun changeCurrency(spaceId: String, currency: String) =
+                error("Could not reach the server")
+        }
+        showSettingsAs("ana@orbit.app", offline)
+        onNodeWithText(currencyLabel("EUR")).performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextReplacement("usd")
+        onNodeWithText(currencyLabel("USD")).performClick()
+
+        onNodeWithText("Could not change the currency. Try again.").assertIsDisplayed()
+        onNodeWithContentDescription("Close").performClick()
+        waitForIdle()
+        onNodeWithText("Could not change the currency. Try again.").assertDoesNotExist()
+        assertEquals("EUR", spaceNow().currency)
+    }
+
+    @Test
+    fun aPlainMemberDoesNotSeeTheCurrency() = runComposeUiTest {
+        showSettingsAs("cy@orbit.app")
+
+        onNodeWithText(currencyLabel("EUR")).assertDoesNotExist()
     }
 
     @Test

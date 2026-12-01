@@ -21,6 +21,8 @@ class MoneyAndroidTest {
             assertEquals("¥1,240", formatMoney(1240, "JPY"))
             assertTrue(formatMoney(12400, "KWD").contains("12.400"))
             assertEquals("Euro", currencyName("EUR"))
+            assertEquals("ZZZ", currencyName("ZZZ"))
+            assertTrue(formatMoney(1240, "ZZZ").contains("ZZZ"))
             assertEquals("USD", deviceCurrency())
             Locale.setDefault(Locale.ENGLISH)
             assertEquals("EUR", deviceCurrency())
