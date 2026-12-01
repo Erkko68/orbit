@@ -50,10 +50,16 @@ data class PlanReviewRoute(val spaceId: String)
 
 /**
  * One item of a space. Without [itemId] it is a new one, not written until the user creates it. With [proposalId] it
- * is a proposal of the plan under review, which Done hands back to the board (#75); its space may not exist yet.
+ * is a proposal of the plan under review, which Done hands back to the board (#75); its space may not exist yet. A new
+ * item made from a day of Calendar starts on [date], an ISO day (#332).
  */
 @Serializable
-data class ItemRoute(val spaceId: String, val itemId: String = "", val proposalId: String = "")
+data class ItemRoute(
+    val spaceId: String,
+    val itemId: String = "",
+    val proposalId: String = "",
+    val date: String = "",
+)
 
 /**
  * An expense form, above the space bar. An empty id creates an entry only on Save. From an item's Cost row the same

@@ -35,6 +35,7 @@ import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
+import kotlinx.datetime.LocalDate
 import com.orbit.app.feature.item.history.ItemHistory
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.checklist_add_expense
@@ -95,7 +96,8 @@ private enum class ItemRow { WHO, WHEN, REMINDER, COST, EFFORT }
  * reminder, the description, the checklist with its add row last, and the history. One button stays at the bottom: Create on a new
  * item, which writes nothing until then, and Mark done or Reopen on a written one without entries, since a checklist
  * finishes by itself (ADR 0008). A written item saves each change as it is made. An empty [itemId] is a new item, and
- * a [proposalId] a proposal of the assistant's plan, whose Done hands it back to the review board (#75).
+ * a [proposalId] a proposal of the assistant's plan, whose Done hands it back to the review board (#75). A new item
+ * starts on [date], an ISO day, when it has one (#332).
  */
 @Composable
 fun ItemScreen(
@@ -103,6 +105,7 @@ fun ItemScreen(
     itemId: String,
     onBack: () -> Unit,
     proposalId: String = "",
+    date: String = "",
     viewModel: ItemViewModel = koinViewModel { parametersOf(spaceId, itemId, proposalId) },
     onOpenCost: (draftCost: String) -> Unit = {},
     plannedCost: String = "",
@@ -110,6 +113,10 @@ fun ItemScreen(
     onAddExpense: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // A new item made from a day of Calendar starts on it (#332).
+    LaunchedEffect(date) {
+        if (date.isNotEmpty()) viewModel.startOn(LocalDate.parse(date))
+    }
     // What the expense screen planned for a new item, kept with the rest of it until Create.
     LaunchedEffect(plannedCost) {
         if (plannedCost.isNotEmpty()) {

@@ -74,6 +74,9 @@ class SpaceHomeViewModel(
     fun openAddMenu() = form.update { it.copy(addMenuOpen = true) }
 
     fun closeAddMenu() = form.update { it.copy(addMenuOpen = false) }
+
+    /** Calendar's month picked [day], or no day in the list: where a new item starts (#332). */
+    fun pickDay(day: LocalDate?) = form.update { it.copy(pickedDay = day) }
 }
 
 private fun headlineOf(items: List<Item>, userId: String?, today: LocalDate): SpaceHeadline {

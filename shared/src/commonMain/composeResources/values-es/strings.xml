@@ -163,6 +163,9 @@
     <string name="calendar_overdue">Vencidas</string>
     <string name="calendar_day_empty_title">Nada este día</string>
     <string name="calendar_day_empty_body">Elige otro día, o añade algo con +.</string>
+    <string name="calendar_completed">Completadas</string>
+    <string name="calendar_move_title">Mover a otro día</string>
+    <string name="calendar_move_named">Mover %1$s a otro día</string>
     <string name="role_owner">Propietario</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Miembro</string>

@@ -163,6 +163,9 @@
     <string name="calendar_overdue">Overdue</string>
     <string name="calendar_day_empty_title">Nothing on this day</string>
     <string name="calendar_day_empty_body">Pick another day, or add something with +.</string>
+    <string name="calendar_completed">Completed</string>
+    <string name="calendar_move_title">Move to another day</string>
+    <string name="calendar_move_named">Move %1$s to another day</string>
     <string name="role_owner">Owner</string>
     <string name="role_admin">Admin</string>
     <string name="role_member">Member</string>

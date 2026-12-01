@@ -93,6 +93,13 @@ events remain in History. This grouping is only visual. Filters apply to the cur
 rows use its current title. Completion dates are not the original scheduled occurrence dates. Reopening a final
 item keeps its history, while undoing an individual roll-forward remains activity-history work (#84).
 
+Calendar projects recurring scheduled windows into the displayed month and the agenda through the end of the
+current week (#270). The projections exist only in memory; there is still one stored item (ADR 0011).
+Overdue stored occurrences appear once each. Already completed occurrences are not reconstructed as history.
+Rows are keyed by item id and occurrence start date, including overlapping windows. Only the stored occurrence
+can be checked; later projections can still open the same item's detail. The ViewModel rechecks the stored date
+before completing it. Projections show current item fields, without predicting future rotation or checklist state.
+
 | Feature | Screens and components |
 |---|---|
 | `auth` | Sign-in and create account (shared `AuthLayout`), and `SessionViewModel`, which decides where the app starts |
