@@ -54,12 +54,6 @@ fun OrbitMoneyField(
 ) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusOnStart) {
-        if (focusOnStart) {
-            requester.requestFocus()
-            keyboard?.show()
-        }
-    }
     val scheme = MaterialTheme.colorScheme
     val number = OrbitTheme.data.display.copy(color = if (isError) scheme.error else scheme.onSurface)
     val quiet = number.copy(color = scheme.onSurfaceVariant)
@@ -75,6 +69,13 @@ fun OrbitMoneyField(
                 val affixWidth = with(LocalDensity.current) { measurer.measure(affix, quiet).size.width.toDp() }
                 val stacked = width + affixWidth + OrbitSpacing.xs > maxWidth
                 val input: @Composable () -> Unit = {
+                    // This field is subcomposed during layout; request focus only once it is attached.
+                    LaunchedEffect(focusOnStart) {
+                        if (focusOnStart) {
+                            requester.requestFocus()
+                            keyboard?.show()
+                        }
+                    }
                     BasicTextField(
                         value = field.value,
                         onValueChange = {

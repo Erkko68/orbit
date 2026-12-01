@@ -45,7 +45,9 @@ class OrbitMoneyFieldTest : ComposeTest() {
 
         onNodeWithContentDescription("Amount").assertIsFocused().performTextInput("12.40")
 
-        assertEquals("12.40", typed)
+        runOnIdle { assertEquals("12.40", typed) }
+        onNodeWithContentDescription("Amount").assertIsFocused()
+        onNodeWithText("12.40").assertIsDisplayed()
     }
 
     @Test
