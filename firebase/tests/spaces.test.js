@@ -149,6 +149,30 @@ describe('Spaces collection', () => {
     await assertFails(space.update({ accent: 1.5 }));
   });
 
+  it('lets an owner or admin change the currency only to one with the same decimals', async () => {
+    const space = (user) => testEnv.authenticatedContext(user).firestore().collection('spaces').doc('s1');
+
+    await assertSucceeds(space('alice').update({ currency: 'USD' }));
+    await assertSucceeds(space('bob').update({ currency: 'GBP' }));
+    await assertFails(space('charlie').update({ currency: 'CHF' }));
+    await assertFails(space('alice').update({ currency: 'JPY' }));
+    await assertFails(space('alice').update({ currency: 'KWD' }));
+    await assertFails(space('alice').update({ currency: 'usd' }));
+    await assertFails(space('alice').update({ currency: 978 }));
+  });
+
+  it('creates a space in any currency', async () => {
+    const db = testEnv.authenticatedContext('david').firestore();
+    await assertSucceeds(db.collection('spaces').doc('s2').set({
+      name: 'Tokyo', accent: 0, currency: 'JPY', memberIds: ['david'], createdBy: 'david', ownerId: 'david',
+      createdAt: serverTime(),
+    }));
+    await assertFails(db.collection('spaces').doc('s3').set({
+      name: 'Nowhere', accent: 0, currency: 'EURO', memberIds: ['david'], createdBy: 'david', ownerId: 'david',
+      createdAt: serverTime(),
+    }));
+  });
+
   it('changes nothing about the space when an invalid edit is refused', async () => {
     const space = testEnv.authenticatedContext('alice').firestore().collection('spaces').doc('s1');
     await assertFails(space.update({ name: '   ', accent: 3 }));

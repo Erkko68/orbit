@@ -569,11 +569,8 @@
     <string name="fairness_points">%1$d punti su %2$d · percentuali arrotondate</string>
 
     <string name="space_currency">Valuta</string>
-    <string name="currency_search">Cerca per nome o codice della valuta</string>
-    <string name="currency_no_conversion">Cambiare valuta non converte né arrotonda gli importi esistenti. Spese, saldi e costi delle attività useranno la nuova valuta.</string>
-    <string name="currency_precision_failed">Impossibile cambiare valuta: una quota o un costo richiederebbe un arrotondamento oppure supera il limite supportato. Gli importi non sono cambiati.</string>
-    <string name="currency_save_failed">Impossibile salvare la valuta. Serve una connessione per controllare tutti gli importi esistenti. Riprova.</string>
-    <string name="currency_no_results">Nessuna valuta corrispondente</string>
-    <string name="currency_changed_reopen">La valuta dello spazio è cambiata. Riapri questo modulo prima di salvare.</string>
-    <string name="currency_unavailable">Valuta non disponibile. Riapri questo elemento per riprovare.</string>
+    <string name="space_currency_value">Valuta: %1$s</string>
+    <string name="currency_search">Cerca per nome o codice</string>
+    <string name="currency_no_conversion">Gli importi non vengono convertiti: 10,50 resta 10,50 nella nuova valuta. Sono elencate solo le valute con gli stessi decimali.</string>
+    <string name="currency_failed">Impossibile cambiare la valuta. Riprova.</string>
 </resources>

@@ -35,7 +35,6 @@ class InMemoryExpenseRepository(private val auth: AuthRepository) : ExpenseRepos
             kind = expense.kind,
             itemId = expense.itemId,
             customAllocation = expense.customAllocation,
-            amountDecimals = expense.amountDecimals,
         )
         expenses.update { it + (spaceId to it[spaceId].orEmpty() + stored) }
         return id
@@ -49,12 +48,11 @@ class InMemoryExpenseRepository(private val auth: AuthRepository) : ExpenseRepos
         split: Map<String, Long>,
         date: LocalDate,
         customAllocation: Map<String, Boolean>?,
-        amountDecimals: Int,
     ) {
         val edited = expenses.value[spaceId].orEmpty().map {
             if (it.id == expenseId) it.copy(
                 title = title, paidBy = paidBy, split = split, date = date,
-                customAllocation = customAllocation, amountDecimals = amountDecimals
+                customAllocation = customAllocation
             ) else it
         }
         expenses.update { it + (spaceId to edited) }

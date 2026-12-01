@@ -13,6 +13,7 @@ import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ITEM_TITLE_MAX_LENGTH
 import com.orbit.app.domain.model.Item
@@ -106,7 +107,7 @@ class ItemViewModel(
         auth.session,
     ) { all, members, user ->
         val space = all.firstOrNull { it.id == spaceId }
-        ItemContext(space?.name, members, user?.id, space?.currency ?: com.orbit.app.domain.model.SpaceCurrency.EUR)
+        ItemContext(space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY)
     }.onStart { emit(ItemContext()) }
 
     val uiState: StateFlow<ItemUiState> = combine(item, context, form, draft) { load, context, form, draft ->
@@ -123,7 +124,6 @@ class ItemViewModel(
             notFound = (!isNew && load is Load.Loaded && loaded == null) || (proposing && proposal == null),
             spaceName = context.spaceName,
             currency = context.currency,
-            currencyAvailable = context.spaceName != null,
             memberNames = context.members.associate { it.userId to it.displayName },
             members = context.members,
             currentUserId = context.currentUserId,
@@ -230,9 +230,7 @@ class ItemViewModel(
         val forgetSaved = {
             form.update {
                 it.copy(
-                    titleDraft = it.titleDraft.takeUnless { draft ->
-                        draft?.trim()?.take(ITEM_TITLE_MAX_LENGTH) == title
-                    },
+                    titleDraft = it.titleDraft.takeUnless { draft -> draft?.trim()?.take(ITEM_TITLE_MAX_LENGTH) == title },
                     descriptionDraft = it.descriptionDraft.takeUnless { draft -> draft?.trim() == description },
                 )
             }
@@ -266,20 +264,12 @@ class ItemViewModel(
 
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
-        if (uiState.value.showsReminder) form.update {
-            it.copy(
-                editingReminder = true,
-                addingReminder = false,
-                failed = false
-            )
-        }
+        if (uiState.value.showsReminder) form.update { it.copy(editingReminder = true, addingReminder = false, failed = false) }
     }
 
-    fun dismissReminder() =
-        form.update { it.copy(editingReminder = false, addingReminder = false, customReminder = CustomDuration()) }
+    fun dismissReminder() = form.update { it.copy(editingReminder = false, addingReminder = false, customReminder = CustomDuration()) }
 
-    fun openAddReminder() =
-        form.update { it.copy(addingReminder = true, customReminder = CustomDuration(), failed = false) }
+    fun openAddReminder() = form.update { it.copy(addingReminder = true, customReminder = CustomDuration(), failed = false) }
 
     fun closeAddReminder() = form.update { it.copy(addingReminder = false) }
 
@@ -347,8 +337,7 @@ class ItemViewModel(
         }
         val everyone = state.memberFaces.map { it.id }
         val picked = everyone.filter { it in state.assigneeIds }
-        val order =
-            if (picked.size >= 2) picked else listOfNotNull(picked.firstOrNull()) + everyone.filter { it !in picked }
+        val order = if (picked.size >= 2) picked else listOfNotNull(picked.firstOrNull()) + everyone.filter { it !in picked }
         if (order.size < 2) return
         setAssignment(Assignment.Rotation(order, order.first()))
     }
@@ -465,8 +454,7 @@ class ItemViewModel(
         val hadRecurrence = uiState.value.recurrence != null
         edit(
             local = { modules ->
-                modules.with(schedule)
-                    .let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
+                modules.with(schedule).let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
             },
             onSuccess = { form.update { it.copy(scheduleEditor = null) } },
         ) {
@@ -499,12 +487,7 @@ class ItemViewModel(
         edit(
             local = { modules ->
                 modules.withEntries { all ->
-                    all.map {
-                        if (it.id == editor.entryId) it.copy(
-                            text = text,
-                            quantity = editor.quantityValue
-                        ) else it
-                    }
+                    all.map { if (it.id == editor.entryId) it.copy(text = text, quantity = editor.quantityValue) else it }
                 }
             },
             onSuccess = { form.update { it.copy(checklistEditor = null) } },
@@ -640,6 +623,6 @@ class ItemViewModel(
         val spaceName: String? = null,
         val members: List<Member> = emptyList(),
         val currentUserId: String? = null,
-        val currency: com.orbit.app.domain.model.SpaceCurrency = com.orbit.app.domain.model.SpaceCurrency.EUR,
+        val currency: String = DEFAULT_CURRENCY,
     )
 }

@@ -53,7 +53,7 @@ flowchart TB
   It neither loads nor saves expenses; the Expenses screen consumes it in #57.
 - `domain/usecase/SplitExpense.kt` creates equal shares in uid order, validates exact shares against the
   typed total without overflow (#54), and turns weights (2 : 1 : 1) or percentages into cents (#55).
-  `core/Money.kt` parses regional amounts directly into Long cents; platform formatters display euros from exact decimal values, without a floating-point conversion.
+  `core/Money.kt` parses regional amounts directly into Long minor units of the space's currency (ADR 0020); platform formatters display them from exact decimal values, without a floating-point conversion.
 - **Data** implements the interfaces against Firestore and maps documents to models. The in-memory fakes that tests use live in `commonTest/…/testing/`, not here.
 - `domain/usecase/CalculateFairness.kt` derives current members' exact effort shares from the last 30 days of
   credited completion snapshots (#50, ADR 0016). `member/fairness/FairnessViewModel` supplies the comparison to
@@ -242,7 +242,3 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
 
 iOS is built and tested on the simulator only; see the README for why.
-
-### One currency per space (#111)
-
-Creation proposes the device region currency and allows a different ISO 4217 selection. With an empty search, the picker puts EUR, USD, GBP and JPY first as shortcuts, then the remaining currencies alphabetically, without duplicates. Searching matches only the query by code or localized name. Ordering never selects a currency or writes data. Managers change it in space settings through the existing sheet and an explicit Save; the sheet explains that amounts are not converted. Existing spaces use EUR. Expenses, balances, settlements and planned item costs use the selected unit and device locale. Every saved share retains its decimal scale (`amountDecimals`, legacy default 2); normalization is exact and rejects rounding and overflow. A change checks server data before writing only the space currency. A form already being edited retains its unit and must be reopened if the space currency changes. See [ADR 0019](../adr/0019-space-currency-and-exact-precision.md) for compatibility and concurrent-write limits.

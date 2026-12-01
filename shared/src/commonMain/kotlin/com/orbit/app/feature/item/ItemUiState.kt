@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
@@ -30,8 +31,6 @@ data class ItemFace(val id: String, val name: String, val index: Int, val photoU
  */
 data class ItemUiState(
     /** Opened from the add button, and not written yet. */
-    val currency: com.orbit.app.domain.model.SpaceCurrency = com.orbit.app.domain.model.SpaceCurrency.EUR,
-    val currencyAvailable: Boolean = false,
     val isNew: Boolean = false,
     /** A proposal of the assistant's plan (#75): Done gives it back to the plan, and delete takes it out. */
     val proposing: Boolean = false,
@@ -69,6 +68,8 @@ data class ItemUiState(
     val failed: Boolean = false,
     val submitting: Boolean = false,
     val spaceName: String? = null,
+    /** The space's currency, which the cost is in. */
+    val currency: String = DEFAULT_CURRENCY,
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,

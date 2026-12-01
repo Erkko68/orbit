@@ -237,13 +237,12 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             stringResource(
                 Res.string.expense_assigned,
                 formatMoney(it.assigned, state.currency),
-                formatMoney(it.total, state.currency)
+                formatMoney(it.total, state.currency),
             )
         } ?: stringResource(Res.string.expense_split_hint),
         modifier = Modifier.fillMaxWidth(),
         titleStyle = MaterialTheme.typography.titleLarge,
     )
-    if (state.currencyChanged) OrbitErrorText(stringResource(Res.string.currency_changed_reopen))
     if (state.conversionFailed) OrbitErrorText(stringResource(Res.string.expense_conversion_failed))
     SplitErrors(state)
     OrbitGroup(state.people, key = { it.id }, Modifier.fillMaxWidth()) { person ->

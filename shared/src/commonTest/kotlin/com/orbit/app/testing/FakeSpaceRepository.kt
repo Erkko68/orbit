@@ -28,11 +28,7 @@ internal class FakeSpaceRepository(
     override fun observeMembers(spaceId: String): Flow<List<Member>> =
         members.map { if (spaceId == space.id) it else emptyList() }
 
-    override suspend fun createSpace(
-        name: String,
-        accent: Int,
-        currency: com.orbit.app.domain.model.SpaceCurrency
-    ): String = error("Not used by these tests")
+    override suspend fun createSpace(name: String, accent: Int, currency: String): String = error("Not used by these tests")
 
     override suspend fun changeRole(spaceId: String, userId: String, role: Role) {
         writeFailure?.let { throw it }
@@ -42,34 +38,19 @@ internal class FakeSpaceRepository(
     /** Has no signed-in user: the first member is the one who is away, and [writeFailure] makes it throw. */
     override suspend fun setAway(spaceId: String, from: LocalDate, until: LocalDate) {
         writeFailure?.let { throw it }
-        members.update { all ->
-            all.mapIndexed { i, m ->
-                if (i == 0) m.copy(
-                    awayFrom = from,
-                    awayUntil = until
-                ) else m
-            }
-        }
+        members.update { all -> all.mapIndexed { i, m -> if (i == 0) m.copy(awayFrom = from, awayUntil = until) else m } }
     }
 
     override suspend fun clearAway(spaceId: String) {
         writeFailure?.let { throw it }
-        members.update { all ->
-            all.mapIndexed { i, m ->
-                if (i == 0) m.copy(
-                    awayFrom = null,
-                    awayUntil = null
-                ) else m
-            }
-        }
+        members.update { all -> all.mapIndexed { i, m -> if (i == 0) m.copy(awayFrom = null, awayUntil = null) else m } }
     }
 
     override suspend fun joinSpace(code: String): String = error("Not used by these tests")
 
-    override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) =
-        error("Not used by these tests")
-
     override suspend fun renameSpace(spaceId: String, name: String) = error("Not used by these tests")
+
+    override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
 
     override suspend fun leaveSpace(spaceId: String) {
         writeFailure?.let { throw it }

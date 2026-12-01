@@ -1,6 +1,7 @@
 package com.orbit.app.feature.newspace
 
 import com.orbit.app.core.PendingInvitation
+import com.orbit.app.core.deviceCurrency
 import com.orbit.app.testing.FakeConnectivity
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -53,6 +54,25 @@ class NewSpaceViewModelTest {
         assertFalse(viewModel.uiState.value.canOpenAssistant)
         runCurrent()
         assertTrue(viewModel.uiState.value.canOpenAssistant)
+    }
+
+    @Test
+    fun createsTheSpaceInThePickedCurrency() = runTest {
+        val auth = InMemoryAuthRepository()
+        auth.signIn("ana@orbit.app", "secret")
+        val spaces = InMemorySpaceRepository(auth)
+        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity())
+        assertEquals(deviceCurrency(), viewModel.uiState.value.currency)
+
+        viewModel.openCurrency()
+        viewModel.onCurrencyQueryChange("jpy")
+        assertEquals(listOf("JPY"), viewModel.uiState.value.currencyChoices.map { it.first })
+        viewModel.selectCurrency("JPY")
+        assertFalse(viewModel.uiState.value.pickingCurrency)
+        viewModel.onNameChange("Tokyo trip")
+        viewModel.createSpace()
+
+        assertEquals("JPY", spaces.observeSpaces().first().single().currency)
     }
 
     @Test

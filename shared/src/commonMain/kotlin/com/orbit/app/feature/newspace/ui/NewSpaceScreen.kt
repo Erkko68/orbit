@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.designsystem.component.OrbitButton
 import com.orbit.app.core.designsystem.component.OrbitCard
 import com.orbit.app.core.designsystem.component.OrbitHero
@@ -16,6 +17,8 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitMark
 import com.orbit.app.core.designsystem.component.OrbitMarkSize
 import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.OrbitSearchSheet
+import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
@@ -24,10 +27,13 @@ import com.orbit.app.feature.newspace.NewSpaceViewModel
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.assistant_offline
 import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.currency_search
 import orbit.shared.generated.resources.ic_close
 import orbit.shared.generated.resources.ic_home
 import orbit.shared.generated.resources.ic_link
 import orbit.shared.generated.resources.or
+import orbit.shared.generated.resources.space_currency
+import orbit.shared.generated.resources.space_currency_value
 import orbit.shared.generated.resources.spaces_create
 import orbit.shared.generated.resources.spaces_create_failed
 import orbit.shared.generated.resources.spaces_create_name
@@ -37,10 +43,6 @@ import orbit.shared.generated.resources.spaces_join_title
 import orbit.shared.generated.resources.spaces_new
 import orbit.shared.generated.resources.spaces_setup_assistant
 import orbit.shared.generated.resources.spaces_create_manually
-import com.orbit.app.core.currencyName
-import com.orbit.app.feature.spacesettings.currency.CurrencySheet
-import com.orbit.app.core.designsystem.component.OrbitTextButton
-import orbit.shared.generated.resources.space_currency
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -56,16 +58,21 @@ fun NewSpaceScreen(
     viewModel: NewSpaceViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    if (state.pickingCurrency) CurrencySheet(
-        state.currency,
-        state.currencyQuery,
-        state.currencyOptions,
-        viewModel::searchCurrency,
-        viewModel::selectCurrency,
-        viewModel::dismissCurrency
-    )
     LaunchedEffect(state.openSpaceId) {
         state.openSpaceId?.let(onOpenSpace)
+    }
+    if (state.pickingCurrency) {
+        OrbitSearchSheet(
+            title = stringResource(Res.string.space_currency),
+            closeDescription = stringResource(Res.string.close),
+            onDismiss = viewModel::dismissCurrency,
+            query = state.currencyQuery,
+            onQueryChange = viewModel::onCurrencyQueryChange,
+            searchPlaceholder = stringResource(Res.string.currency_search),
+            choices = state.currencyChoices,
+            selected = state.currency,
+            onSelect = viewModel::selectCurrency,
+        )
     }
     OrbitScreen(
         topBar = {
@@ -112,9 +119,10 @@ private fun CreateCard(state: NewSpaceUiState, viewModel: NewSpaceViewModel) {
             leadingIcon = Res.drawable.ic_home,
         )
         OrbitTextButton(
-            "${stringResource(Res.string.space_currency)}: ${state.currency.code} · ${currencyName(state.currency)}",
-            viewModel::openCurrency,
-            enabled = !state.creating
+            text = stringResource(Res.string.space_currency_value, currencyLabel(state.currency)),
+            onClick = viewModel::openCurrency,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.creating,
         )
         OrbitTonalButton(
             text = stringResource(Res.string.spaces_create),

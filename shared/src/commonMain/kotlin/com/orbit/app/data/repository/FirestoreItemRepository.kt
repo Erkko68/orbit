@@ -121,14 +121,7 @@ class FirestoreItemRepository(
         batch.delete(document)
         batch.logActivity(
             firestore, spaceId,
-            activityDocument(
-                userId,
-                ActivityAction.DELETE,
-                ActivityTarget.ITEM,
-                itemId,
-                titleOf(before),
-                removed(before)
-            ),
+            activityDocument(userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), removed(before)),
         )
         writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
@@ -144,13 +137,7 @@ class FirestoreItemRepository(
             batch.logActivity(
                 firestore, spaceId,
                 activityDocument(
-                    userId,
-                    ActivityAction.DELETE,
-                    ActivityTarget.ITEM,
-                    itemId,
-                    titleOf(before),
-                    removed(before),
-                    planId,
+                    userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), removed(before), planId,
                 ),
             )
         }
@@ -211,7 +198,7 @@ class FirestoreItemRepository(
         }) {
             FieldPath(MODULES, moduleKey(ModuleType.CHECKLIST), "entries", entryId, "text") to text
             FieldPath(MODULES, moduleKey(ModuleType.CHECKLIST), "entries", entryId, "quantity") to
-                    (quantity ?: FieldValue.delete)
+                (quantity ?: FieldValue.delete)
         }
 
     override suspend fun removeEntry(spaceId: String, itemId: String, entryId: String) =
@@ -257,20 +244,7 @@ class FirestoreItemRepository(
         val expense = item.modules.cost?.let {
             val space = firestore.collection(SPACES).document(spaceId).get(Source.CACHE)
             val members = checkNotNull(space.field<List<String>>("memberIds")) { "No members in $spaceId" }
-            val currency =
-                requireNotNull(com.orbit.app.domain.model.SpaceCurrency.of(space.field<String>("currency") ?: "EUR"))
-            itemCostExpense(item, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))?.let { expense ->
-                expense.copy(
-                    split = requireNotNull(
-                        com.orbit.app.domain.model.rescaleShares(
-                            expense.split,
-                            expense.amountDecimals,
-                            currency
-                        )
-                    ),
-                    amountDecimals = currency.decimals,
-                )
-            }
+            itemCostExpense(item, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))
         }
         // A rotation passes the item on with the roll-forward, to whoever is not away on the next occurrence.
         val rotation = item.modules.assignment as? Assignment.Rotation
@@ -285,10 +259,7 @@ class FirestoreItemRepository(
         batch.updateFields(items(spaceId).document(itemId)) {
             encodeDefaults = false
             if (next != null) {
-                FieldPath(MODULES, moduleKey(ModuleType.SCHEDULE)).to(
-                    ScheduleDocument.serializer(),
-                    scheduleDocument(next)
-                )
+                FieldPath(MODULES, moduleKey(ModuleType.SCHEDULE)).to(ScheduleDocument.serializer(), scheduleDocument(next))
                 // The next occurrence is charged again.
                 FieldPath(COST_EXPENSE_ID) to FieldValue.delete
                 FieldPath(EFFORT_RECORDED) to FieldValue.delete
@@ -465,14 +436,14 @@ class FirestoreItemRepository(
 
     /** Read module by module, so one this build cannot read is left out instead of losing them all. */
     private fun modulesOf(document: DocumentSnapshot) = ModulesDocument(
-        schedule = document.field("$MODULES.${moduleKey(ModuleType.SCHEDULE)}"),
-        recurrence = document.field("$MODULES.${moduleKey(ModuleType.RECURRENCE)}"),
-        assignment = document.field("$MODULES.${moduleKey(ModuleType.ASSIGNMENT)}"),
-        checklist = document.field("$MODULES.${moduleKey(ModuleType.CHECKLIST)}"),
-        reminder = document.field("$MODULES.${moduleKey(ModuleType.REMINDER)}"),
-        cost = document.field("$MODULES.${moduleKey(ModuleType.COST)}"),
-        effort = document.field("$MODULES.${moduleKey(ModuleType.EFFORT)}"),
-    )
+            schedule = document.field("$MODULES.${moduleKey(ModuleType.SCHEDULE)}"),
+            recurrence = document.field("$MODULES.${moduleKey(ModuleType.RECURRENCE)}"),
+            assignment = document.field("$MODULES.${moduleKey(ModuleType.ASSIGNMENT)}"),
+            checklist = document.field("$MODULES.${moduleKey(ModuleType.CHECKLIST)}"),
+            reminder = document.field("$MODULES.${moduleKey(ModuleType.REMINDER)}"),
+            cost = document.field("$MODULES.${moduleKey(ModuleType.COST)}"),
+            effort = document.field("$MODULES.${moduleKey(ModuleType.EFFORT)}"),
+        )
 
     private fun toItem(document: DocumentSnapshot): Item? {
         val modules = modulesOf(document)

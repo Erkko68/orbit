@@ -5,7 +5,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.core.formatEuro
+import com.orbit.app.core.formatMoney
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewExpense
@@ -50,7 +50,7 @@ class SpaceExpensesTabTest : ComposeTest() {
                 }
             }
         }
-        onNodeWithText(formatEuro(1240)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(formatMoney(1240, "EUR")).performScrollTo().assertIsDisplayed()
         onNodeWithText("Paid by Ana", substring = true).performScrollTo().assertIsDisplayed()
         onAllNodesWithText(currentDate(1).year.toString(), substring = true).onLast().performScrollTo()
             .assertIsDisplayed()
@@ -169,7 +169,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         val vm = SpaceExpensesViewModel("space-1", InMemoryExpenseRepository(auth), spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
-        onNodeWithText(formatEuro(0)).assertIsDisplayed()
+        onNodeWithText(formatMoney(0, "EUR")).assertIsDisplayed()
         onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
         onNodeWithText("No expenses yet").performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("Mark as paid", substring = true).assertDoesNotExist()

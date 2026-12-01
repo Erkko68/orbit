@@ -1,5 +1,6 @@
 package com.orbit.app.data.repository
 
+import com.orbit.app.core.deviceCurrency
 import com.orbit.app.data.mapper.activityDocument
 import com.orbit.app.data.mapper.itemDocument
 import com.orbit.app.data.mapper.ownerMemberDocument
@@ -29,7 +30,7 @@ class FirestorePlanRepository(
         } else {
             val proposed = checkNotNull(plan.space) { "A plan for a new space proposes one" }
             firestore.collection(SPACES).document.also {
-                batch.set(it, spaceDocument(proposed.name, proposed.accent, user.id))
+                batch.set(it, spaceDocument(proposed.name, proposed.accent, deviceCurrency(), user.id))
                 batch.set(it.collection(MEMBERS).document(user.id), ownerMemberDocument(user.displayName, user.photoUrl))
             }
         }

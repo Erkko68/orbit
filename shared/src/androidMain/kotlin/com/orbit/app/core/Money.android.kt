@@ -1,38 +1,33 @@
 package com.orbit.app.core
 
+import com.orbit.app.domain.model.currencyDecimals
 import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
-import com.orbit.app.domain.model.SpaceCurrency
 
 actual fun deviceMoneyLocale(): MoneyLocale = DecimalFormatSymbols.getInstance(Locale.getDefault()).let {
     MoneyLocale(it.decimalSeparator.toString(), it.groupingSeparator.toString())
 }
 
-actual fun formatEuro(cents: Long): String = formatMoney(cents, SpaceCurrency.EUR)
+/** A code newer than the device's currency data (XCG, ZWG on an old Android) is written as the code. */
+private fun currencyOf(code: String): Currency? = runCatching { Currency.getInstance(code) }.getOrNull()
 
-actual fun deviceCurrency(): SpaceCurrency = try {
-    Currency.getInstance(Locale.getDefault())?.currencyCode?.let(SpaceCurrency::of) ?: SpaceCurrency.EUR
-} catch (_: IllegalArgumentException) {
-    SpaceCurrency.EUR
+actual fun formatMoney(amount: Long, currency: String): String {
+    val decimals = currencyDecimals(currency)
+    val known = currencyOf(currency)
+    return NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
+        if (known != null) this.currency = known
+        else (this as java.text.DecimalFormat).decimalFormatSymbols =
+            decimalFormatSymbols.apply { currencySymbol = currency }
+        minimumFractionDigits = decimals
+        maximumFractionDigits = decimals
+    }.format(BigDecimal.valueOf(amount, decimals))
 }
 
-actual fun currencyName(currency: SpaceCurrency): String = try {
-    Currency.getInstance(currency.code).getDisplayName(Locale.getDefault())
-} catch (_: IllegalArgumentException) {
-    currency.code
-}
+actual fun currencyName(currency: String): String =
+    currencyOf(currency)?.getDisplayName(Locale.getDefault()) ?: currency
 
-actual fun formatMoney(amount: Long, currency: SpaceCurrency): String =
-    NumberFormat.getCurrencyInstance(Locale.getDefault()).apply {
-        try {
-            this.currency = Currency.getInstance(currency.code)
-        } catch (_: IllegalArgumentException) {
-            (this as java.text.DecimalFormat).decimalFormatSymbols =
-                decimalFormatSymbols.apply { currencySymbol = currency.code }
-        }
-        minimumFractionDigits = currency.decimals
-        maximumFractionDigits = currency.decimals
-    }.format(BigDecimal.valueOf(amount, currency.decimals))
+/** A locale without a country, such as plain "en", has no currency. */
+internal actual fun regionCurrency(): String? = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull()

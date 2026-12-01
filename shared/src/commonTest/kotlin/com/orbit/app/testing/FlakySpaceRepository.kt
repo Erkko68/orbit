@@ -14,9 +14,6 @@ import kotlinx.datetime.LocalDate
  */
 internal class FlakySpaceRepository(private var spaceFailures: Int = 0, private var memberFailures: Int = 0) :
     SpaceRepository {
-    override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) =
-        error("Not used by these tests")
-
     override fun observeSpaces(): Flow<List<Space>> = flow {
         if (spaceFailures > 0) {
             spaceFailures--
@@ -33,11 +30,7 @@ internal class FlakySpaceRepository(private var spaceFailures: Int = 0, private 
         emit(listOf(Member("ana", "ana", photoUrl = null, role = Role.OWNER)))
     }
 
-    override suspend fun createSpace(
-        name: String,
-        accent: Int,
-        currency: com.orbit.app.domain.model.SpaceCurrency
-    ): String = error("Not used by these tests")
+    override suspend fun createSpace(name: String, accent: Int, currency: String): String = error("Not used by these tests")
 
     override suspend fun changeRole(spaceId: String, userId: String, role: Role) = error("Not used by these tests")
 
@@ -48,6 +41,8 @@ internal class FlakySpaceRepository(private var spaceFailures: Int = 0, private 
     override suspend fun joinSpace(code: String): String = error("Not used by these tests")
 
     override suspend fun renameSpace(spaceId: String, name: String) = error("Not used by these tests")
+
+    override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
 
     override suspend fun leaveSpace(spaceId: String) = error("Not used by these tests")
 

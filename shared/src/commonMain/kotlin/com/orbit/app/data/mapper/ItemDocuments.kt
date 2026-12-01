@@ -86,7 +86,6 @@ internal class CostDocument(
     val paidBy: String,
     val split: Map<String, Long>,
     val customAllocation: Map<String, Boolean>? = null,
-    val amountDecimals: Int = 2,
 )
 
 @Serializable

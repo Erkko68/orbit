@@ -31,9 +31,6 @@ import com.orbit.app.core.designsystem.component.orbitItem
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.formatMoney
-import com.orbit.app.domain.model.rescaleMoney
-import orbit.shared.generated.resources.currency_precision_failed
-import orbit.shared.generated.resources.currency_unavailable
 import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.feature.item.ItemUiState
@@ -341,16 +338,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
         // Planned on the expense screen (#300). A new item's goes there and back with it, written on Create.
         ItemRow.COST -> OrbitActionRow(
             title = stringResource(Res.string.item_cost),
-            supporting = state.cost?.let { cost ->
-                if (!state.currencyAvailable) stringResource(Res.string.currency_unavailable) else
-                    rescaleMoney(cost.total, cost.amountDecimals, state.currency.decimals)?.let {
-                        formatMoney(
-                            it,
-                            state.currency
-                        )
-                    }
-                        ?: stringResource(Res.string.currency_precision_failed)
-            } ?: stringResource(Res.string.item_add_cost),
+            supporting = state.cost?.let { formatMoney(it.total, state.currency) } ?: stringResource(Res.string.item_add_cost),
             icon = Res.drawable.ic_wallet,
             onClick = { onOpenCost(state.draftCost) },
             modifier = modifier,

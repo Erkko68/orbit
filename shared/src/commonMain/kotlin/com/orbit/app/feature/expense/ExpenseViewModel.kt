@@ -12,13 +12,13 @@ import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
-import com.orbit.app.domain.model.SpaceCurrency
-import com.orbit.app.domain.model.rescaleShares
 import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewExpense
+import com.orbit.app.domain.model.currencyDecimals
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
@@ -83,17 +83,7 @@ class ExpenseViewModel(
         val item = spaceItems.firstOrNull { it.id == (itemId.ifEmpty { sourceItemId }) }
         val cost = if (drafting) draft else if (planning) item?.modules?.cost else null
         // What is edited: the ledger entry, or the cost the item plans in the same shape.
-        val currency = space?.currency ?: SpaceCurrency.EUR
-        val raw = original?.split ?: cost?.split
-        val saved = raw?.let {
-            requireNotNull(
-                rescaleShares(
-                    it,
-                    original?.amountDecimals ?: cost?.amountDecimals ?: 2,
-                    currency
-                )
-            ) { "Amounts cannot be represented in the space currency" }
-        }
+        val saved = original?.split ?: cost?.split
         val savedPayer = original?.paidBy ?: cost?.paidBy
         val member = members.firstOrNull { it.userId == user?.id }
         val currentIds = members.map { it.userId }.toSet()
@@ -105,6 +95,8 @@ class ExpenseViewModel(
                 formerIds.sorted().mapIndexed { index, it ->
                     ItemFace(it, space?.formerMembers?.get(it) ?: it, members.size + index, null)
                 }
+        val currency = space?.currency ?: DEFAULT_CURRENCY
+        val decimals = currencyDecimals(currency)
         ExpenseUiState(
             loading = false,
             missing = space == null || member == null || (expenseId.isNotEmpty() && original == null) ||
@@ -113,14 +105,14 @@ class ExpenseViewModel(
             spaceName = space?.name.orEmpty(),
             currency = currency,
             title = original?.title ?: item?.title.orEmpty(),
-            amount = saved?.let { moneyInput(it.values.sum(), locale, currency.decimals) }.orEmpty(),
+            amount = saved?.let { moneyInput(it.values.sum(), locale, decimals) }.orEmpty(),
             paidBy = savedPayer ?: user?.id.orEmpty(),
             date = original?.date ?: today,
             // Stored shares are authoritative: opening an edit never splits or rounds them again.
             mode = if (saved == null) ExpenseSplit.EQUAL else ExpenseSplit.EXACT,
             selected = allocation?.keys ?: saved?.keys ?: currentIds,
             exact = (allocation?.keys ?: saved?.keys).orEmpty().associateWith {
-                moneyInput(saved?.get(it) ?: 0L, locale, currency.decimals)
+                moneyInput(saved?.get(it) ?: 0L, locale, decimals)
             },
             automatic = allocation.orEmpty().filterValues { it }.keys,
             people = people,
@@ -142,9 +134,7 @@ class ExpenseViewModel(
             loadFailed = load == Load.Failed,
             missing = context?.missing ?: false,
             spaceName = context?.spaceName ?: state.spaceName,
-            // A draft keeps its unit. Reopening reloads it in the new space currency.
-            currency = if (edits != null) edits.currency else context?.currency ?: state.currency,
-            currencyChanged = edits != null && context != null && edits.currency != context.currency,
+            currency = context?.currency ?: state.currency,
             people = context?.people ?: state.people,
             original = context?.original ?: state.original,
             saved = context?.saved ?: state.saved,
@@ -200,13 +190,8 @@ class ExpenseViewModel(
         val values =
             (if (mode == ExpenseSplit.PERCENTAGES) split?.let { splitByWeights(HUNDRED_PERCENT, it) } else split)
                 ?: return@edit state.copy(conversionFailed = true, pickingSplit = false)
-        val inputs = state.selected.associateWith {
-            moneyInput(
-                values[it] ?: 0L,
-                state.locale,
-                if (mode == ExpenseSplit.PERCENTAGES) 2 else state.currency.decimals
-            )
-        }
+        val decimals = if (mode == ExpenseSplit.PERCENTAGES) 2 else currencyDecimals(state.currency)
+        val inputs = state.selected.associateWith { moneyInput(values[it] ?: 0L, state.locale, decimals) }
         val automatic = if (state.custom) state.automatic else emptySet()
         if (mode == ExpenseSplit.EXACT) next.copy(exact = inputs, automatic = automatic)
         else next.copy(percentages = inputs, automatic = automatic)
@@ -255,7 +240,7 @@ class ExpenseViewModel(
         val split = state.split ?: return
         submit(state, "Saving expense in $spaceId") {
             val date = requireNotNull(state.date)
-            val cost = Cost(state.paidBy, split, state.customAllocation, state.currency.decimals)
+            val cost = Cost(state.paidBy, split, state.customAllocation)
             when {
                 drafting -> hand(cost)
                 planning -> items.setModule(spaceId, itemId, cost)
@@ -263,20 +248,12 @@ class ExpenseViewModel(
                     spaceId, NewExpense(
                         state.title.trim(), state.paidBy, split, date,
                         itemId = state.sourceItemId,
-                        customAllocation = state.customAllocation,
-                        amountDecimals = state.currency.decimals,
+                        customAllocation = state.customAllocation
                     )
                 )
 
                 else -> expenses.edit(
-                    spaceId,
-                    expenseId,
-                    state.title.trim(),
-                    state.paidBy,
-                    split,
-                    date,
-                    state.customAllocation,
-                    state.currency.decimals,
+                    spaceId, expenseId, state.title.trim(), state.paidBy, split, date, state.customAllocation,
                 )
             }
         }

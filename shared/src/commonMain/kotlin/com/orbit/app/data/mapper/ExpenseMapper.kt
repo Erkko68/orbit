@@ -22,7 +22,6 @@ internal fun expenseDocument(spaceId: String, expense: NewExpense, creatorId: St
     kind = kindValue(expense.kind),
     itemId = expense.itemId,
     customAllocation = expense.customAllocation,
-    amountDecimals = expense.amountDecimals,
 )
 
 /**
@@ -31,7 +30,6 @@ internal fun expenseDocument(spaceId: String, expense: NewExpense, creatorId: St
  */
 internal fun mapExpense(id: String, stored: StoredExpense): Expense? {
     val title = stored.title ?: return null
-    require(stored.amountDecimals in setOf(0, 2, 3, 4)) { "Invalid monetary precision" }
     val paidBy = stored.paidBy ?: return null
     val split = stored.split?.takeIf { it.isNotEmpty() } ?: return null
     val date = dateOf(stored.date) ?: return null
@@ -45,7 +43,6 @@ internal fun mapExpense(id: String, stored: StoredExpense): Expense? {
         date = date,
         createdBy = createdBy,
         createdAt = createdAt,
-        amountDecimals = stored.amountDecimals,
         kind = kindOf(id, stored.kind),
         itemId = stored.itemId,
         customAllocation = stored.customAllocation?.takeIf {

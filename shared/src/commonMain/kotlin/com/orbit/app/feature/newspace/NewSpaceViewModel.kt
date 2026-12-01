@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.attempt
+import com.orbit.app.core.deviceCurrency
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.JoinError
@@ -22,7 +23,9 @@ class NewSpaceViewModel(
     pendingInvitation: PendingInvitation,
     connectivity: Connectivity,
 ) : ViewModel() {
-    private val form = MutableStateFlow(NewSpaceUiState(joinCode = pendingInvitation.code.value.orEmpty()))
+    private val form = MutableStateFlow(
+        NewSpaceUiState(currency = deviceCurrency(), joinCode = pendingInvitation.code.value.orEmpty()),
+    )
 
     val uiState: StateFlow<NewSpaceUiState> = form
 
@@ -35,14 +38,12 @@ class NewSpaceViewModel(
         }
     }
 
+    fun onNameChange(name: String) = form.update { it.copy(name = name, createFailed = false) }
+
     fun openCurrency() = form.update { it.copy(pickingCurrency = true, currencyQuery = "") }
     fun dismissCurrency() = form.update { it.copy(pickingCurrency = false) }
-    fun searchCurrency(query: String) = form.update { it.copy(currencyQuery = query) }
-    fun selectCurrency(currency: com.orbit.app.domain.model.SpaceCurrency) = form.update {
-        if (it.creating) it else it.copy(currency = currency, pickingCurrency = false)
-    }
-
-    fun onNameChange(name: String) = form.update { it.copy(name = name, createFailed = false) }
+    fun onCurrencyQueryChange(query: String) = form.update { it.copy(currencyQuery = query) }
+    fun selectCurrency(currency: String) = form.update { it.copy(currency = currency, pickingCurrency = false) }
 
     /**
      * Creates a space owned by the signed-in user. It takes the badge after the user's other spaces, so the tiles

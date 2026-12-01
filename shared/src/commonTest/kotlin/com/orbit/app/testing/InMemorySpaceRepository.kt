@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.currenciesLike
 import com.orbit.app.domain.model.isValidAway
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.AuthRepository
@@ -37,20 +38,10 @@ class InMemorySpaceRepository(
     override fun observeMembers(spaceId: String): Flow<List<Member>> =
         members.map { it[spaceId].orEmpty() }
 
-    override suspend fun createSpace(
-        name: String,
-        accent: Int,
-        currency: com.orbit.app.domain.model.SpaceCurrency
-    ): String {
+    override suspend fun createSpace(name: String, accent: Int, currency: String): String {
         val user = auth.requireUser()
         val before = spaces.getAndUpdate {
-            it + Space(
-                "space-${it.size + 1}",
-                name,
-                accent,
-                listOf(user.id),
-                currency = currency
-            )
+            it + Space("space-${it.size + 1}", name, accent, listOf(user.id), currency = currency)
         }
         val id = "space-${before.size + 1}"
         members.update { it + (id to listOf(Member(user.id, user.displayName, user.photoUrl, Role.OWNER))) }
@@ -85,20 +76,23 @@ class InMemorySpaceRepository(
         members.update { all -> all + (spaceId to team.map { if (it.userId == userId) change(it) else it }) }
     }
 
-    override suspend fun changeCurrency(spaceId: String, currency: com.orbit.app.domain.model.SpaceCurrency) {
-        val user = auth.requireUser()
-        check(members.value[spaceId].orEmpty().first { it.userId == user.id }.role.managesSpace)
-        spaces.update { list -> list.map { if (it.id == spaceId) it.copy(currency = currency) else it } }
-    }
-
     override suspend fun renameSpace(spaceId: String, name: String) {
         require(name.isNotBlank()) { "A space needs a name" }
+        editSpace(spaceId) { it.copy(name = name) }
+    }
+
+    override suspend fun changeCurrency(spaceId: String, currency: String) = editSpace(spaceId) {
+        check(currency in currenciesLike(it.currency)) { "Amounts are not converted" }
+        it.copy(currency = currency)
+    }
+
+    private suspend fun editSpace(spaceId: String, change: (Space) -> Space) {
         val actorId = auth.requireUser().id
         check(members.value[spaceId].orEmpty().firstOrNull { it.userId == actorId }?.role?.managesSpace == true) {
             "Only an owner or admin can edit a space"
         }
         spaces.update { all ->
-            all.map { if (it.id == spaceId) it.copy(name = name) else it }
+            all.map { if (it.id == spaceId) change(it) else it }
         }
     }
 
@@ -110,10 +104,7 @@ class InMemorySpaceRepository(
         spaces.update { all ->
             all.map {
                 if (it.id != spaceId) return@map it
-                it.copy(
-                    memberIds = it.memberIds - userId,
-                    formerMembers = it.formerMembers + (userId to me.displayName)
-                )
+                it.copy(memberIds = it.memberIds - userId, formerMembers = it.formerMembers + (userId to me.displayName))
             }
         }
         members.update { all -> all + (spaceId to team - me) }

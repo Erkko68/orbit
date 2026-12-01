@@ -25,7 +25,6 @@ interface ExpenseRepository {
         split: Map<String, Long>,
         date: LocalDate,
         customAllocation: Map<String, Boolean>?,
-        amountDecimals: Int = 2,
     )
 
     suspend fun delete(spaceId: String, expenseId: String)

@@ -42,10 +42,9 @@ class ControlledExpenseRepository(private val delegate: ExpenseRepository) : Exp
         split: Map<String, Long>,
         date: LocalDate,
         customAllocation: Map<String, Boolean>?,
-        amountDecimals: Int,
     ) {
         beforeWrite()
-        delegate.edit(spaceId, expenseId, title, paidBy, split, date, customAllocation, amountDecimals)
+        delegate.edit(spaceId, expenseId, title, paidBy, split, date, customAllocation)
     }
 
     override suspend fun delete(spaceId: String, expenseId: String) {

@@ -24,6 +24,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0017](0017-monetisation-spike-revenuecat-and-admob.md) | RevenueCat and AdMob fit the stack; billing stays simulated until the team wants real stores | Proposed |
 | [0018](0018-activity-history.md) | The activity history is an append-only collection written in the batch of each change | Proposed |
 | [0019](0019-item-changes-pushed-through-fcm-topics.md) | Item changes are pushed through an FCM topic per space, by the assistant server | Proposed |
+| [0020](0020-one-currency-per-space.md) | A space has one currency, and changing it converts nothing | Proposed |
 
 ## Writing one
 
@@ -50,5 +51,3 @@ What becomes easier, harder or necessary because of it.
 ```
 
 An accepted ADR is not rewritten to say something else. When a decision changes, a new ADR supersedes it and the old one's status links to the new one. Small corrections (a revised date, a renamed class) are fine.
-
-- [0019: A space has one currency; changing it preserves exact amounts](0019-space-currency-and-exact-precision.md) ? proposed in #111.

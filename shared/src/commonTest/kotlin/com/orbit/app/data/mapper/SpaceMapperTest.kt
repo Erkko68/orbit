@@ -54,6 +54,12 @@ class SpaceMapperTest {
     }
 
     @Test
+    fun aSpaceFromBeforeCurrenciesCountsInEuros() {
+        assertEquals("EUR", mapSpace("flat", "Flat 4B", 0, listOf("ana"))?.currency)
+        assertEquals("JPY", mapSpace("flat", "Flat 4B", 0, listOf("ana"), currency = "JPY")?.currency)
+    }
+
+    @Test
     fun aMemberWithoutAProfileCopyHasNoNameAndNoPhoto() {
         val member = mapMember("ana", displayName = null, photoUrl = null, role = "member")
 
@@ -63,10 +69,11 @@ class SpaceMapperTest {
 
     @Test
     fun aNewSpaceHasItsCreatorAsTheOnlyMember() {
-        val document = spaceDocument("Flat 4B", accent = 3, creatorId = "ana")
+        val document = spaceDocument("Flat 4B", accent = 3, currency = "JPY", creatorId = "ana")
 
         assertEquals("Flat 4B", document.name)
         assertEquals(3, document.accent)
+        assertEquals("JPY", document.currency)
         assertEquals(listOf("ana"), document.memberIds)
         assertEquals("ana", document.createdBy)
         assertEquals(Timestamp.ServerTimestamp, document.createdAt)
