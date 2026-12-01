@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.dateLabel
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAvatar
@@ -19,6 +20,7 @@ import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitGroupRow
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.OrbitSearchSheet
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextField
@@ -44,6 +46,9 @@ import orbit.shared.generated.resources.activity_title
 import orbit.shared.generated.resources.back
 import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.currency_failed
+import orbit.shared.generated.resources.currency_no_conversion
+import orbit.shared.generated.resources.currency_search
 import orbit.shared.generated.resources.delete_space_body
 import orbit.shared.generated.resources.delete_space_confirm
 import orbit.shared.generated.resources.delete_space_failed
@@ -56,6 +61,7 @@ import orbit.shared.generated.resources.ic_edit
 import orbit.shared.generated.resources.ic_home
 import orbit.shared.generated.resources.ic_logout
 import orbit.shared.generated.resources.ic_person_add
+import orbit.shared.generated.resources.ic_wallet
 import orbit.shared.generated.resources.invite_title
 import orbit.shared.generated.resources.leave_body
 import orbit.shared.generated.resources.leave_confirm
@@ -64,6 +70,7 @@ import orbit.shared.generated.resources.leave_title
 import orbit.shared.generated.resources.member_away_until
 import orbit.shared.generated.resources.member_you
 import orbit.shared.generated.resources.members_members
+import orbit.shared.generated.resources.space_currency
 import orbit.shared.generated.resources.space_settings
 import orbit.shared.generated.resources.space_settings_delete
 import orbit.shared.generated.resources.space_settings_delete_body
@@ -125,6 +132,13 @@ fun SpaceSettingsScreen(
                     onClick = viewModel::openRename,
                 ).takeIf { state.canEdit },
                 SpaceAction(
+                    title = stringResource(Res.string.space_currency),
+                    supporting = currencyLabel(state.currency),
+                    icon = Res.drawable.ic_wallet,
+                    shape = OrbitShape.Cookie,
+                    onClick = viewModel::openCurrency,
+                ).takeIf { state.canEdit },
+                SpaceAction(
                     title = stringResource(Res.string.invite_title),
                     supporting = stringResource(Res.string.space_settings_invite_body),
                     icon = Res.drawable.ic_person_add,
@@ -171,6 +185,22 @@ fun SpaceSettingsScreen(
         )
     }
     if (state.renaming) RenameSheet(state, viewModel)
+    if (state.pickingCurrency) {
+        OrbitSearchSheet(
+            title = stringResource(Res.string.space_currency),
+            closeDescription = stringResource(Res.string.close),
+            onDismiss = viewModel::dismissCurrency,
+            query = state.currencyQuery,
+            onQueryChange = viewModel::onCurrencyQueryChange,
+            searchPlaceholder = stringResource(Res.string.currency_search),
+            choices = state.currencyChoices,
+            selected = state.currency,
+            onSelect = viewModel::changeCurrency,
+            enabled = !state.savingCurrency,
+            note = stringResource(Res.string.currency_no_conversion),
+            error = if (state.currencyFailed) stringResource(Res.string.currency_failed) else null,
+        )
+    }
     if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit) ExitDialog(state, viewModel)
 }

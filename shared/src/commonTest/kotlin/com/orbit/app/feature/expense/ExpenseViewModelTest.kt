@@ -5,6 +5,8 @@ import com.orbit.app.core.moneyInput
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.domain.model.*
+import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.*
@@ -56,6 +58,26 @@ class ExpenseViewModelTest {
         val vm = ExpenseViewModel("space-1", "", "", "", controlled, people(), auth, repository, sourceItemId = itemId)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         return vm
+    }
+
+    @Test
+    fun aSpaceInYenTakesWholeAmountsOnly() = runTest {
+        signIn()
+        val yen = FakeSpaceRepository(
+            Space("space-1", "Tokyo trip", accent = 0, memberIds = listOf("ana", "bea"), currency = "JPY"),
+            listOf(Member("ana", "ana", null, Role.OWNER), Member("bea", "bea", null, Role.MEMBER)),
+        )
+        val vm = open(spaces = yen)
+        assertEquals("JPY", vm.uiState.value.currency)
+        assertEquals("0", vm.uiState.value.amountPlaceholder)
+
+        vm.onTitleChange("Sushi")
+        vm.onAmountChange("12${locale.decimal}5")
+        assertTrue(vm.uiState.value.amountInvalid)
+        vm.onAmountChange("1250")
+        vm.save()
+
+        assertEquals(mapOf("ana" to 625L, "bea" to 625L), ledger.observeExpenses("space-1").first().single().split)
     }
 
     @Test

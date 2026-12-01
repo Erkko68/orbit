@@ -1,9 +1,16 @@
 package com.orbit.app.feature.newspace
 
+import com.orbit.app.core.currencyChoices
+import com.orbit.app.domain.model.CURRENCIES
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.JoinError
 
 data class NewSpaceUiState(
     val name: String = "",
+    /** What the new space counts in: the phone's region's currency until the user picks another. */
+    val currency: String = DEFAULT_CURRENCY,
+    val pickingCurrency: Boolean = false,
+    val currencyQuery: String = "",
     val creating: Boolean = false,
     /** The last create failed. Cleared by the next edit or attempt. */
     val createFailed: Boolean = false,
@@ -17,6 +24,8 @@ data class NewSpaceUiState(
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
 ) {
+    /** Any currency: a new space has no amounts to keep. */
+    val currencyChoices: List<Pair<String, String>> get() = currencyChoices(CURRENCIES, currencyQuery)
     val canOpenAssistant: Boolean get() = online && !creating && !joining
     val canCreate: Boolean get() = name.isNotBlank() && !creating
     val canJoin: Boolean get() = joinCode.isNotBlank() && !joining

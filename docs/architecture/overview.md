@@ -53,7 +53,7 @@ flowchart TB
   It neither loads nor saves expenses; the Expenses screen consumes it in #57.
 - `domain/usecase/SplitExpense.kt` creates equal shares in uid order, validates exact shares against the
   typed total without overflow (#54), and turns weights (2 : 1 : 1) or percentages into cents (#55).
-  `core/Money.kt` parses regional amounts directly into Long cents; platform formatters display euros from exact decimal values, without a floating-point conversion.
+  `core/Money.kt` parses regional amounts directly into Long minor units of the space's currency (ADR 0020); platform formatters display them from exact decimal values, without a floating-point conversion.
 - **Data** implements the interfaces against Firestore and maps documents to models. The in-memory fakes that tests use live in `commonTest/…/testing/`, not here.
 - `domain/usecase/CalculateFairness.kt` derives current members' exact effort shares from the last 30 days of
   credited completion snapshots (#50, ADR 0016). `member/fairness/FairnessViewModel` supplies the comparison to

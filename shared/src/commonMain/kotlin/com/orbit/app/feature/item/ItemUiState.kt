@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
@@ -67,6 +68,8 @@ data class ItemUiState(
     val failed: Boolean = false,
     val submitting: Boolean = false,
     val spaceName: String? = null,
+    /** The space's currency, which the cost is in. */
+    val currency: String = DEFAULT_CURRENCY,
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,

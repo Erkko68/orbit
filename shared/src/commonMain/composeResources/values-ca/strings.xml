@@ -567,4 +567,10 @@
     <string name="fairness_failed">No s’ha pogut carregar l’esforç</string>
     <string name="fairness_share">%1$d% · part igual %2$d%</string>
     <string name="fairness_points">%1$d de %2$d punts · percentatges arrodonits</string>
+
+    <string name="space_currency">Moneda</string>
+    <string name="space_currency_value">Moneda: %1$s</string>
+    <string name="currency_search">Cerca per nom o codi</string>
+    <string name="currency_no_conversion">Els imports no es converteixen: 10,50 continua sent 10,50 en la nova moneda. Només surten monedes amb els mateixos decimals.</string>
+    <string name="currency_failed">No s’ha pogut canviar la moneda. Torna-ho a provar.</string>
 </resources>

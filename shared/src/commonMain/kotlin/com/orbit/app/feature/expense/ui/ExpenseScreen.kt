@@ -17,7 +17,7 @@ import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatDate
-import com.orbit.app.core.formatEuro
+import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
 import com.orbit.app.feature.expense.ExpenseSplit
 import com.orbit.app.feature.expense.ExpenseUiState
@@ -234,7 +234,11 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
     OrbitHeading(
         title = stringResource(Res.string.expense_split),
         subtitle = state.splitTotals?.let {
-            stringResource(Res.string.expense_assigned, formatEuro(it.assigned), formatEuro(it.total))
+            stringResource(
+                Res.string.expense_assigned,
+                formatMoney(it.assigned, state.currency),
+                formatMoney(it.total, state.currency),
+            )
         } ?: stringResource(Res.string.expense_split_hint),
         modifier = Modifier.fillMaxWidth(),
         titleStyle = MaterialTheme.typography.titleLarge,
@@ -295,7 +299,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                     text = if (state.split == null) {
                         stringResource(Res.string.expense_share_unavailable)
                     } else {
-                        formatEuro(state.shares[person.id] ?: 0L)
+                        formatMoney(state.shares[person.id] ?: 0L, state.currency)
                     },
                     style = OrbitTheme.data.small,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -336,7 +340,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
             )
         } else {
             Text(
-                text = formatEuro(state.shares[person.id] ?: 0L),
+                text = formatMoney(state.shares[person.id] ?: 0L, state.currency),
                 style = OrbitTheme.data.medium,
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 softWrap = false,
@@ -359,7 +363,7 @@ private fun SplitErrors(state: ExpenseUiState) {
     val format: @Composable (Long) -> String = if (state.mode == ExpenseSplit.PERCENTAGES) {
         { stringResource(Res.string.expense_percent, moneyInput(it, state.locale)) }
     } else {
-        { formatEuro(it) }
+        { formatMoney(it, state.currency) }
     }
     progress.remaining?.let { OrbitErrorText(stringResource(Res.string.expense_remaining, format(it))) }
     progress.excess?.let { OrbitErrorText(stringResource(Res.string.expense_excess, format(it))) }

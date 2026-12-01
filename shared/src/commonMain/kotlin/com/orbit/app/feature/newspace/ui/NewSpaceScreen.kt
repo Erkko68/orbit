@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.designsystem.component.OrbitButton
 import com.orbit.app.core.designsystem.component.OrbitCard
 import com.orbit.app.core.designsystem.component.OrbitHero
@@ -16,6 +17,8 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitMark
 import com.orbit.app.core.designsystem.component.OrbitMarkSize
 import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.OrbitSearchSheet
+import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
@@ -24,10 +27,13 @@ import com.orbit.app.feature.newspace.NewSpaceViewModel
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.assistant_offline
 import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.currency_search
 import orbit.shared.generated.resources.ic_close
 import orbit.shared.generated.resources.ic_home
 import orbit.shared.generated.resources.ic_link
 import orbit.shared.generated.resources.or
+import orbit.shared.generated.resources.space_currency
+import orbit.shared.generated.resources.space_currency_value
 import orbit.shared.generated.resources.spaces_create
 import orbit.shared.generated.resources.spaces_create_failed
 import orbit.shared.generated.resources.spaces_create_name
@@ -54,6 +60,19 @@ fun NewSpaceScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(state.openSpaceId) {
         state.openSpaceId?.let(onOpenSpace)
+    }
+    if (state.pickingCurrency) {
+        OrbitSearchSheet(
+            title = stringResource(Res.string.space_currency),
+            closeDescription = stringResource(Res.string.close),
+            onDismiss = viewModel::dismissCurrency,
+            query = state.currencyQuery,
+            onQueryChange = viewModel::onCurrencyQueryChange,
+            searchPlaceholder = stringResource(Res.string.currency_search),
+            choices = state.currencyChoices,
+            selected = state.currency,
+            onSelect = viewModel::selectCurrency,
+        )
     }
     OrbitScreen(
         topBar = {
@@ -98,6 +117,12 @@ private fun CreateCard(state: NewSpaceUiState, viewModel: NewSpaceViewModel) {
             isError = state.createFailed,
             supportingText = if (state.createFailed) stringResource(Res.string.spaces_create_failed) else null,
             leadingIcon = Res.drawable.ic_home,
+        )
+        OrbitTextButton(
+            text = stringResource(Res.string.space_currency_value, currencyLabel(state.currency)),
+            onClick = viewModel::openCurrency,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !state.creating,
         )
         OrbitTonalButton(
             text = stringResource(Res.string.spaces_create),

@@ -125,7 +125,7 @@ class SessionViewModelTest {
 
         override fun observeMembers(spaceId: String): Flow<List<Member>> = flow { awaitCancellation() }
 
-        override suspend fun createSpace(name: String, accent: Int): String = error("Not used by these tests")
+        override suspend fun createSpace(name: String, accent: Int, currency: String): String = error("Not used by these tests")
 
         override suspend fun changeRole(spaceId: String, userId: String, role: Role) = error("Not used by these tests")
 
@@ -138,6 +138,8 @@ class SessionViewModelTest {
 
         override suspend fun renameSpace(spaceId: String, name: String) =
             error("Not used by these tests")
+
+        override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
 
         override suspend fun leaveSpace(spaceId: String) = error("Not used by these tests")
 

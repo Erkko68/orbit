@@ -13,7 +13,7 @@ A space is shared, so its items are too: every member creates, edits and complet
 | Delete an item | any | any | only their own |
 | Read the ledger, add and edit expenses | ✓ | ✓ | ✓ |
 | Delete an expense | any | any | only their own |
-| Edit the space (name, colour) | ✓ | ✓ | |
+| Edit the space (name, colour, currency) | ✓ | ✓ | |
 | Create, list and revoke invitations | ✓ | ✓ | |
 | Change a role between member and admin (never the owner's, never to owner) | ✓ | | |
 | Join with an invitation (#25) | anyone signed in who has a valid invitation, as a plain member | | |
@@ -54,7 +54,7 @@ Firebase deploys one rules file and the language has no imports, so the file is 
 | `keepsCreation()` | shared | The write leaves `createdBy`, `createdAt` and `spaceId` alone |
 | `isTitle(title)` | shared | A title of 1 to 120 characters after trimming |
 | `validInvitation(spaceId, code)` | shared | The invitation exists, invites to this space, is not revoked and has not expired |
-| `hasValidSpaceFields`, `keepsOwner`, `addsMembers` | spaces | The name and colour are valid; `ownerId` is unchanged; `memberIds` grew |
+| `hasValidSpaceFields`, `keepsDecimals`, `keepsOwner`, `addsMembers` | spaces | The name, colour and currency are valid; a currency change keeps the decimals; `ownerId` is unchanged; `memberIds` grew |
 | `joinsSpace`, `leavesSpace`, `transfersOwnership` | spaces | The space half of a join, a leave or a transfer |
 | `isSpaceCreator`, `joinsAsMember`, `keepsJoin` | members | The creator's own owner document; the member half of a join; `invitationCode` and `joinedAt` unchanged |
 | `hasValidAway`, `keepsAway` | members | The away period is both days or none, in order, and only its member writes it |
@@ -75,8 +75,8 @@ Read and written by its owner only. A `displayName` written is at most 30 charac
 ### `spaces/{spaceId}`
 
 - **Read:** a member.
-- **Create:** `memberIds` is exactly `[caller]`, `createdBy` and `ownerId` are the caller, `createdAt` is the server time, `name` is a non-blank string, `accent` an integer. Others join through an invitation (#25), never by being written in.
-- **Update:** an owner or admin, without changing `createdBy`, `createdAt` or `ownerId`, without adding to `memberIds`, and leaving `name` a non-blank string and `accent` an integer (`hasValidSpaceFields`): this is how the space settings change the name and the colour. Or the space half of a join, a leave or a transfer (below).
+- **Create:** `memberIds` is exactly `[caller]`, `createdBy` and `ownerId` are the caller, `createdAt` is the server time, `name` is a non-blank string, `accent` an integer, `currency` (if there) three capital letters. Others join through an invitation (#25), never by being written in.
+- **Update:** an owner or admin, without changing `createdBy`, `createdAt` or `ownerId`, without adding to `memberIds`, and leaving `name` a non-blank string, `accent` an integer and `currency` three capital letters (`hasValidSpaceFields`), with as many decimals as before (`keepsDecimals`, the table of `currencyDecimals` in `domain/model/Currency.kt`): this is how the space settings change the name, the colour and the currency. Or the space half of a join, a leave or a transfer (below).
 - **Delete:** the owner. The members and items stay behind, and nobody can read them: `isMember` needs the space (ADR 0004).
 
 ### Joining a space
