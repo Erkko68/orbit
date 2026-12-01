@@ -12,6 +12,7 @@ import com.orbit.app.core.designsystem.component.OrbitCheck
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitFace
 import com.orbit.app.core.designsystem.component.OrbitGroup
+import com.orbit.app.core.designsystem.component.OrbitMemberRow
 import com.orbit.app.core.designsystem.component.OrbitGroupRow
 import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitIconButton
@@ -85,13 +86,9 @@ internal fun AssigneeSheet(state: ItemUiState, viewModel: ItemViewModel) {
 @Composable
 private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
     OrbitGroup(state.memberFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
-        val picked = member.id in state.assigneeIds
-        OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.toggleAssignee(member.id) }) {
-            val face = member.face()
-            OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Medium)
-            Text(member.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            OrbitCheck(picked, { viewModel.toggleAssignee(member.id) }, member.name, compact = true)
-        }
+        OrbitMemberRow(
+            member.face(), member.id in state.assigneeIds, { viewModel.toggleAssignee(member.id) }, Modifier.fillMaxWidth(),
+        )
     }
 }
 
