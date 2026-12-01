@@ -96,11 +96,26 @@ service cloud.firestore {
 
     match /spaces/{spaceId} {
 
-      // A space keeps a name that is not blank and a whole-number colour, whatever an edit changes.
+      // A space keeps a name that is not blank, a whole-number colour and an ISO 4217 code, whatever an edit changes.
+      // A space without a currency counts in euros (ADR 0020).
       function hasValidSpaceFields() {
         return request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
-          && request.resource.data.accent is int;
+          && request.resource.data.accent is int
+          && request.resource.data.get('currency', 'EUR') is string
+          && request.resource.data.get('currency', 'EUR').matches('^[A-Z]{3}$');
+      }
+
+      // Amounts are stored in the currency's minor unit and never converted, so a change keeps the decimals.
+      // The same table as currencyDecimals in domain/model/Currency.kt.
+      function decimalsOf(code) {
+        return code in ['BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV',
+            'XAF', 'XOF', 'XPF'] ? 0
+          : code in ['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'] ? 3 : 2;
+      }
+
+      function keepsDecimals() {
+        return decimalsOf(request.resource.data.get('currency', 'EUR')) == decimalsOf(resource.data.get('currency', 'EUR'));
       }
 
       // Who owns the space changes only through a transfer.
@@ -180,7 +195,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && hasValidSpaceFields();
       // The settings (an owner or admin), or one half of a join, a leave, a removal or a transfer.
-      allow update: if (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields())
+      allow update: if (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields()
+          && keepsDecimals())
         || joinsSpace()
         || leavesSpace()
         || removesMember()

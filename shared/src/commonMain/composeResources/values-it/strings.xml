@@ -577,4 +577,10 @@
     <string name="fairness_failed">Impossibile caricare l’impegno</string>
     <string name="fairness_share">%1$d% · quota uguale %2$d%</string>
     <string name="fairness_points">%1$d punti su %2$d · percentuali arrotondate</string>
+
+    <string name="space_currency">Valuta</string>
+    <string name="space_currency_value">Valuta: %1$s</string>
+    <string name="currency_search">Cerca per nome o codice</string>
+    <string name="currency_no_conversion">Gli importi non vengono convertiti: 10,50 resta 10,50 nella nuova valuta. Sono elencate solo le valute con gli stessi decimali.</string>
+    <string name="currency_failed">Impossibile cambiare la valuta. Riprova.</string>
 </resources>

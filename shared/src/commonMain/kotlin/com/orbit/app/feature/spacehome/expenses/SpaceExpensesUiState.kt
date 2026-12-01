@@ -1,6 +1,7 @@
 package com.orbit.app.feature.spacehome.expenses
 
 import com.orbit.app.domain.model.Balances
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
@@ -20,6 +21,8 @@ import kotlin.time.Clock
 data class SpaceExpensesUiState(
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
+    /** The space's currency: every amount here is in its minor unit. */
+    val currency: String = DEFAULT_CURRENCY,
     val entries: List<Expense> = emptyList(),
     /** Members, and former members by the name they left with, in their colour and shape. */
     val faces: Map<String, ItemFace> = emptyMap(),

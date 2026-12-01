@@ -13,10 +13,12 @@ import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewExpense
+import com.orbit.app.domain.model.currencyDecimals
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
@@ -93,21 +95,24 @@ class ExpenseViewModel(
                 formerIds.sorted().mapIndexed { index, it ->
                     ItemFace(it, space?.formerMembers?.get(it) ?: it, members.size + index, null)
                 }
+        val currency = space?.currency ?: DEFAULT_CURRENCY
+        val decimals = currencyDecimals(currency)
         ExpenseUiState(
             loading = false,
             missing = space == null || member == null || (expenseId.isNotEmpty() && original == null) ||
                     (itemId.isNotEmpty() && item == null) ||
                     (sourceItemId.isNotEmpty() && item?.modules?.checklist == null),
             spaceName = space?.name.orEmpty(),
+            currency = currency,
             title = original?.title ?: item?.title.orEmpty(),
-            amount = saved?.let { moneyInput(it.values.sum(), locale) }.orEmpty(),
+            amount = saved?.let { moneyInput(it.values.sum(), locale, decimals) }.orEmpty(),
             paidBy = savedPayer ?: user?.id.orEmpty(),
             date = original?.date ?: today,
             // Stored shares are authoritative: opening an edit never splits or rounds them again.
             mode = if (saved == null) ExpenseSplit.EQUAL else ExpenseSplit.EXACT,
             selected = allocation?.keys ?: saved?.keys ?: currentIds,
             exact = (allocation?.keys ?: saved?.keys).orEmpty().associateWith {
-                moneyInput(saved?.get(it) ?: 0L, locale)
+                moneyInput(saved?.get(it) ?: 0L, locale, decimals)
             },
             automatic = allocation.orEmpty().filterValues { it }.keys,
             people = people,
@@ -129,6 +134,7 @@ class ExpenseViewModel(
             loadFailed = load == Load.Failed,
             missing = context?.missing ?: false,
             spaceName = context?.spaceName ?: state.spaceName,
+            currency = context?.currency ?: state.currency,
             people = context?.people ?: state.people,
             original = context?.original ?: state.original,
             saved = context?.saved ?: state.saved,
@@ -184,7 +190,8 @@ class ExpenseViewModel(
         val values =
             (if (mode == ExpenseSplit.PERCENTAGES) split?.let { splitByWeights(HUNDRED_PERCENT, it) } else split)
                 ?: return@edit state.copy(conversionFailed = true, pickingSplit = false)
-        val inputs = state.selected.associateWith { moneyInput(values[it] ?: 0L, state.locale) }
+        val decimals = if (mode == ExpenseSplit.PERCENTAGES) 2 else currencyDecimals(state.currency)
+        val inputs = state.selected.associateWith { moneyInput(values[it] ?: 0L, state.locale, decimals) }
         val automatic = if (state.custom) state.automatic else emptySet()
         if (mode == ExpenseSplit.EXACT) next.copy(exact = inputs, automatic = automatic)
         else next.copy(percentages = inputs, automatic = automatic)

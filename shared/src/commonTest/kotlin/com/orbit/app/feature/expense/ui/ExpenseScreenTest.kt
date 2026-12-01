@@ -12,7 +12,7 @@ import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.deviceMoneyLocale
-import com.orbit.app.core.formatEuro
+import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
@@ -162,7 +162,7 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithText("Whole numbers, such as 2 : 1 : 1.").assertIsDisplayed()
         onNodeWithText("Weights").performClick()
         onNodeWithContentDescription("Weight for ana").performScrollTo().performTextReplacement("2")
-        onNodeWithText(formatEuro(2000)).performScrollTo().assertIsDisplayed()
+        onNodeWithText(formatMoney(2000, "EUR")).performScrollTo().assertIsDisplayed()
         onNodeWithText("Split").performScrollTo().performClick()
         onNodeWithText("Percentages").performClick()
         onNodeWithContentDescription("Share for marc").performScrollTo().performTextReplacement("24")
@@ -192,19 +192,19 @@ class ExpenseScreenTest : ComposeTest() {
         val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
         setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
         onNodeWithText("Custom amounts").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Assigned ${formatEuro(1240)} of ${formatEuro(1240)}").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Assigned ${formatMoney(1240, "EUR")} of ${formatMoney(1240, "EUR")}").performScrollTo().assertIsDisplayed()
         onAllNodes(hasSetTextAction() and hasText(moneyInput(620, locale))).onFirst()
             .performScrollTo().performTextReplacement(moneyInput(700, locale))
-        onNodeWithText("Over the total by ${formatEuro(80)}. Reduce the shares.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Over the total by ${formatMoney(80, "EUR")}. Reduce the shares.").performScrollTo().assertIsDisplayed()
         onNodeWithText("Save").assertIsNotEnabled()
         onNode(hasSetTextAction() and hasText(moneyInput(620, locale)))
             .performScrollTo().performTextReplacement(moneyInput(300, locale))
-        onNodeWithText("Assigned ${formatEuro(1000)} of ${formatEuro(1240)}").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Still to assign: ${formatEuro(240)}").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Assigned ${formatMoney(1000, "EUR")} of ${formatMoney(1240, "EUR")}").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Still to assign: ${formatMoney(240, "EUR")}").performScrollTo().assertIsDisplayed()
         onNodeWithText("Save").assertIsNotEnabled()
         onNode(hasSetTextAction() and hasText(moneyInput(300, locale)))
             .performScrollTo().performTextReplacement(moneyInput(540, locale))
-        onNodeWithText("Assigned ${formatEuro(1240)} of ${formatEuro(1240)}").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Assigned ${formatMoney(1240, "EUR")} of ${formatMoney(1240, "EUR")}").performScrollTo().assertIsDisplayed()
         onNodeWithText("Save").assertIsEnabled().performClick()
         assertEquals(
             mapOf("ana" to 700L, "bea" to 540L),
@@ -265,11 +265,11 @@ class ExpenseScreenTest : ComposeTest() {
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
             .performTextInput(moneyInput(1000, deviceMoneyLocale()))
-        onNodeWithText(formatEuro(334)).performScrollTo().assertIsDisplayed()
-        onAllNodesWithText(formatEuro(333)).onFirst().performScrollTo().assertIsDisplayed()
+        onNodeWithText(formatMoney(334, "EUR")).performScrollTo().assertIsDisplayed()
+        onAllNodesWithText(formatMoney(333, "EUR")).onFirst().performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("marc").performScrollTo().performClick()
-        onAllNodesWithText(formatEuro(500)).onFirst().performScrollTo().assertIsDisplayed()
-        onNodeWithText(formatEuro(0)).performScrollTo().assertIsDisplayed()
+        onAllNodesWithText(formatMoney(500, "EUR")).onFirst().performScrollTo().assertIsDisplayed()
+        onNodeWithText(formatMoney(0, "EUR")).performScrollTo().assertIsDisplayed()
     }
 
     @Test

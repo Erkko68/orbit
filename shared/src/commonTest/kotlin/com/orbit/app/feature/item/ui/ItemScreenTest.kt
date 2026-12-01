@@ -46,7 +46,7 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.startTestKoin
 import com.orbit.app.domain.model.Cost
-import com.orbit.app.core.formatEuro
+import com.orbit.app.core.formatMoney
 import com.orbit.app.core.navigation.encodePlannedCost
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -155,7 +155,7 @@ class ItemScreenTest : ComposeTest() {
         list().performScrollToNode(hasText("Add a cost"))
         onNodeWithText("Cost").performClick()
         planned = encodePlannedCost(cost)
-        list().performScrollToNode(hasText(formatEuro(1000)))
+        list().performScrollToNode(hasText(formatMoney(1000, "EUR")))
         onNodeWithText("Cost").performClick()
         onNodeWithContentDescription("Name").performTextInput("Rent")
         onNodeWithText("Create").performClick()

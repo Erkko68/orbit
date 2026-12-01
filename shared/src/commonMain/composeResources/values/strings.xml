@@ -577,4 +577,10 @@
     <string name="fairness_failed">Could not load effort</string>
     <string name="fairness_share">%1$d% · equal share %2$d%</string>
     <string name="fairness_points">%1$d of %2$d points · rounded percentages</string>
+
+    <string name="space_currency">Currency</string>
+    <string name="space_currency_value">Currency: %1$s</string>
+    <string name="currency_search">Search by name or code</string>
+    <string name="currency_no_conversion">Amounts are not converted: 10.50 stays 10.50 in the new currency. Only currencies with the same decimals are listed.</string>
+    <string name="currency_failed">Could not change the currency. Try again.</string>
 </resources>

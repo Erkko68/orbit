@@ -28,6 +28,7 @@ erDiagram
         string spaceId PK "auto id, made on the device"
         string name
         int accent "the badge, index into spaceAccents"
+        string currency "ISO 4217, optional: EUR"
         array memberIds "uids"
         map formerMembers "uid to name, optional"
         string createdBy FK
@@ -145,6 +146,7 @@ The email is not stored: it comes from the Firebase Auth account.
 |---|---|---|---|
 | `name` | string | yes | Not blank |
 | `accent` | integer | yes | The badge of a space with no one else in it: the index of its fill in `OrbitTheme.colors.spaceAccents` and of its shape. Taken automatically, the one after the user's other spaces ([ADR 0012](../adr/0012-three-colours-and-a-flat-page.md)) |
+| `currency` | string | no | ISO 4217 code every amount in the space is in, in its minor unit. Missing means `EUR` (spaces from before #111). Set at creation from the phone's region, or picked. An owner or admin changes it only to a currency with the same decimals: nothing is converted ([ADR 0020](../adr/0020-one-currency-per-space.md)) |
 | `memberIds` | array of uid | yes | Kept in step with the `members` subcollection, in the same batch. At most 8 (plan cap). |
 | `formerMembers` | map of uid to string | no | The name of each member who left, written with the leave. Their member document is gone, but their balance still shows. A member who rejoins keeps an entry, and their member document wins. |
 | `createdBy` | uid | yes | Never changes |
@@ -287,11 +289,11 @@ The history of a space (#83, [ADR 0019](../adr/0018-activity-history.md)): one d
 
 A completion that charges a cost adds two entries: the item's `complete` and the expense's `create`.
 
-Undo (#84, [ADR 0020](../adr/0020-undo-from-the-history.md)) reads these entries and writes the opposite change plus an entry of its own, in one batch, so it adds no field and needs no rule: the undo of a creation is a `delete`, of a deletion a `create` (the item returns `open` and the expense with the undoer as `createdBy`, as the create rules require), of an edit or of a recurring completion an `edit` that puts the kept `changes` back, and of a plain completion a `reopen`. An entry is undoable for 24 hours and only while no later entry names the same `target` and `targetId`. All the entries of a `planId` are undone together.
+Undo (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)) reads these entries and writes the opposite change plus an entry of its own, in one batch, so it adds no field and needs no rule: the undo of a creation is a `delete`, of a deletion a `create` (the item returns `open` and the expense with the undoer as `createdBy`, as the create rules require), of an edit or of a recurring completion an `edit` that puts the kept `changes` back, and of a plain completion a `reopen`. An entry is undoable for 24 hours and only while no later entry names the same `target` and `targetId`. All the entries of a `planId` are undone together.
 
 ### `spaces/{spaceId}/expenses/{expenseId}`
 
-An entry of the ledger. Balances are derived from these on the device and never stored ([ADR 0003](../adr/0003-balances-on-device.md)). Amounts are in euro cents until the space has a currency (#111).
+An entry of the ledger. Balances are derived from these on the device and never stored ([ADR 0003](../adr/0003-balances-on-device.md)). Amounts are `Long`s in the minor unit of the space's `currency` (cents for EUR, yen for JPY, fils for KWD).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|

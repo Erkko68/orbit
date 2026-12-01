@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 internal class SpaceDocument(
     val name: String,
     val accent: Int,
+    val currency: String,
     val memberIds: List<String>,
     val createdBy: String,
     val ownerId: String,

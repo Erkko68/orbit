@@ -13,6 +13,7 @@ import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ITEM_TITLE_MAX_LENGTH
 import com.orbit.app.domain.model.Item
@@ -106,7 +107,7 @@ class ItemViewModel(
         auth.session,
     ) { all, members, user ->
         val space = all.firstOrNull { it.id == spaceId }
-        ItemContext(space?.name, members, user?.id)
+        ItemContext(space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY)
     }.onStart { emit(ItemContext()) }
 
     val uiState: StateFlow<ItemUiState> = combine(item, context, form, draft) { load, context, form, draft ->
@@ -122,6 +123,7 @@ class ItemViewModel(
             loadFailed = load == Load.Failed,
             notFound = (!isNew && load is Load.Loaded && loaded == null) || (proposing && proposal == null),
             spaceName = context.spaceName,
+            currency = context.currency,
             memberNames = context.members.associate { it.userId to it.displayName },
             members = context.members,
             currentUserId = context.currentUserId,
@@ -621,5 +623,6 @@ class ItemViewModel(
         val spaceName: String? = null,
         val members: List<Member> = emptyList(),
         val currentUserId: String? = null,
+        val currency: String = DEFAULT_CURRENCY,
     )
 }

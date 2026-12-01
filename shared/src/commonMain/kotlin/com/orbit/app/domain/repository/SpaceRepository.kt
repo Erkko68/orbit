@@ -1,5 +1,6 @@
 package com.orbit.app.domain.repository
 
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
@@ -17,8 +18,8 @@ interface SpaceRepository {
 
     fun observeMembers(spaceId: String): Flow<List<Member>>
 
-    /** Creates a space owned by the signed-in user and returns its id. */
-    suspend fun createSpace(name: String, accent: Int): String
+    /** Creates a space owned by the signed-in user, counting in [currency] (ISO 4217), and returns its id. */
+    suspend fun createSpace(name: String, accent: Int, currency: String = DEFAULT_CURRENCY): String
 
     /**
      * Sets the role of another member to [Role.ADMIN] or [Role.MEMBER]. Only an owner or admin can, the
@@ -36,6 +37,12 @@ interface SpaceRepository {
 
     /** Renames a space. Only an owner or admin can. Throws when it is not allowed or when the name is blank. */
     suspend fun renameSpace(spaceId: String, name: String)
+
+    /**
+     * Sets the currency of a space, converting nothing: only to one with the same decimals ([currenciesLike]).
+     * Only an owner or admin can. Throws when it is not allowed.
+     */
+    suspend fun changeCurrency(spaceId: String, currency: String)
 
     /**
      * Takes the signed-in user out of the space. The owner cannot leave: they delete the space with [deleteSpace],

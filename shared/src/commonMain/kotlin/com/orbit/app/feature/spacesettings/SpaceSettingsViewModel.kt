@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ class SpaceSettingsViewModel(
         form.copy(
             role = members.firstOrNull { it.userId == user?.id }?.role,
             spaceName = space?.name.orEmpty(),
+            currency = space?.currency ?: DEFAULT_CURRENCY,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceSettingsUiState())
 
@@ -58,6 +60,28 @@ class SpaceSettingsViewModel(
             attempt("Saving the settings of space $spaceId") { spaces.renameSpace(spaceId, name) }
                 .onSuccess { form.update { it.copy(renaming = false, nameDraft = null, saving = false) } }
                 .onFailure { form.update { it.copy(saving = false, failed = true) } }
+        }
+    }
+
+    /** Opens the currency sheet, for an owner or admin. */
+    fun openCurrency() {
+        if (uiState.value.canEdit) form.update { it.copy(pickingCurrency = true, currencyQuery = "", currencyFailed = false) }
+    }
+
+    fun dismissCurrency() = form.update { if (it.savingCurrency) it else it.copy(pickingCurrency = false, currencyFailed = false) }
+
+    fun onCurrencyQueryChange(query: String) = form.update { it.copy(currencyQuery = query) }
+
+    /** Saves the picked currency and closes the sheet. A failure keeps it open and says so. */
+    fun changeCurrency(currency: String) {
+        val state = uiState.value
+        if (!state.canEdit || state.savingCurrency) return
+        if (currency == state.currency) return dismissCurrency()
+        form.update { it.copy(savingCurrency = true, currencyFailed = false) }
+        viewModelScope.launch {
+            attempt("Changing the currency of space $spaceId") { spaces.changeCurrency(spaceId, currency) }
+                .onSuccess { form.update { it.copy(savingCurrency = false, pickingCurrency = false) } }
+                .onFailure { form.update { it.copy(savingCurrency = false, currencyFailed = true) } }
         }
     }
 

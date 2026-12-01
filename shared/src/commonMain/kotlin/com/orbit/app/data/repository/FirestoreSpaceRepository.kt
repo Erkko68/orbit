@@ -63,11 +63,11 @@ class FirestoreSpaceRepository(
      * The space and its owner's membership go in one batch, so the member ids and the members
      * subcollection cannot drift. The id is made on the device, so this works offline ([writeLocally]).
      */
-    override suspend fun createSpace(name: String, accent: Int): String {
+    override suspend fun createSpace(name: String, accent: Int, currency: String): String {
         val user = auth.requireUser()
         val space = firestore.collection(SPACES).document
         val batch = firestore.batch()
-        batch.set(space, spaceDocument(name, accent, user.id))
+        batch.set(space, spaceDocument(name, accent, currency, user.id))
         batch.set(space.collection(MEMBERS).document(user.id), ownerMemberDocument(user.displayName, user.photoUrl))
         writeLocally("Space ${space.id}") { batch.commit() }
         return space.id
@@ -143,6 +143,12 @@ class FirestoreSpaceRepository(
         writeLocally("Renaming space $spaceId") { space.updateFields { "name" to name } }
     }
 
+    /** Writes only the currency: the amounts stay as they are. The rules keep its decimals. */
+    override suspend fun changeCurrency(spaceId: String, currency: String) {
+        val space = firestore.collection(SPACES).document(spaceId)
+        writeLocally("Currency of space $spaceId") { space.updateFields { "currency" to currency } }
+    }
+
     /**
      * One batch takes the user out of `memberIds` and deletes their member document, so the two cannot drift. The
      * rules refuse the owner, so nothing else checks it.
@@ -204,6 +210,7 @@ class FirestoreSpaceRepository(
             accent = document.field("accent"),
             memberIds = document.field("memberIds"),
             formerMembers = document.field("formerMembers"),
+            currency = document.field("currency"),
         ).also {
             if (it == null) Logger.w { "Skipping the malformed space ${document.id}" }
         }

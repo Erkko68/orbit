@@ -184,6 +184,54 @@ class SpaceSettingsViewModelTest {
     }
 
     @Test
+    fun changesTheCurrencyOnlyToOnesWithTheSameDecimals() = runTest {
+        flat()
+        val viewModel = settingsViewModel()
+        viewModel.openCurrency()
+        val choices = viewModel.uiState.value.currencyChoices.map { it.first }
+        assertTrue("USD" in choices)
+        assertFalse("JPY" in choices)
+
+        viewModel.onCurrencyQueryChange("usd")
+        assertEquals(listOf("USD"), viewModel.uiState.value.currencyChoices.map { it.first })
+        viewModel.changeCurrency("USD")
+
+        assertFalse(viewModel.uiState.value.pickingCurrency)
+        assertEquals("USD", spaceNow().currency)
+        assertEquals("USD", viewModel.uiState.value.currency)
+    }
+
+    @Test
+    fun aPlainMemberCannotChangeTheCurrency() = runTest {
+        flat()
+        auth.signIn("cy@orbit.app", "secret")
+        val viewModel = settingsViewModel()
+        viewModel.openCurrency()
+        viewModel.changeCurrency("USD")
+
+        assertFalse(viewModel.uiState.value.pickingCurrency)
+        assertEquals("EUR", spaceNow().currency)
+    }
+
+    @Test
+    fun keepsTheCurrencySheetOpenAndSaysSoWhenChangingFails() = runTest {
+        flat()
+        val offline = object : SpaceRepository by spaces {
+            override suspend fun changeCurrency(spaceId: String, currency: String) =
+                error("Could not reach the server")
+        }
+        val viewModel = settingsViewModel(offline)
+        viewModel.openCurrency()
+        viewModel.changeCurrency("USD")
+
+        assertTrue(viewModel.uiState.value.pickingCurrency)
+        assertTrue(viewModel.uiState.value.currencyFailed)
+        assertFalse(viewModel.uiState.value.savingCurrency)
+        viewModel.dismissCurrency()
+        assertFalse(viewModel.uiState.value.currencyFailed)
+    }
+
+    @Test
     fun anOwnerBacksOutOfDeletingAndThenDeletesTheSpace() = runTest {
         flat()
         val viewModel = settingsViewModel()

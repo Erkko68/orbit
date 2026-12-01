@@ -1,4 +1,4 @@
-# ADR 0020: Undo is the opposite write, offered while nothing changed its target after the entry
+# ADR 0021: Undo is the opposite write, offered while nothing changed its target after the entry
 
 - Status: Proposed
 - Date: 2026-12-01

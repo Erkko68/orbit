@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.attempt
+import com.orbit.app.core.deviceCurrency
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.JoinError
@@ -22,7 +23,9 @@ class NewSpaceViewModel(
     pendingInvitation: PendingInvitation,
     connectivity: Connectivity,
 ) : ViewModel() {
-    private val form = MutableStateFlow(NewSpaceUiState(joinCode = pendingInvitation.code.value.orEmpty()))
+    private val form = MutableStateFlow(
+        NewSpaceUiState(currency = deviceCurrency(), joinCode = pendingInvitation.code.value.orEmpty()),
+    )
 
     val uiState: StateFlow<NewSpaceUiState> = form
 
@@ -37,6 +40,11 @@ class NewSpaceViewModel(
 
     fun onNameChange(name: String) = form.update { it.copy(name = name, createFailed = false) }
 
+    fun openCurrency() = form.update { it.copy(pickingCurrency = true, currencyQuery = "") }
+    fun dismissCurrency() = form.update { it.copy(pickingCurrency = false) }
+    fun onCurrencyQueryChange(query: String) = form.update { it.copy(currencyQuery = query) }
+    fun selectCurrency(currency: String) = form.update { it.copy(currency = currency, pickingCurrency = false) }
+
     /**
      * Creates a space owned by the signed-in user. It takes the badge after the user's other spaces, so the tiles
      * differ without a picker (#293).
@@ -48,7 +56,7 @@ class NewSpaceViewModel(
         viewModelScope.launch {
             attempt("Creating a space") {
                 val next = repository.observeSpaces().first().size
-                repository.createSpace(current.name.trim(), next)
+                repository.createSpace(current.name.trim(), next, current.currency)
             }
                 .onSuccess { id -> form.update { it.copy(creating = false, openSpaceId = id) } }
                 .onFailure { form.update { it.copy(creating = false, createFailed = true) } }

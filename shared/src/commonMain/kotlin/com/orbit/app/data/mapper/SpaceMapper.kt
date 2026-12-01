@@ -1,5 +1,6 @@
 package com.orbit.app.data.mapper
 
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -16,6 +17,7 @@ internal fun mapSpace(
     accent: Int?,
     memberIds: List<String>?,
     formerMembers: Map<String, String>? = null,
+    currency: String? = null,
 ): Space? = name?.let {
     Space(
         id = id,
@@ -23,6 +25,7 @@ internal fun mapSpace(
         accent = accent ?: 0,
         memberIds = memberIds.orEmpty(),
         formerMembers = formerMembers.orEmpty(),
+        currency = currency ?: DEFAULT_CURRENCY,
     )
 }
 
@@ -65,9 +68,10 @@ private fun roleOf(role: String?): Role = when (role) {
 }
 
 /** The new space: its only member is its creator. */
-internal fun spaceDocument(name: String, accent: Int, creatorId: String) = SpaceDocument(
+internal fun spaceDocument(name: String, accent: Int, currency: String, creatorId: String) = SpaceDocument(
     name = name,
     accent = accent,
+    currency = currency,
     memberIds = listOf(creatorId),
     createdBy = creatorId,
     ownerId = creatorId,

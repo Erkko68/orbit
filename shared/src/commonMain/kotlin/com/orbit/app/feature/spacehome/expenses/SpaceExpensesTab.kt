@@ -34,7 +34,7 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatDate
 import com.orbit.app.core.formatMonth
-import com.orbit.app.core.formatEuro
+import com.orbit.app.core.formatMoney
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
@@ -106,7 +106,7 @@ private fun BalanceRow(balance: MemberBalance, state: SpaceExpensesUiState) {
     OrbitAmountRow(
         title = state.name(balance.memberId),
         supporting = stringResource(status),
-        amount = formatEuro(balance.cents.absoluteValue),
+        amount = formatMoney(balance.cents.absoluteValue, state.currency),
         modifier = Modifier.fillMaxWidth(),
         sign = when {
             balance.cents > 0 -> OrbitAmountSign.Plus
@@ -150,7 +150,7 @@ private fun SettleUp(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) 
                 OrbitTransferRow(
                     faces = faces,
                     sentence = sentence,
-                    amount = formatEuro(payment.cents),
+                    amount = formatMoney(payment.cents, state.currency),
                     modifier = Modifier.fillMaxWidth(),
                     action = stringResource(Res.string.expenses_pay),
                     actionIcon = Res.drawable.ic_wallet,
@@ -163,7 +163,7 @@ private fun SettleUp(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) 
                 OrbitTransferRow(
                     faces = faces,
                     sentence = stringResource(Res.string.expenses_owes_you, state.name(payment.paidBy)),
-                    amount = formatEuro(payment.cents),
+                    amount = formatMoney(payment.cents, state.currency),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -275,7 +275,7 @@ private fun LedgerRow(entry: Expense, state: SpaceExpensesUiState, onOpenExpense
             if (settlement) entry.title else stringResource(Res.string.expense_paid_by_value, state.name(entry.paidBy)),
             date,
         ),
-        amount = formatEuro(entry.total),
+        amount = formatMoney(entry.total, state.currency),
         modifier = Modifier.fillMaxWidth(),
         onClick = { onOpenExpense(entry.id) },
         leading = if (settlement) {
@@ -312,7 +312,7 @@ private fun SettlementConfirmation(state: SpaceExpensesUiState, viewModel: Space
 /** Keeps the translated sentence together, with only its exact monetary value in the data typeface. */
 @Composable
 private fun paymentLabel(payment: SuggestedPayment, state: SpaceExpensesUiState): AnnotatedString {
-    val amount = formatEuro(payment.cents)
+    val amount = formatMoney(payment.cents, state.currency)
     val text =
         stringResource(Res.string.expenses_payment, state.name(payment.paidBy), amount, state.name(payment.paidTo))
     val amountStart = text.indexOf(amount)

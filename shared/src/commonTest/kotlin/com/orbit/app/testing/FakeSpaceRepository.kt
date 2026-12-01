@@ -28,7 +28,7 @@ internal class FakeSpaceRepository(
     override fun observeMembers(spaceId: String): Flow<List<Member>> =
         members.map { if (spaceId == space.id) it else emptyList() }
 
-    override suspend fun createSpace(name: String, accent: Int): String = error("Not used by these tests")
+    override suspend fun createSpace(name: String, accent: Int, currency: String): String = error("Not used by these tests")
 
     override suspend fun changeRole(spaceId: String, userId: String, role: Role) {
         writeFailure?.let { throw it }
@@ -49,6 +49,8 @@ internal class FakeSpaceRepository(
     override suspend fun joinSpace(code: String): String = error("Not used by these tests")
 
     override suspend fun renameSpace(spaceId: String, name: String) = error("Not used by these tests")
+
+    override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
 
     override suspend fun leaveSpace(spaceId: String) {
         writeFailure?.let { throw it }

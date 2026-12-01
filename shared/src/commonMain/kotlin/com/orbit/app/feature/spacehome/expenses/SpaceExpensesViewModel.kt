@@ -7,6 +7,7 @@ import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Balances
+import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.SuggestedPayment
@@ -67,13 +68,15 @@ class SpaceExpensesViewModel(
         spaces.observeSpaces(),
         auth.session,
     ) { ledger, members, allSpaces, user ->
-        val former = allSpaces.firstOrNull { it.id == spaceId }?.formerMembers.orEmpty()
+        val space = allSpaces.firstOrNull { it.id == spaceId }
+        val former = space?.formerMembers.orEmpty()
         val current = members.mapIndexed { index, it -> ItemFace(it.userId, it.displayName, index, it.photoUrl) }
         val left = (former.keys - current.map { it.id }.toSet()).sorted().mapIndexed { index, id ->
             ItemFace(id, former.getValue(id), members.size + index, null)
         }
         SpaceExpensesUiState(
             loading = false,
+            currency = space?.currency ?: DEFAULT_CURRENCY,
             entries = ledger.newestFirst(),
             faces = (current + left).associateBy { it.id },
             me = user?.id,
