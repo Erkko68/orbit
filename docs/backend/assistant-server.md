@@ -20,10 +20,10 @@ server/
 ├── prompts/             the prompts, as versioned files: question.v4.md, plan.v3.md, removal.v1.md
 ├── schemas/             what the assistant may propose, as JSON Schemas, and samples/ of each (the app reads them too)
 ├── tests/               pytest, one file per module, with a fake model and a fake token check
-├── Dockerfile           the server's image (port 8080); installs requirements.txt
+├── Dockerfile           the server's image (port 8080); installs requirements.txt, hashes required
 ├── compose.yaml         the server and Ollama, side by side
-├── requirements.txt     cryptography, pinned: the server's one dependency (ADR 0019)
-└── requirements-dev.txt requirements.txt, and pytest, pytest-cov, jsonschema for the tests
+├── requirements.txt     cryptography and what it needs, locked with hashes (ADR 0019)
+└── requirements-dev.txt pytest, pytest-cov, jsonschema for the tests
 
 The server is Python's standard library and `cryptography`, which signs the OAuth token FCM asks for: no web framework, no Firebase or Google SDK. The image installs only that pinned wheel, nothing built from source.
 ```
@@ -217,6 +217,7 @@ pytest covers the server with a fake model, a fake token check and fake Firestor
 ```sh
 cd server
 python3 -m venv .venv && source .venv/bin/activate   # .venv\Scripts\activate on Windows
+pip install --require-hashes -r requirements.txt
 pip install -r requirements-dev.txt
 pytest --cov
 ```
