@@ -12,12 +12,12 @@ import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.agendaOf
-import com.orbit.app.domain.model.covers
 import com.orbit.app.domain.model.endOfWeek
 import com.orbit.app.domain.model.recurrenceErrors
 import com.orbit.app.domain.model.scheduleErrors
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.occurrencesBetween
 import com.orbit.app.domain.usecase.rolledForward
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,12 +96,22 @@ class SpaceCalendarViewModel(
         combine(loaded, picks, members, completed, movingId) { load, picks, members, completed, moving ->
             val open = load.valueOrNull.orEmpty().filter { it.status is ItemStatus.Open }
             val today = today()
-            val agenda = agendaOf(open, today)
             val first = requireNotNull(picks.month)
             val last = first.lastOfMonth()
-            fun rows(list: List<Item>) = list.map { toSpaceItem(it, members) }
+            val day = requireNotNull(picks.selected)
+            val overdueItems = open.filter { it.modules.schedule?.deadline?.let { deadline -> deadline < today } == true }
+            val agenda = agendaOf(overdueItems + open.flatMap { it.occurrencesBetween(today, endOfWeek(today)) }, today)
+            val monthOccurrences = open.flatMap { it.occurrencesBetween(first, last) }
+            fun rows(list: List<Item>) = list.map { occurrence ->
+                val schedule = requireNotNull(occurrence.modules.schedule)
+                CalendarOccurrence(
+                    item = toSpaceItem(occurrence, members),
+                    date = schedule.date,
+                    canComplete = open.first { it.id == occurrence.id }.modules.schedule == schedule,
+                )
+            }
             val selectedItems = rows(
-                open.filter { it.modules.schedule?.covers(requireNotNull(picks.selected)) == true }
+                open.flatMap { it.occurrencesBetween(day, day) }
                     .sortedWith(compareBy({ it.modules.schedule?.date }, { it.modules.schedule?.time })),
             )
             val overdue = rows(agenda.overdue)
@@ -110,12 +120,16 @@ class SpaceCalendarViewModel(
                 loading = load == Load.Loading,
                 loadFailed = load == Load.Failed,
                 today = today,
-                marked = open.flatMap { it.modules.schedule?.daysBetween(first, last).orEmpty() }.toSet(),
+                marked = monthOccurrences.flatMap { it.modules.schedule?.daysBetween(first, last).orEmpty() }.toSet(),
                 selectedItems = selectedItems,
                 overdue = overdue,
                 days = days,
-                completed = rows(completed),
-                moving = moving?.let { id -> (selectedItems + overdue + days.flatMap { it.items }).firstOrNull { it.id == id } },
+                completed = completed.map { CalendarOccurrence(toSpaceItem(it, members), day, canComplete = false) },
+                // Only the stored occurrence moves: a projected one is not the item's own date.
+                moving = moving?.let { id ->
+                    (selectedItems + overdue + days.flatMap { it.items })
+                        .firstOrNull { it.item.id == id && it.canComplete }?.item
+                },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
 
@@ -135,9 +149,18 @@ class SpaceCalendarViewModel(
     fun goToToday() = showMonth(today().firstOfMonth())
 
     /** Only open items are shown, so a row's check only completes. A recurring item moves to its next date (ADR 0011). */
-    fun complete(itemId: String) = write("Completing item $itemId in space $spaceId") {
-        val item = items.observeItems(spaceId).first().firstOrNull { it.id == itemId }
-        items.complete(spaceId, itemId, item?.modules?.rolledForward(today()))
+    fun complete(occurrenceKey: String) {
+        val state = uiState.value
+        val occurrence = (state.selectedItems + state.overdue + state.days.flatMap { it.items })
+            .firstOrNull { it.key == occurrenceKey && it.canComplete } ?: return
+        val itemId = occurrence.item.id
+        write("Completing item $itemId in space $spaceId") {
+            val item = items.observeItems(spaceId).first().firstOrNull { it.id == itemId }
+            // The item may have advanced since this row was drawn.
+            if (item?.status is ItemStatus.Open && item.modules.schedule?.date == occurrence.date) {
+                items.complete(spaceId, itemId, item.modules.rolledForward(today()))
+            }
+        }
     }
 
     /** Opens the sheet that picks the day [itemId] moves to. */

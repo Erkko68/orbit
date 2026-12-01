@@ -24,7 +24,6 @@ import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.feature.item.ui.itemDueLabel
-import com.orbit.app.feature.spacehome.items.SpaceItem
 import com.orbit.app.feature.spacehome.items.SpaceItemRow
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
@@ -154,7 +153,13 @@ private fun Agenda(state: SpaceCalendarUiState, viewModel: SpaceCalendarViewMode
         )
         return
     }
-    if (state.overdue.isNotEmpty()) Section(stringResource(Res.string.calendar_overdue), state.overdue, state, viewModel, onOpen)
+    if (state.overdue.isNotEmpty()) Section(
+        stringResource(Res.string.calendar_overdue),
+        state.overdue,
+        state,
+        viewModel,
+        onOpen
+    )
     for (day in state.days) {
         Section(itemDueLabel(day.date, state.today), day.items, state, viewModel, onOpen)
     }
@@ -163,7 +168,7 @@ private fun Agenda(state: SpaceCalendarUiState, viewModel: SpaceCalendarViewMode
 @Composable
 private fun Section(
     title: String,
-    items: List<SpaceItem>,
+    items: List<CalendarOccurrence>,
     state: SpaceCalendarUiState,
     viewModel: SpaceCalendarViewModel,
     onOpen: (String) -> Unit,
@@ -174,16 +179,16 @@ private fun Section(
         modifier = Modifier.fillMaxWidth(),
         count = if (done) items.size.toString() else pluralStringResource(Res.plurals.space_items_open, items.size, items.size),
     )
-    OrbitGroup(items, key = { it.id }, modifier = Modifier.fillMaxWidth()) { item ->
+    OrbitGroup(items, key = { it.key }, modifier = Modifier.fillMaxWidth()) { occurrence ->
         SpaceItemRow(
-            item = item,
+            item = occurrence.item,
             today = state.today,
-            onClick = { onOpen(item.id) },
-            onDoneChange = { viewModel.complete(item.id) },
-            // What was completed on a past day is a record: its check stays as it was, and the item stays where it is.
-            submitting = state.submitting || done,
+            onClick = { onOpen(occurrence.item.id) },
+            onDoneChange = { viewModel.complete(occurrence.key) },
+            // What was completed on a past day, or a later occurrence of a recurring item, is not this item's own row.
+            submitting = state.submitting || !occurrence.canComplete,
             modifier = Modifier.fillMaxWidth(),
-            onMove = if (done) null else { { viewModel.startMove(item.id) } },
+            onMove = if (occurrence.canComplete) { { viewModel.startMove(occurrence.item.id) } } else null,
         )
     }
 }
