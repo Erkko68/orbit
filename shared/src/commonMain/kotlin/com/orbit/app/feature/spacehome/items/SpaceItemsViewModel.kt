@@ -31,7 +31,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** The Tasks destination of a space: its items, the filter over them and what is the user's to do next. */
 class SpaceItemsViewModel(
@@ -45,6 +47,12 @@ class SpaceItemsViewModel(
     private val submitting = MutableStateFlow(false)
     private val showingDone = MutableStateFlow(false)
     private val retries = Channel<Unit>(Channel.CONFLATED)
+    private val completionRetries = Channel<Unit>(Channel.CONFLATED)
+    private val loaded = combine(
+        items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
+        items.observeRecentCompletions(spaceId, Instant.fromEpochSeconds(0))
+            .asLoad("Loading completed occurrences of $spaceId", completionRetries),
+    ) { items, completions -> items to completions }
 
     // Members only decorate the rows: a slow or failed read must not hide the items.
     private val memberIds = flow { emitAll(spaces.observeMembers(spaceId)) }
@@ -56,18 +64,42 @@ class SpaceItemsViewModel(
     }
 
     val uiState: StateFlow<SpaceItemsUiState> = combine(
-        items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
+        loaded,
         request,
         memberIds,
         auth.session,
-    ) { load, request, members, user ->
+    ) { loaded, request, members, user ->
+        val (load, completionLoad) = loaded
         val visible = load.valueOrNull.orEmpty().filter { request.filter.matches(it, user?.id) }
         val turn = visible.nextTurn(user?.id)
+        val completions = completionLoad.valueOrNull.orEmpty().filterNot { it.reopened }
+            .sortedByDescending { it.completedAt }
+        val completedOccurrences = visible.filter { it.status is ItemStatus.Open && it.modules.recurrence != null }
+            .flatMap { item ->
+                completions.filter { it.itemId == item.id }.map { completion ->
+                    toSpaceItem(item, members).copy(
+                        done = true,
+                        completionId = completion.id,
+                        completedOn = completion.completedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
+                        dueDate = null,
+                        dueTime = null,
+                        checklist = null,
+                    )
+                }
+            }
         SpaceItemsUiState(
             filter = request.filter,
-            loading = load == Load.Loading,
-            loadFailed = load == Load.Failed,
-            items = visible.filter { it.id != turn?.id }.map { toSpaceItem(it, members) },
+            loading = load == Load.Loading || completionLoad == Load.Loading,
+            loadFailed = load == Load.Failed || completionLoad == Load.Failed,
+            items = visible.filter { it.id != turn?.id }.map { item ->
+                val row = toSpaceItem(item, members)
+                if (item.status is ItemStatus.Done && item.modules.recurrence != null) {
+                    row.copy(
+                        completedOn = completions.firstOrNull { it.itemId == item.id }?.completedAt
+                            ?.toLocalDateTime(TimeZone.currentSystemDefault())?.date
+                    )
+                } else row
+            } + completedOccurrences,
             turn = turn?.let { toSpaceItem(it, members) },
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
@@ -109,7 +141,10 @@ class SpaceItemsViewModel(
     }
 
     fun retry() {
-        if (uiState.value.loadFailed) retries.trySend(Unit)
+        if (uiState.value.loadFailed) {
+            retries.trySend(Unit)
+            completionRetries.trySend(Unit)
+        }
     }
 
     private fun submit(description: String, write: suspend () -> Unit) {

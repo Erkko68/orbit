@@ -48,7 +48,11 @@ data class SpaceItem(
     val dueDate: LocalDate? = null,
     val dueTime: LocalTime? = null,
     val checklist: SpaceItemChecklist? = null,
+    val completionId: String? = null,
+    val completedOn: LocalDate? = null,
 ) {
+    val rowKey: String get() = completionId?.let { "completion-$it" } ?: id
+
     /** Still to do and its day has passed: its row says so in its own tone (#293). */
     fun isOverdue(today: LocalDate?): Boolean = !done && today != null && dueDate != null && dueDate < today
 }

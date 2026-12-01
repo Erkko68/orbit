@@ -202,6 +202,7 @@
     <string name="item_action_failed">L&apos;acció ha fallat. Torna-ho a provar.</string>
     <string name="item_complete">Marca com a fet</string>
     <string name="item_reopen">Torna a obrir</string>
+    <string name="item_completed_on">Completada el %1$s</string>
     <string name="item_complete_named">Completa %1$s</string>
     <string name="item_reopen_named">Torna a obrir %1$s</string>
     <string name="module_schedule_title">Planificació</string>

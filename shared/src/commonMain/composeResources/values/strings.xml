@@ -202,6 +202,7 @@
     <string name="item_action_failed">Action failed. Try again.</string>
     <string name="item_complete">Mark as done</string>
     <string name="item_reopen">Reopen</string>
+    <string name="item_completed_on">Completed on %1$s</string>
     <string name="item_complete_named">Complete %1$s</string>
     <string name="item_reopen_named">Reopen %1$s</string>
     <string name="module_schedule_title">Schedule</string>

@@ -202,6 +202,7 @@
     <string name="item_action_failed">Operazione non riuscita. Riprova.</string>
     <string name="item_complete">Segna come fatto</string>
     <string name="item_reopen">Riapri</string>
+    <string name="item_completed_on">Completata il %1$s</string>
     <string name="item_complete_named">Completa %1$s</string>
     <string name="item_reopen_named">Riapri %1$s</string>
     <string name="module_schedule_title">Programmazione</string>

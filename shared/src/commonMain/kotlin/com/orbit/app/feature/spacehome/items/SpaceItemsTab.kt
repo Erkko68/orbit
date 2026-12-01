@@ -103,14 +103,19 @@ internal fun SpaceItemsTab(
 }
 
 @Composable
-private fun Rows(items: List<SpaceItem>, state: SpaceItemsUiState, viewModel: SpaceItemsViewModel, onOpen: (String) -> Unit) {
-    OrbitGroup(items, key = { it.id }, modifier = Modifier.fillMaxWidth()) { item ->
+private fun Rows(
+    items: List<SpaceItem>,
+    state: SpaceItemsUiState,
+    viewModel: SpaceItemsViewModel,
+    onOpen: (String) -> Unit
+) {
+    OrbitGroup(items, key = { it.rowKey }, modifier = Modifier.fillMaxWidth()) { item ->
         SpaceItemRow(
             item = item,
             today = state.today,
             onClick = { onOpen(item.id) },
-            onDoneChange = { done -> viewModel.toggleDone(item.id, done) },
-            submitting = state.submitting,
+            onDoneChange = { done -> if (item.completionId == null) viewModel.toggleDone(item.id, done) },
+            submitting = state.submitting || item.completionId != null,
             modifier = Modifier.fillMaxWidth(),
         )
     }
