@@ -12,6 +12,7 @@ import com.orbit.app.data.repository.FirestoreExpenseRepository
 import com.orbit.app.data.repository.FirestoreInvitationRepository
 import com.orbit.app.data.repository.FirestoreItemRepository
 import com.orbit.app.data.repository.FirestorePlanRepository
+import com.orbit.app.data.repository.FirestoreUndoRepository
 import com.orbit.app.data.repository.FirestoreSpaceRepository
 import com.orbit.app.data.repository.ItemChangePush
 import com.orbit.app.data.repository.ServerAssistantRepository
@@ -24,6 +25,7 @@ import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.LastSpaceRepository
 import com.orbit.app.domain.repository.PlanRepository
+import com.orbit.app.domain.repository.UndoRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.feature.account.AccountViewModel
 import com.orbit.app.feature.activity.ActivityViewModel
@@ -86,6 +88,7 @@ val dataModule = module {
     singleOf(::FirestoreInvitationRepository) bind InvitationRepository::class
     singleOf(::FirestorePlanRepository) bind PlanRepository::class
     singleOf(::FirestoreActivityRepository) bind ActivityRepository::class
+    singleOf(::FirestoreUndoRepository) bind UndoRepository::class
     single<AssistantRepository> {
         // A small model on a CPU can take a while to answer a question.
         val client = HttpClient { install(HttpTimeout) { requestTimeoutMillis = 180_000 } }

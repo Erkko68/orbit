@@ -289,6 +289,8 @@ The history of a space (#83, [ADR 0019](../adr/0018-activity-history.md)): one d
 
 A completion that charges a cost adds two entries: the item's `complete` and the expense's `create`.
 
+Undo (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)) reads these entries and writes the opposite change plus an entry of its own, in one batch, so it adds no field and needs no rule: the undo of a creation is a `delete`, of a deletion a `create` (the item returns `open` and the expense with the undoer as `createdBy`, as the create rules require), of an edit or of a recurring completion an `edit` that puts the kept `changes` back, and of a plain completion a `reopen`. An entry is undoable for 24 hours and only while no later entry names the same `target` and `targetId`. All the entries of a `planId` are undone together.
+
 ### `spaces/{spaceId}/expenses/{expenseId}`
 
 An entry of the ledger. Balances are derived from these on the device and never stored ([ADR 0003](../adr/0003-balances-on-device.md)). Amounts are `Long`s in the minor unit of the space's `currency` (cents for EUR, yen for JPY, fils for KWD).
@@ -462,8 +464,5 @@ Each write also adds an entry to `spaces/{id}/activity` in the same batch. An ed
 | Fairness in settings and member page | `spaces/{id}/completions` where `completedAt >=` the window start | automatic single-field timestamp index |
 | Item history | `spaces/{id}/completions` where `itemId ==` id ordered by `completedAt` desc | composite: `itemId` asc, `completedAt` desc, in `firebase/firestore.indexes.json` |
 | Activity | `spaces/{id}/activity` where `at >=` the window start ordered by `at` desc | automatic single-field timestamp index |
+| Undo (from the cache) | `spaces/{id}/activity` where `at >` an entry's time, and where `planId ==` id | automatic single-field indexes |
 | Agenda | `spaces/{id}/items` where `status == open` and `modules.schedule.date <=` end of week or of the month shown | composite: `status` asc, `modules.schedule.date` asc, in `firebase/firestore.indexes.json` |
-
-## Coming next
-
-Each extends this page in the PR that adds it: undo from the history (#84).

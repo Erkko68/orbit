@@ -6,10 +6,13 @@ import com.orbit.app.domain.model.ActivityTarget
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.Undo
+import com.orbit.app.domain.usecase.UndoBlock
 import com.orbit.app.testing.FlakySpaceRepository
 import com.orbit.app.testing.InMemoryActivityRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.InMemoryUndoRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -30,13 +33,16 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModelTest {
     private val auth = InMemoryAuthRepository()
     private val spaces = InMemorySpaceRepository(auth)
     private val history = InMemoryActivityRepository()
+    private val undoRepository = InMemoryUndoRepository()
     private val now = Clock.System.now()
 
     @BeforeTest
@@ -62,12 +68,19 @@ class ActivityViewModelTest {
         by: String = "ben@orbit.app",
         action: ActivityAction = ActivityAction.CREATE,
         byAssistant: Boolean = false,
-    ) = Activity(id, by, now - ago, action, ActivityTarget.ITEM, "item-$id", "Bins $id", byAssistant = byAssistant)
+        targetId: String = "item-$id",
+        kept: Set<String> = setOf("title"),
+        planId: String? = null,
+    ) = Activity(
+        id, by, now - ago, action, ActivityTarget.ITEM, targetId, "Bins $id", kept,
+        byAssistant = byAssistant || planId != null, planId = planId,
+    )
 
     private fun TestScope.screen(
         repository: InMemoryActivityRepository = history,
         spaceRepository: SpaceRepository = spaces,
-    ) = ActivityViewModel("space-1", repository, spaceRepository, auth).also { viewModel ->
+        undo: InMemoryUndoRepository = undoRepository,
+    ) = ActivityViewModel("space-1", repository, spaceRepository, auth, undo).also { viewModel ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
     }
 
@@ -176,5 +189,184 @@ class ActivityViewModelTest {
         val shown = state.days.single().entries.single()
         assertFalse(state.loadFailed)
         assertNull(shown.actor)
+    }
+
+    private fun ActivityViewModel.entry(id: String) = uiState.value.days.flatMap { it.entries }.first { it.id == id }
+
+    @Test
+    fun offersUndoOnARecentChange() = runTest {
+        flat()
+        history.record("space-1", entry("mine", ago = 1.minutes, by = "ana@orbit.app"))
+
+        assertEquals(Undo.Available, screen().entry("mine").undo)
+    }
+
+    @Test
+    fun saysWhyAChangeCannotBeUndone() = runTest {
+        flat()
+        history.record("space-1", entry("old", ago = 25.hours, by = "ana@orbit.app"))
+        history.record("space-1", entry("first", ago = 10.minutes, by = "ana@orbit.app", targetId = "same"))
+        history.record("space-1", entry("later", ago = 5.minutes, by = "ben@orbit.app", targetId = "same"))
+        history.record(
+            "space-1",
+            entry("empty", ago = 1.minutes, by = "ana@orbit.app", action = ActivityAction.EDIT, kept = emptySet()),
+        )
+        val viewModel = screen()
+
+        assertEquals(Undo.Blocked(UndoBlock.TOO_OLD), viewModel.entry("old").undo)
+        assertEquals(Undo.Blocked(UndoBlock.CHANGED_SINCE), viewModel.entry("first").undo)
+        assertEquals(Undo.Available, viewModel.entry("later").undo)
+        assertEquals(Undo.Blocked(UndoBlock.NOTHING_KEPT), viewModel.entry("empty").undo)
+    }
+
+    @Test
+    fun aReopeningOffersNothing() = runTest {
+        flat()
+        history.record("space-1", entry("back", ago = 1.minutes, action = ActivityAction.REOPEN))
+
+        assertEquals(Undo.NotOffered, screen().entry("back").undo)
+    }
+
+    @Test
+    fun aMemberCannotUndoACreationOfSomeoneElseButAManagerCan() = runTest {
+        flat()
+        history.record("space-1", entry("theirs", ago = 1.minutes, by = "ben@orbit.app", action = ActivityAction.CREATE))
+        assertEquals(Undo.Available, screen().entry("theirs").undo)
+
+        auth.signOut()
+        auth.signIn("ben@orbit.app", "secret")
+        history.record("space-1", entry("hers", ago = 1.minutes, by = "ana@orbit.app", action = ActivityAction.CREATE))
+
+        assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), screen().entry("hers").undo)
+    }
+
+    @Test
+    fun undoesTheEntry() = runTest {
+        flat()
+        history.record("space-1", entry("mine", ago = 1.minutes, by = "ana@orbit.app"))
+        val viewModel = screen()
+
+        viewModel.undo("mine")
+
+        assertEquals(listOf("mine"), undoRepository.undone)
+        assertFalse(viewModel.uiState.value.undoing)
+        assertFalse(viewModel.uiState.value.undoFailed)
+    }
+
+    @Test
+    fun undoesNothingThatIsNotOffered() = runTest {
+        flat()
+        history.record("space-1", entry("old", ago = 25.hours, by = "ana@orbit.app"))
+        val viewModel = screen()
+
+        viewModel.undo("old")
+        viewModel.undo("nowhere")
+
+        assertTrue(undoRepository.undone.isEmpty())
+    }
+
+    @Test
+    fun aFailedUndoIsFlaggedAndTheNextAttemptClearsIt() = runTest {
+        flat()
+        history.record("space-1", entry("mine", ago = 1.minutes, by = "ana@orbit.app"))
+        val flaky = InMemoryUndoRepository(failures = 1)
+        val viewModel = screen(undo = flaky)
+
+        viewModel.undo("mine")
+
+        assertTrue(viewModel.uiState.value.undoFailed)
+        assertFalse(viewModel.uiState.value.undoing)
+        assertTrue(flaky.undone.isEmpty())
+
+        viewModel.undo("mine")
+
+        assertFalse(viewModel.uiState.value.undoFailed)
+        assertEquals(listOf("mine"), flaky.undone)
+    }
+
+    private suspend fun plan() {
+        flat()
+        history.record(
+            "space-1", entry("one", ago = 2.minutes, by = "ana@orbit.app", action = ActivityAction.CREATE, planId = "p1", kept = emptySet()),
+        )
+        history.record(
+            "space-1", entry("two", ago = 1.minutes, by = "ana@orbit.app", action = ActivityAction.CREATE, planId = "p1", kept = emptySet()),
+        )
+    }
+
+    @Test
+    fun anAssistantPlanOffersToUndoAllOfItOnOneRow() = runTest {
+        plan()
+        val viewModel = screen()
+
+        assertEquals(listOf("p1"), viewModel.uiState.value.days.flatMap { it.entries }.mapNotNull { it.undoesPlan })
+        assertEquals("p1", viewModel.entry("two").undoesPlan)
+    }
+
+    @Test
+    fun aPlanIsNotOfferedOnceOneOfItsItemsChanged() = runTest {
+        plan()
+        history.record("space-1", entry("edit", ago = 30.seconds, by = "ben@orbit.app", targetId = "item-one"))
+
+        assertTrue(screen().uiState.value.days.flatMap { it.entries }.none { it.undoesPlan != null })
+    }
+
+    @Test
+    fun undoingAPlanAsksFirstAndThenUndoesItWhole() = runTest {
+        plan()
+        val viewModel = screen()
+
+        viewModel.askUndoPlan("p1")
+        assertEquals("p1", viewModel.uiState.value.confirmingPlan)
+        assertTrue(undoRepository.undonePlans.isEmpty())
+
+        viewModel.dismissUndoPlan()
+        assertNull(viewModel.uiState.value.confirmingPlan)
+
+        viewModel.askUndoPlan("p1")
+        viewModel.confirmUndoPlan()
+
+        assertEquals(listOf("p1"), undoRepository.undonePlans)
+        assertNull(viewModel.uiState.value.confirmingPlan)
+        assertFalse(viewModel.uiState.value.undoFailed)
+    }
+
+    @Test
+    fun aPlanThatStoppedBeingUndoableWhileAskingClosesTheQuestionWithoutWriting() = runTest {
+        plan()
+        val viewModel = screen()
+        viewModel.askUndoPlan("p1")
+
+        history.record("space-1", entry("edit", ago = 30.seconds, by = "ben@orbit.app", targetId = "item-one"))
+        viewModel.confirmUndoPlan()
+
+        assertTrue(undoRepository.undonePlans.isEmpty())
+        assertNull(viewModel.uiState.value.confirmingPlan)
+        assertFalse(viewModel.uiState.value.undoFailed)
+        assertFalse(viewModel.uiState.value.undoing)
+    }
+
+    @Test
+    fun aFailedPlanUndoClosesTheQuestionAndIsFlagged() = runTest {
+        plan()
+        val flaky = InMemoryUndoRepository(failures = 1)
+        val viewModel = screen(undo = flaky)
+
+        viewModel.askUndoPlan("p1")
+        viewModel.confirmUndoPlan()
+
+        assertTrue(viewModel.uiState.value.undoFailed)
+        assertNull(viewModel.uiState.value.confirmingPlan)
+        assertTrue(flaky.undonePlans.isEmpty())
+    }
+
+    @Test
+    fun confirmingWithNoQuestionOpenDoesNothing() = runTest {
+        plan()
+        val viewModel = screen()
+
+        viewModel.confirmUndoPlan()
+
+        assertTrue(undoRepository.undonePlans.isEmpty())
     }
 }

@@ -97,23 +97,13 @@ class FirestoreExpenseRepository(
         val userId = auth.requireUser().id
         val document = expenses(spaceId).document(expenseId)
         val before = document.get(Source.CACHE)
-        val removed = listOf(
-            before.previous<String>("title"),
-            before.previous<String>("paidBy"),
-            before.previous<Map<String, Long>>("split"),
-            before.previous<String>("date"),
-            before.previous<String>("createdBy"),
-            before.previous<String>("kind"),
-            before.previous<String>("itemId"),
-            before.previous<Map<String, Boolean>>(CUSTOM_ALLOCATION),
-        ).filterNot { it.second == "null" }.toMap()
         val batch = firestore.batch()
         batch.delete(document)
         batch.logActivity(
             firestore, spaceId,
             activityDocument(
                 userId, ActivityAction.DELETE, ActivityTarget.EXPENSE, expenseId,
-                before.field<String>("title").orEmpty(), removed,
+                before.field<String>("title").orEmpty(), before.removedExpense(),
             ),
         )
         writeLocally("Deleting expense $expenseId") { batch.commit() }
@@ -137,9 +127,5 @@ class FirestoreExpenseRepository(
         return mapExpense(document.id, stored(document)).also {
             if (it == null) Logger.w { "Skipping the malformed expense ${document.id}" }
         }
-    }
-
-    private companion object {
-        const val CUSTOM_ALLOCATION = "customAllocation"
     }
 }
