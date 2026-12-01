@@ -2,6 +2,7 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
@@ -13,7 +14,7 @@ import kotlin.test.assertTrue
 class ItemUiStateTest {
     @Test
     fun onlyAnExistingAvailableChecklistCanBeAddedAsExpense() {
-        val ready = ItemUiState(loading = false, modules = listOf(Checklist(emptyList())))
+        val ready = ItemUiState(loading = false, may = Permissions(), modules = listOf(Checklist(emptyList())))
         assertTrue(ready.canAddExpense)
         for (state in listOf(
             ready.copy(isNew = true), ready.copy(loading = true), ready.copy(loadFailed = true),
@@ -30,7 +31,7 @@ class ItemUiStateTest {
         )) {
             assertFalse(state.canSubmit)
         }
-        val ready = ItemUiState(loading = false)
+        val ready = ItemUiState(loading = false, may = Permissions())
         assertTrue(ready.canSubmit)
         assertFalse(ready.copy(submitting = true).canSubmit)
     }

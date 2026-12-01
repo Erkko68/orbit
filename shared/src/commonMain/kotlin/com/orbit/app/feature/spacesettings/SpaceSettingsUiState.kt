@@ -2,8 +2,17 @@ package com.orbit.app.feature.spacesettings
 
 import com.orbit.app.core.currencyChoices
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.currenciesLike
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.permissions_expenses
+import orbit.shared.generated.resources.permissions_expenses_body
+import orbit.shared.generated.resources.permissions_invite
+import orbit.shared.generated.resources.permissions_invite_body
+import orbit.shared.generated.resources.permissions_plan
+import orbit.shared.generated.resources.permissions_plan_body
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * The settings screen of a space: an owner or admin renames it in a sheet and invites people, anyone sees its members,
@@ -22,6 +31,11 @@ data class SpaceSettingsUiState(
     val savingCurrency: Boolean = false,
     /** The last currency change failed. Cleared by the next attempt or by closing the sheet. */
     val currencyFailed: Boolean = false,
+    /** What the space lets its members do, as saved (ADR 0022). */
+    val permissions: Permissions = Permissions(),
+    val savingPermissions: Boolean = false,
+    /** The last change to them failed. Cleared by the next one. */
+    val permissionsFailed: Boolean = false,
     /** The rename sheet is open. */
     val renaming: Boolean = false,
     /** The name being typed in it, until it is saved. */
@@ -38,8 +52,11 @@ data class SpaceSettingsUiState(
     /** The user left or deleted the space, so the app goes back to the list of spaces. */
     val gone: Boolean = false,
 ) {
-    /** An owner or admin edits the name. */
+    /** An owner or admin edits the name, the currency and what members may do. */
     val canEdit: Boolean get() = role?.managesSpace == true
+
+    /** Everyone sees what members may do; an owner or admin changes it, one switch at a time. */
+    val canChangePermissions: Boolean get() = canEdit && !savingPermissions
 
     /** Nothing is converted, so only the currencies whose amounts mean the same. */
     val currencyChoices: List<Pair<String, String>> get() = currencyChoices(currenciesLike(currency), currencyQuery)
@@ -54,4 +71,24 @@ data class SpaceSettingsUiState(
         get() = nameDraft != null && nameDraft.trim() != spaceName
 
     val canSave: Boolean get() = canEdit && changed && name.isNotBlank() && !saving
+}
+
+/** The switches of "Members can" (ADR 0022), in their order on the screen. */
+enum class MemberPermission(val title: StringResource, val body: StringResource) {
+    PLAN(Res.string.permissions_plan, Res.string.permissions_plan_body),
+    EXPENSES(Res.string.permissions_expenses, Res.string.permissions_expenses_body),
+    INVITE(Res.string.permissions_invite, Res.string.permissions_invite_body),
+    ;
+
+    fun isOn(permissions: Permissions): Boolean = when (this) {
+        PLAN -> permissions.plan
+        EXPENSES -> permissions.expenses
+        INVITE -> permissions.invite
+    }
+
+    fun toggled(permissions: Permissions): Permissions = when (this) {
+        PLAN -> permissions.copy(plan = !permissions.plan)
+        EXPENSES -> permissions.copy(expenses = !permissions.expenses)
+        INVITE -> permissions.copy(invite = !permissions.invite)
+    }
 }

@@ -13,6 +13,7 @@ import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Role
@@ -233,6 +234,7 @@ class ItemViewModelTest {
 
     @Test
     fun writeFailureFlagsFailedState() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
         val failingRepo = FailingItemRepository(
             items = listOf(
                 Item(
@@ -411,6 +413,7 @@ class ItemViewModelTest {
 
     @Test
     fun aFailedSaveKeepsTheEditorUntilTheNextEdit() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
         val schedule = Schedule(LocalDate(2026, 10, 26))
         val model = track(
             ItemViewModel(
@@ -1202,6 +1205,93 @@ class ItemViewModelTest {
     private suspend fun createItem(modules: ItemModules = ItemModules()): String {
         auth.signIn("ana@orbit.app", "secret")
         return items.create("space-1", NewItem(title = "Test item", modules = modules))
+    }
+
+    /** Ana owns the space, which lets members neither plan nor add expenses; Mika is a plain member. */
+    private val strict = FakeSpaceRepository.withMembers(
+        "ana@orbit.app" to Role.OWNER, "mika@orbit.app" to Role.MEMBER,
+        permissions = Permissions(plan = false, expenses = false),
+    )
+
+    private suspend fun TestScope.asMika(modules: ItemModules): Pair<String, ItemViewModel> {
+        val id = createItem(modules)
+        auth.signIn("mika@orbit.app", "secret")
+        val model = track(ItemViewModel("space-1", id, "", items, strict, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.uiState.first { !it.loading && it.members.isNotEmpty() }
+        return id to model
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanOnlyReadsSomeoneElsesItem() = runTest {
+        val (id, model) = asMika(ItemModules(assignment = Assignment.ToMembers(setOf("ana@orbit.app"))))
+        val state = model.uiState.value
+        assertFalse(state.canEdit)
+        assertFalse(state.canComplete)
+        assertFalse(state.canDelete)
+
+        model.onTitleChange("Mine now")
+        model.saveDrafts()
+        model.toggleAnyone()
+        model.editSchedule()
+        model.complete()
+        val stored = items.observeItems("space-1").first().single { it.id == id }
+        assertEquals("Test item", stored.title)
+        assertEquals(Assignment.ToMembers(setOf("ana@orbit.app")), stored.modules.assignment)
+        assertNull(model.uiState.value.scheduleEditor)
+        assertTrue(stored.status is ItemStatus.Open)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanDoesWhatIsTheirsAndTicksAndAddsToItsList() = runTest {
+        val (id, model) = asMika(
+            ItemModules(
+                assignment = Assignment.ToMembers(setOf("mika@orbit.app")),
+                checklist = Checklist(listOf(ChecklistEntry("milk", "Milk"), ChecklistEntry("bread", "Bread"))),
+            ),
+        )
+        assertFalse(model.uiState.value.canEdit)
+        assertTrue(model.uiState.value.does)
+
+        model.toggleChecklistEntry("milk")
+        model.onNewEntryChange("Eggs")
+        model.addNewEntry()
+        model.editChecklistEntry("bread")
+        assertNull(model.uiState.value.checklistEditor)
+
+        val entries = model.uiState.first { it.entryCount == 3 }.shownEntries
+        assertTrue(entries.single { it.text == "Milk" }.checked)
+        assertEquals(3, items.observeItems("space-1").first().single { it.id == id }.modules.checklist?.entries?.size)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanCompletesAnItemThatIsNoOnes() = runTest {
+        val (id, model) = asMika(ItemModules())
+        assertTrue(model.uiState.value.canComplete)
+
+        model.complete()
+        model.uiState.first { it.isDone }
+        assertTrue(storedStatus(id) is ItemStatus.Done)
+        assertTrue(model.uiState.value.canDo)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanGivesTheirOwnItemOnlyToThemselvesAndPlansNoCost() = runTest {
+        auth.signIn("mika@orbit.app", "secret")
+        val model = track(ItemViewModel("space-1", "", "", items, strict, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        val state = model.uiState.first { it.members.isNotEmpty() }
+        assertTrue(state.canEdit)
+        assertFalse(state.assignsOthers)
+        assertFalse(state.canPlanCost)
+        assertEquals(listOf("mika@orbit.app"), state.pickableFaces.map { it.id })
+
+        model.toggleAssignee("ana@orbit.app")
+        model.toggleAnyone()
+        model.toggleRotation()
+        assertNull(model.uiState.value.assignment)
+        model.toggleAssignee("mika@orbit.app")
+        assertEquals(Assignment.ToMembers(setOf("mika@orbit.app")), model.uiState.value.assignment)
     }
 
     @Test

@@ -583,4 +583,13 @@
     <string name="currency_search">Cerca per nome o codice</string>
     <string name="currency_no_conversion">Gli importi non vengono convertiti: 10,50 resta 10,50 nella nuova valuta. Sono elencate solo le valute con gli stessi decimali.</string>
     <string name="currency_failed">Impossibile cambiare la valuta. Riprova.</string>
+    <string name="permissions_title">I membri possono</string>
+    <string name="permissions_plan">Pianificare per tutti</string>
+    <string name="permissions_plan_body">Aggiungere, cambiare e assegnare qualsiasi attività. Altrimenti pianificano le proprie e spuntano ciò che tocca a loro.</string>
+    <string name="permissions_expenses">Aggiungere spese</string>
+    <string name="permissions_expenses_body">Aggiungere e cambiare spese. Saldare i conti si può sempre.</string>
+    <string name="permissions_invite">Inviare inviti</string>
+    <string name="permissions_invite_body">Condividere un codice o un link per entrare nello spazio.</string>
+    <string name="permissions_note">Il proprietario e gli amministratori possono sempre fare tutto questo, e solo loro lo cambiano.</string>
+    <string name="permissions_failed">Impossibile salvare la modifica. Riprova.</string>
 </resources>

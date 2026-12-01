@@ -1,6 +1,11 @@
 package com.orbit.app.feature.spacehome.calendar
 
 import com.orbit.app.domain.model.Completion
+import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.ItemStatus
+import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
@@ -76,7 +81,7 @@ class SpaceCalendarViewModelTest {
         dated(id, "Bins", today)
         dated(id, "Trip", firstOfMonth, endDate = firstOfMonth.plus(1, DateTimeUnit.DAY))
         items.create(id, NewItem("Undated"))
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
 
         val state = viewModel.uiState.first { !it.loading }
@@ -92,7 +97,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         val later = today.plus(40, DateTimeUnit.DAY)
         dated(id, "Dentist", later)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
 
         // The month is loaded one at a time: the day is marked once its month shows.
@@ -108,7 +113,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         val first = LocalDate(today.year, today.month, 1)
         recurring(id, "Bins", first, Recurrence.Days(7))
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
 
         val expected = generateSequence(first) { it.plus(7, DateTimeUnit.DAY) }
@@ -123,7 +128,7 @@ class SpaceCalendarViewModelTest {
 
     @Test
     fun changingTheMonthPicksItsFirstDayOrToday() = runTest {
-        val viewModel = SpaceCalendarViewModel(space(), items, spaces)
+        val viewModel = SpaceCalendarViewModel(space(), items, spaces, auth)
         watch(viewModel)
 
         viewModel.nextMonth()
@@ -142,7 +147,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         dated(id, "Late", today.minus(3, DateTimeUnit.DAY))
         dated(id, "Now", today)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
 
         viewModel.selectView(CalendarView.LIST)
@@ -160,7 +165,7 @@ class SpaceCalendarViewModelTest {
     fun completingAnItemTakesItOffTheCalendar() = runTest {
         val id = space()
         dated(id, "Bins", today)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single().key
 
@@ -176,7 +181,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         dated(id, "Bins", today)
         val stored = items.observeItems(id).first()
-        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces)
+        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces, auth)
         watch(viewModel)
 
         viewModel.complete(viewModel.uiState.value.selectedItems.single().key)
@@ -190,7 +195,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         recurring(id, "Bins", today, Recurrence.Days(1))
         val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
         if (tomorrow.month != today.month) viewModel.nextMonth()
@@ -207,7 +212,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         recurring(id, "Bins", today, Recurrence.Days(1))
         val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         val stored = viewModel.uiState.value.selectedItems.single()
         assertTrue(stored.canComplete)
@@ -223,7 +228,7 @@ class SpaceCalendarViewModelTest {
         val past = today.minus(3, DateTimeUnit.DAY)
         dated(id, "Late", past)
         recurring(id, "Bins", past, Recurrence.Days(1))
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val state = viewModel.uiState.value
         assertEquals(setOf("Late", "Bins"), state.overdue.map { it.item.title }.toSet())
@@ -246,7 +251,7 @@ class SpaceCalendarViewModelTest {
                 )
             )
         )
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
         if (tomorrow.month != today.month) viewModel.nextMonth()
@@ -262,7 +267,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         recurring(id, "Bins", today, Recurrence.Days(1))
         val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         val key = viewModel.uiState.value.selectedItems.single().key
         controlled.beforeRead = { error("Read failed") }
@@ -278,7 +283,7 @@ class SpaceCalendarViewModelTest {
         recurring(id, "Bins", today, Recurrence.Days(1))
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { release.await() } }
-        val vm = SpaceCalendarViewModel(id, controlled, spaces)
+        val vm = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(vm)
         val key = vm.uiState.value.selectedItems.single().key
         vm.complete(key)
@@ -294,7 +299,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         recurring(id, "Bins", today, Recurrence.Days(1))
         val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         val row = viewModel.uiState.value.selectedItems.single()
         controlled.beforeRead = {
@@ -310,7 +315,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         dated(id, "Bins", today)
         val controlled = ControlledItemRepository(items).apply { beforeRead = { error("Could not reach the server") } }
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         assertTrue(viewModel.uiState.value.loadFailed)
 
@@ -323,7 +328,7 @@ class SpaceCalendarViewModelTest {
 
     @Test
     fun todayBringsBackTheCurrentMonthAndDay() = runTest {
-        val viewModel = SpaceCalendarViewModel(space(), items, spaces)
+        val viewModel = SpaceCalendarViewModel(space(), items, spaces, auth)
         watch(viewModel)
         assertFalse(viewModel.uiState.value.showToday)
 
@@ -340,7 +345,7 @@ class SpaceCalendarViewModelTest {
 
     @Test
     fun anotherDayOfTheCurrentMonthAlsoOffersToday() = runTest {
-        val viewModel = SpaceCalendarViewModel(space(), items, spaces)
+        val viewModel = SpaceCalendarViewModel(space(), items, spaces, auth)
         watch(viewModel)
 
         viewModel.selectDay(firstOfMonth.takeIf { it != today } ?: firstOfMonth.plus(1, DateTimeUnit.DAY))
@@ -353,10 +358,35 @@ class SpaceCalendarViewModelTest {
     private suspend fun scheduleOf(spaceId: String) = items.observeItems(spaceId).first().single().modules.schedule
 
     @Test
+    fun aMemberWhoDoesNotPlanNeitherMovesNorCompletesSomeoneElsesItem() = runTest {
+        val id = space()
+        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+        items.create(
+            id,
+            NewItem("Dentist", modules = ItemModules(schedule = Schedule(today), assignment = Assignment.ToMembers(setOf("ana@orbit.app")))),
+        )
+        spaces.setPermissions(id, Permissions(plan = false))
+        auth.signIn("cy@orbit.app", "secret")
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
+        watch(viewModel)
+        val dentist = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
+        assertFalse(dentist.item.canDo)
+        assertFalse(dentist.item.canPlan)
+
+        viewModel.complete(dentist.key)
+        viewModel.startMove(dentist.item.id)
+        assertNull(viewModel.uiState.value.moving)
+        viewModel.move(today.plus(1, DateTimeUnit.DAY))
+
+        assertEquals(today, scheduleOf(id)?.date)
+        assertTrue(items.observeItems(id).first().single().status is ItemStatus.Open)
+    }
+
+    @Test
     fun movingAnItemChangesItsDayAndKeepsItsWindow() = runTest {
         val id = space()
         dated(id, "Trip", today, endDate = today.plus(2, DateTimeUnit.DAY))
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val trip = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
 
@@ -382,7 +412,7 @@ class SpaceCalendarViewModelTest {
                 modules = ItemModules(schedule = Schedule(today), recurrence = Recurrence.Days(7)),
             ),
         )
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
 
@@ -407,7 +437,7 @@ class SpaceCalendarViewModelTest {
                 ),
             ),
         )
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
 
@@ -422,7 +452,7 @@ class SpaceCalendarViewModelTest {
     fun closingTheMoveSheetWritesNothing() = runTest {
         val id = space()
         dated(id, "Bins", today)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces)
+        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
         watch(viewModel)
         val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
 
@@ -439,7 +469,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         dated(id, "Bins", today)
         val stored = items.observeItems(id).first()
-        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces)
+        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces, auth)
         watch(viewModel)
 
         viewModel.startMove(stored.single().id)
@@ -468,7 +498,7 @@ class SpaceCalendarViewModelTest {
             items,
             listOf(completion(bins, yesterday), completion(bins, yesterday.minus(1, DateTimeUnit.DAY))),
         )
-        val viewModel = SpaceCalendarViewModel(id, repository, spaces)
+        val viewModel = SpaceCalendarViewModel(id, repository, spaces, auth)
         watch(viewModel)
 
         viewModel.selectDay(yesterday)
@@ -490,7 +520,7 @@ class SpaceCalendarViewModelTest {
             items,
             listOf(completion(bins, today), completion(bins, yesterday, reopened = true)),
         )
-        val viewModel = SpaceCalendarViewModel(id, repository, spaces)
+        val viewModel = SpaceCalendarViewModel(id, repository, spaces, auth)
         watch(viewModel)
 
         viewModel.selectDay(today)
@@ -506,7 +536,7 @@ class SpaceCalendarViewModelTest {
         val id = space()
         dated(id, "Bins", today)
         val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces)
+        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
         watch(viewModel)
         viewModel.uiState.first { it.selectedItems.isNotEmpty() }
         controlled.beforeRead = { error("Could not reach the server") }

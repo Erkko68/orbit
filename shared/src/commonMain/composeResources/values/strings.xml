@@ -583,4 +583,13 @@
     <string name="currency_search">Search by name or code</string>
     <string name="currency_no_conversion">Amounts are not converted: 10.50 stays 10.50 in the new currency. Only currencies with the same decimals are listed.</string>
     <string name="currency_failed">Could not change the currency. Try again.</string>
+    <string name="permissions_title">Members can</string>
+    <string name="permissions_plan">Plan for everyone</string>
+    <string name="permissions_plan_body">Add, change and hand out any task. Off, they plan their own and tick off what’s theirs.</string>
+    <string name="permissions_expenses">Add expenses</string>
+    <string name="permissions_expenses_body">Add and change expenses. Settling up always works.</string>
+    <string name="permissions_invite">Send invitations</string>
+    <string name="permissions_invite_body">Share a code or a link to join the space.</string>
+    <string name="permissions_note">The owner and admins can always do all of this, and only they change it.</string>
+    <string name="permissions_failed">Could not save the change. Try again.</string>
 </resources>

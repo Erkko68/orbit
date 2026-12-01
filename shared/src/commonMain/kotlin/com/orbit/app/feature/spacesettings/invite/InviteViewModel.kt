@@ -7,6 +7,7 @@ import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Invitation
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -41,12 +42,17 @@ class InviteViewModel(
     /** Open, busy and failure: what the dialog is doing, not what the repositories hold. */
     private val form = MutableStateFlow(InviteUiState())
 
-    /** Members who cannot be read cannot be checked, so nobody can invite until they load. */
+    /**
+     * The owner and admins invite, and members when the space lets them (ADR 0022). Members who cannot be read cannot
+     * be checked, so nobody can invite until they load.
+     */
     private val canInvite: Flow<Boolean> = combine(
         auth.session,
         spaces.observeMembers(spaceId).orOnFailure("Loading the members of $spaceId", emptyList()),
-    ) { user, members ->
-        members.firstOrNull { it.userId == user?.id }?.role?.managesSpace == true
+        spaces.observeSpaces().orOnFailure("Loading the spaces", emptyList()),
+    ) { user, members, all ->
+        val role = members.firstOrNull { it.userId == user?.id }?.role
+        (all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions()).forRole(role).invite
     }.distinctUntilChanged()
 
     /**

@@ -1,6 +1,7 @@
 package com.orbit.app.feature.spacesettings
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -229,6 +230,55 @@ class SpaceSettingsViewModelTest {
         assertFalse(viewModel.uiState.value.savingCurrency)
         viewModel.dismissCurrency()
         assertFalse(viewModel.uiState.value.currencyFailed)
+    }
+
+    @Test
+    fun anOwnerOrAdminTurnsWhatMembersMayDoOnAndOff() = runTest {
+        flat()
+        val viewModel = settingsViewModel()
+        assertEquals(Permissions(), viewModel.uiState.value.permissions)
+        assertTrue(viewModel.uiState.value.canChangePermissions)
+
+        viewModel.togglePermission(MemberPermission.PLAN)
+        assertEquals(Permissions(plan = false), spaceNow().permissions)
+
+        auth.signIn("ben@orbit.app", "secret")
+        viewModel.togglePermission(MemberPermission.INVITE)
+        assertEquals(Permissions(plan = false, invite = true), spaceNow().permissions)
+        assertTrue(MemberPermission.INVITE.isOn(viewModel.uiState.value.permissions))
+        assertFalse(viewModel.uiState.value.savingPermissions)
+    }
+
+    @Test
+    fun aPlainMemberOnlyReadsWhatMembersMayDo() = runTest {
+        flat()
+        auth.signIn("cy@orbit.app", "secret")
+        val viewModel = settingsViewModel()
+        assertFalse(viewModel.uiState.value.canChangePermissions)
+
+        viewModel.togglePermission(MemberPermission.EXPENSES)
+        assertEquals(Permissions(), spaceNow().permissions)
+    }
+
+    @Test
+    fun saysSoWhenChangingWhatMembersMayDoFailsUntilTheNextChange() = runTest {
+        flat()
+        var fails = true
+        val flaky = object : SpaceRepository by spaces {
+            override suspend fun setPermissions(spaceId: String, permissions: Permissions) =
+                if (fails) error("Could not reach the server") else spaces.setPermissions(spaceId, permissions)
+        }
+        val viewModel = settingsViewModel(flaky)
+        viewModel.togglePermission(MemberPermission.EXPENSES)
+
+        assertTrue(viewModel.uiState.value.permissionsFailed)
+        assertFalse(viewModel.uiState.value.savingPermissions)
+        assertEquals(Permissions(), spaceNow().permissions)
+
+        fails = false
+        viewModel.togglePermission(MemberPermission.EXPENSES)
+        assertFalse(viewModel.uiState.value.permissionsFailed)
+        assertEquals(Permissions(expenses = false), spaceNow().permissions)
     }
 
     @Test

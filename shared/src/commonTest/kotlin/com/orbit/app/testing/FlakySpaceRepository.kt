@@ -1,6 +1,7 @@
 package com.orbit.app.testing
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.SpaceRepository
@@ -43,6 +44,8 @@ internal class FlakySpaceRepository(private var spaceFailures: Int = 0, private 
     override suspend fun renameSpace(spaceId: String, name: String) = error("Not used by these tests")
 
     override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
+
+    override suspend fun setPermissions(spaceId: String, permissions: Permissions) = error("Not used by these tests")
 
     override suspend fun leaveSpace(spaceId: String) = error("Not used by these tests")
 

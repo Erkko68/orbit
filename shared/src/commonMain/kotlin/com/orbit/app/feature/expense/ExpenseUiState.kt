@@ -9,6 +9,8 @@ import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseError
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.ExpenseKind
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.currencyDecimals
 import com.orbit.app.domain.model.validateExpense
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
@@ -63,6 +65,8 @@ data class ExpenseUiState(
     val sourceItemId: String? = null,
     val sourceItemTitle: String? = null,
     val member: Member? = null,
+    /** What the user may do in the space (ADR 0022). */
+    val may: Permissions = Permissions().forRole(null),
     val submitting: Boolean = false,
     val failed: Boolean = false,
     val deleteOpen: Boolean = false,
@@ -187,8 +191,15 @@ data class ExpenseUiState(
         get() = selected.associateWith { id ->
             if (mode == ExpenseSplit.EXACT && id !in automaticIds) typed(id) ?: 0L else split?.get(id) ?: 0L
         }
+    /**
+     * Adding and editing expenses, and planning a cost, which is one to come, need the space's leave; a settlement is
+     * its payer's to correct whatever it says (ADR 0022).
+     */
+    val canWrite: Boolean
+        get() = may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
+
     val canSave: Boolean
-        get() = !loading && !loadFailed && !missing && !submitting && !closed && member != null && date != null &&
+        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !closed && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,

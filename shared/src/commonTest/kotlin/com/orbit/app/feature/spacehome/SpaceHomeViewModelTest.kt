@@ -1,5 +1,8 @@
 package com.orbit.app.feature.spacehome
 
+import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewItem
@@ -125,6 +128,26 @@ class SpaceHomeViewModelTest {
 
         viewModel.selectTab(SpaceHomeTab.CALENDAR)
         assertTrue(viewModel.uiState.value.canAddItem)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanAddsByHandAndOnlyWhatTheSpaceAllows() = runTest {
+        auth.signIn(ANA, "secret")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+        val viewModel = collected(SpaceHomeViewModel(id, spaces, items, lastSpace, auth, connectivity))
+        assertTrue(viewModel.uiState.value.offersAssistant)
+
+        spaces.setPermissions(id, Permissions(plan = false, expenses = false))
+        assertTrue(viewModel.uiState.value.offersAssistant)
+        auth.signIn("cy@orbit.app", "secret")
+        assertFalse(viewModel.uiState.value.offersAssistant)
+        assertTrue(viewModel.uiState.value.canAddItem)
+        viewModel.selectTab(SpaceHomeTab.EXPENSES)
+        assertFalse(viewModel.uiState.value.canAddExpense)
+
+        auth.signIn(ANA, "secret")
+        assertTrue(viewModel.uiState.value.canAddExpense)
     }
 
     @Test

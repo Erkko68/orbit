@@ -408,6 +408,28 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun aMemberWithoutExpensesNeitherAddsNorEditsButCorrectsTheirOwnSettlement() = runTest {
+        val strict = FakeSpaceRepository.withMembers(
+            "ana" to Role.OWNER, "bea" to Role.MEMBER, permissions = Permissions(expenses = false),
+        )
+        val dinner = stored()
+        auth.register("bea", "secret", "Bea")
+        val settlement = ledger.add(
+            "space-1", NewExpense("Paid back", "bea", mapOf("ana" to 500L), LocalDate(2026, 11, 2), ExpenseKind.SETTLEMENT),
+        )
+
+        val adding = open(spaces = strict)
+        adding.fill()
+        assertFalse(adding.uiState.value.canWrite)
+        assertFalse(adding.uiState.value.canSave)
+        adding.save()
+        assertFalse(open(dinner, strict).uiState.first { !it.loading }.canWrite)
+        assertEquals(0, controlled.writes)
+
+        assertTrue(open(settlement, strict).uiState.first { !it.loading }.canWrite)
+    }
+
+    @Test
     fun moneyFieldsTakeOnlyDigitsAndSeparatorsAndWeightsOnlyDigits() = runTest {
         signIn()
         val vm = open()
