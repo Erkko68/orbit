@@ -205,6 +205,7 @@
     <string name="item_action_failed">La acción ha fallado. Vuelve a intentarlo.</string>
     <string name="item_complete">Marcar como hecho</string>
     <string name="item_reopen">Reabrir</string>
+    <string name="item_completed_on">Completada el %1$s</string>
     <string name="item_complete_named">Completar %1$s</string>
     <string name="item_reopen_named">Reabrir %1$s</string>
     <string name="module_schedule_title">Planificación</string>

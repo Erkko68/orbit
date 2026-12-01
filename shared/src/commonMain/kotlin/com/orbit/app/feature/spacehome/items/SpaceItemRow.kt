@@ -3,12 +3,14 @@ package com.orbit.app.feature.spacehome.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.orbit.app.core.designsystem.component.OrbitTaskRow
+import com.orbit.app.core.dateLabel
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_move_named
 import orbit.shared.generated.resources.item_complete_named
+import orbit.shared.generated.resources.item_completed_on
 import orbit.shared.generated.resources.item_reopen_named
 import orbit.shared.generated.resources.module_schedule_time
 import orbit.shared.generated.resources.space_item_entry_count
@@ -44,6 +46,7 @@ internal fun SpaceItemRow(
         faces = item.faces.map { it.face() },
         enabled = !submitting,
         overdue = item.isOverdue(today),
+        labelMaxLines = if (item.completedOn == null) 1 else Int.MAX_VALUE,
         onMove = onMove,
         moveDescription = stringResource(Res.string.calendar_move_named, item.title),
     )
@@ -52,6 +55,7 @@ internal fun SpaceItemRow(
 /** When the item is due, with the time if it has one, and how far along a list is. */
 @Composable
 internal fun spaceItemLabel(item: SpaceItem, today: LocalDate?): String? {
+    item.completedOn?.let { return stringResource(Res.string.item_completed_on, dateLabel(it)) }
     val due = item.dueDate?.let { date ->
         val day = itemDueLabel(date, today)
         item.dueTime?.let { stringResource(Res.string.module_schedule_time, day, it.toString()) } ?: day

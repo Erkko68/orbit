@@ -37,6 +37,7 @@ fun OrbitTaskRow(
     faces: List<OrbitFace> = emptyList(),
     enabled: Boolean = true,
     overdue: Boolean = false,
+    labelMaxLines: Int = 1,
     onMove: (() -> Unit)? = null,
     moveDescription: String = "",
 ) {
@@ -65,7 +66,7 @@ fun OrbitTaskRow(
                     text = it,
                     style = OrbitTheme.data.small,
                     color = if (overdue) scheme.error else Color.Unspecified,
-                    maxLines = 1,
+                    maxLines = labelMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

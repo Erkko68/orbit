@@ -160,6 +160,74 @@ class SpaceItemsViewModelTest {
         Member(id, id, photoUrl = null, role = Role.MEMBER, awayFrom = awayFrom, awayUntil = awayUntil)
 
     @Test
+    fun recurringCompletionsStayInDoneUntilTheFinalItemGroupsThem() = runTest {
+        auth.signIn(ANA, "secret")
+        val spaceId = spaces.createSpace("Flat 4B", accent = 0)
+        val itemId = items.create(
+            spaceId,
+            NewItem(
+                "Plants",
+                modules = ItemModules(
+                    schedule = Schedule(LocalDate(2030, 1, 7)),
+                    recurrence = Recurrence.Days(1, until = LocalDate(2030, 1, 9)),
+                    assignment = Assignment.ToMembers(setOf(ANA)),
+                ),
+            ),
+        )
+        val viewModel = SpaceItemsViewModel(spaceId, items, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.uiState.first { !it.loading }
+
+        viewModel.complete(itemId)
+        assertNull(viewModel.uiState.value.todo.firstOrNull())
+        assertEquals(itemId, viewModel.uiState.value.turn?.id)
+        assertEquals(1, viewModel.uiState.value.done.size)
+        assertEquals(itemId, viewModel.uiState.value.done.single().id)
+        assertTrue(viewModel.uiState.value.done.single().completedOn != null)
+        assertTrue(viewModel.uiState.value.done.single().completionId != null)
+
+        items.rename(spaceId, itemId, "Water plants")
+        viewModel.complete(itemId)
+        assertEquals(2, viewModel.uiState.value.done.size)
+        assertEquals(2, viewModel.uiState.value.done.map { it.rowKey }.distinct().size)
+        assertTrue(viewModel.uiState.value.done.all { it.title == "Water plants" })
+
+        viewModel.selectFilter(ItemFilter.MINE)
+        assertEquals(2, viewModel.uiState.value.done.size)
+        viewModel.selectFilter(ItemFilter.LISTS)
+        assertTrue(viewModel.uiState.value.done.isEmpty())
+        viewModel.selectFilter(ItemFilter.ALL)
+
+        viewModel.complete(itemId)
+        assertTrue(viewModel.uiState.value.todo.isEmpty())
+        assertNull(viewModel.uiState.value.turn)
+        assertEquals(1, viewModel.uiState.value.done.size)
+        assertNull(viewModel.uiState.value.done.single().completionId)
+        assertTrue(viewModel.uiState.value.done.single().completedOn != null)
+        assertEquals(3, items.observeCompletions(spaceId, itemId).first().count { !it.reopened })
+
+        viewModel.reopen(itemId)
+        assertEquals(itemId, viewModel.uiState.value.turn?.id)
+        assertEquals(3, viewModel.uiState.value.done.size)
+        assertEquals(3, items.observeCompletions(spaceId, itemId).first().count { !it.reopened })
+    }
+
+    @Test
+    fun completionReadFailureCanBeRetried() = runTest {
+        auth.signIn(ANA, "secret")
+        val spaceId = spaces.createSpace("Flat 4B", accent = 0)
+        val repository = ControlledItemRepository(items).apply {
+            beforeCompletionRead = { error("History read failed") }
+        }
+        val viewModel = SpaceItemsViewModel(spaceId, repository, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        assertTrue(viewModel.uiState.value.loadFailed)
+        repository.beforeCompletionRead = {}
+        viewModel.retry()
+        assertFalse(viewModel.uiState.value.loadFailed)
+    }
+
+    @Test
     fun completingARotatingItemPassesItOnWithTheNextDate() = runTest {
         auth.signIn(ANA, "secret")
         val team = InMemorySpaceRepository(auth)

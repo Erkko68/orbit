@@ -85,6 +85,14 @@ Everything is under `shared/src/commonMain/kotlin/com/orbit/app/`.
 
 ### Features today
 
+Tasks also reads the existing completion history for recurring items. While a recurring item is open, Done shows
+one checked, read-only row per completion, labelled with its completion date in the device's time zone. The next
+occurrence remains in To do (or the turn card). Tapping a completed row opens the same item and its History.
+Once the recurring item is done, Done shows only the item itself with the latest completion date; the individual
+events remain in History. This grouping is only visual. Filters apply to the current item's fields, and historical
+rows use its current title. Completion dates are not the original scheduled occurrence dates. Reopening a final
+item keeps its history, while undoing an individual roll-forward remains activity-history work (#84).
+
 Calendar projects recurring scheduled windows into the displayed month and the agenda through the end of the
 current week (#270). The projections exist only in memory; there is still one stored item (ADR 0011).
 Overdue stored occurrences appear once each. Already completed occurrences are not reconstructed as history.
