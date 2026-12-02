@@ -12,6 +12,9 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.doableBy
+import com.orbit.app.domain.model.editableBy
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -58,6 +62,12 @@ class SpaceItemsViewModel(
         .onStart { emit(emptyList()) }
         .orOnFailure("Loading assignees for items in space $spaceId", emptyList())
 
+    // What the user may do with each row (ADR 0022). Unread, it allows nothing, and the rules agree.
+    private val permissions = flow { emitAll(spaces.observeSpaces()) }
+        .map { all -> all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions() }
+        .onStart { emit(Permissions()) }
+        .orOnFailure("Loading the permissions of $spaceId", Permissions())
+
     private val request = combine(filter, actionFailed, submitting, showingDone) { filter, failed, busy, done ->
         Request(filter, failed, busy, done)
     }
@@ -66,9 +76,11 @@ class SpaceItemsViewModel(
         items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
         completions,
         request,
-        memberIds,
+        combine(memberIds, permissions, ::Pair),
         auth.session,
-    ) { load, completionList, request, members, user ->
+    ) { load, completionList, request, (members, permissions), user ->
+        val may = permissions.forRole(members.firstOrNull { it.userId == user?.id }?.role)
+        fun row(item: Item) = toSpaceItem(item, members).allowing(item, user?.id, may)
         val visible = load.valueOrNull.orEmpty().filter { request.filter.matches(it, user?.id) }
         val turn = visible.nextTurn(user?.id)
         val completions = completionList.filterNot { it.reopened }
@@ -76,7 +88,7 @@ class SpaceItemsViewModel(
         val completedOccurrences = visible.filter { it.status is ItemStatus.Open && it.modules.recurrence != null }
             .flatMap { item ->
                 completions.filter { it.itemId == item.id }.map { completion ->
-                    toSpaceItem(item, members).copy(
+                    row(item).copy(
                         done = true,
                         completionId = completion.id,
                         completedOn = completion.completedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
@@ -91,7 +103,7 @@ class SpaceItemsViewModel(
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
             items = visible.filter { it.id != turn?.id }.map { item ->
-                val row = toSpaceItem(item, members)
+                val row = row(item)
                 if (item.status is ItemStatus.Done && item.modules.recurrence != null) {
                     row.copy(
                         completedOn = completions.firstOrNull { it.itemId == item.id }?.completedAt
@@ -99,7 +111,7 @@ class SpaceItemsViewModel(
                     )
                 } else row
             } + completedOccurrences,
-            turn = turn?.let { toSpaceItem(it, members) },
+            turn = turn?.let(::row),
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
             today = Clock.System.todayIn(TimeZone.currentSystemDefault()),
@@ -127,7 +139,9 @@ class SpaceItemsViewModel(
         items.reopen(spaceId, itemId)
     }
 
+    /** Only on a row the user may do (ADR 0022): the rules refuse the rest. */
     fun toggleDone(itemId: String, done: Boolean) {
+        if (uiState.value.items.none { it.id == itemId && it.canDo }) return
         if (done) complete(itemId) else reopen(itemId)
     }
 
@@ -164,6 +178,10 @@ class SpaceItemsViewModel(
         val showingDone: Boolean,
     )
 }
+
+/** What [userId] may do with the row of [item], with what the space lets them do. */
+internal fun SpaceItem.allowing(item: Item, userId: String?, may: Permissions) =
+    copy(canDo = item.doableBy(userId, may), canPlan = item.editableBy(userId, may))
 
 /** The open item assigned to [userId] that is due first. An item without a date comes after any with one. A list is finished by ticking it, so it has no turn. */
 private fun List<Item>.nextTurn(userId: String?): Item? = filter {

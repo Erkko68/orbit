@@ -3,6 +3,7 @@ package com.orbit.app.domain.repository
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,9 @@ interface SpaceRepository {
      * Only an owner or admin can. Throws when it is not allowed.
      */
     suspend fun changeCurrency(spaceId: String, currency: String)
+
+    /** Sets what the members of a space may do (ADR 0022). Only an owner or admin can. Throws when it is not allowed. */
+    suspend fun setPermissions(spaceId: String, permissions: Permissions)
 
     /**
      * Takes the signed-in user out of the space. The owner cannot leave: they delete the space with [deleteSpace],

@@ -174,7 +174,7 @@ private fun ItemHeader(state: ItemUiState, viewModel: ItemViewModel, onBack: () 
         } else {
             null
         },
-        onTitleChange = viewModel::onTitleChange,
+        onTitleChange = if (state.canEdit) viewModel::onTitleChange else null,
         onTitleDone = viewModel::saveDrafts,
         titleDescription = stringResource(Res.string.item_name),
         titlePlaceholder = stringResource(Res.string.item_name_placeholder),
@@ -201,7 +201,7 @@ private fun primaryAction(state: ItemUiState, viewModel: ItemViewModel): (@Compo
                 stringResource(Res.string.item_reopen),
                 viewModel::reopen,
                 Modifier.fillMaxWidth(),
-                state.canSubmit
+                state.canDo
             )
         }
     }
@@ -270,6 +270,7 @@ private fun LazyListScope.itemBody(
                     placeholder = stringResource(Res.string.item_description),
                     onDone = viewModel::saveDrafts,
                     modifier = orbitItem(Modifier.fillMaxWidth()),
+                    enabled = state.canEdit,
                 )
             }
             checklist(state, viewModel)
@@ -311,7 +312,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
                 else -> state.assigneeFaces.joinToString { it.name }
             },
             icon = Res.drawable.ic_group,
-            onClick = viewModel::openMemberPicker,
+            onClick = if (state.canEdit) viewModel::openMemberPicker else null,
             modifier = modifier,
             trailing = if (state.assigneeFaces.isEmpty()) null else ({ OrbitFaceStack(state.assigneeFaces.map { it.face() }) }),
         )
@@ -321,7 +322,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
             supporting = state.schedule?.let { itemWhenLabel(it, state.recurrence) }
                 ?: stringResource(Res.string.item_add_date),
             icon = Res.drawable.ic_event,
-            onClick = viewModel::editSchedule,
+            onClick = if (state.canEdit) viewModel::editSchedule else null,
             modifier = modifier,
             shape = OrbitShape.Sunny,
         )
@@ -330,7 +331,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
             title = stringResource(Res.string.item_reminder),
             supporting = itemReminderSummary(state.reminder) ?: stringResource(Res.string.item_add_reminder),
             icon = Res.drawable.ic_notifications,
-            onClick = viewModel::openReminder,
+            onClick = if (state.canEdit) viewModel::openReminder else null,
             modifier = modifier,
             shape = OrbitShape.Clover,
         )
@@ -340,7 +341,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
             title = stringResource(Res.string.item_cost),
             supporting = state.cost?.let { formatMoney(it.total, state.currency) } ?: stringResource(Res.string.item_add_cost),
             icon = Res.drawable.ic_wallet,
-            onClick = { onOpenCost(state.draftCost) },
+            onClick = if (state.canPlanCost) ({ onOpenCost(state.draftCost) }) else null,
             modifier = modifier,
         )
 
@@ -349,7 +350,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
             supporting = state.effort?.let { stringResource(Res.string.effort_points, it.points) }
                 ?: stringResource(Res.string.effort_add),
             icon = Res.drawable.ic_zap,
-            onClick = viewModel::openEffort,
+            onClick = if (state.canEdit) viewModel::openEffort else null,
             modifier = modifier,
         )
     }
@@ -368,7 +369,8 @@ private fun LazyListScope.checklist(state: ItemUiState, viewModel: ItemViewModel
             },
         )
     }
-    orbitGroup<Any>(state.shownEntries + ADD_ENTRY, key = { (it as? ChecklistEntry)?.id ?: ADD_ENTRY }) { row ->
+    val rows: List<Any> = if (state.does) state.shownEntries + ADD_ENTRY else state.shownEntries
+    orbitGroup(rows, key = { (it as? ChecklistEntry)?.id ?: ADD_ENTRY }) { row ->
         if (row is ChecklistEntry) {
             EntryRow(row, viewModel)
         } else {

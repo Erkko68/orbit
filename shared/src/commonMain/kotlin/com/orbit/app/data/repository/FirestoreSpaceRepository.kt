@@ -3,6 +3,10 @@ package com.orbit.app.data.repository
 import co.touchlab.kermit.Logger
 import com.orbit.app.data.mapper.joiningMemberDocument
 import com.orbit.app.data.mapper.mapInvitation
+import com.orbit.app.data.mapper.PERMISSIONS
+import com.orbit.app.data.mapper.PERMISSION_EXPENSES
+import com.orbit.app.data.mapper.PERMISSION_INVITE
+import com.orbit.app.data.mapper.PERMISSION_PLAN
 import com.orbit.app.data.mapper.mapSpace
 import com.orbit.app.data.mapper.ownerMemberDocument
 import com.orbit.app.data.mapper.roleValue
@@ -10,6 +14,7 @@ import com.orbit.app.data.mapper.spaceDocument
 import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.isValidAway
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -149,6 +154,18 @@ class FirestoreSpaceRepository(
         writeLocally("Currency of space $spaceId") { space.updateFields { "currency" to currency } }
     }
 
+    /** Writes all three switches, so the space no longer depends on the defaults. */
+    override suspend fun setPermissions(spaceId: String, permissions: Permissions) {
+        val space = firestore.collection(SPACES).document(spaceId)
+        writeLocally("Permissions of space $spaceId") {
+            space.updateFields {
+                FieldPath(PERMISSIONS, PERMISSION_PLAN) to permissions.plan
+                FieldPath(PERMISSIONS, PERMISSION_EXPENSES) to permissions.expenses
+                FieldPath(PERMISSIONS, PERMISSION_INVITE) to permissions.invite
+            }
+        }
+    }
+
     /**
      * One batch takes the user out of `memberIds` and deletes their member document, so the two cannot drift. The
      * rules refuse the owner, so nothing else checks it.
@@ -211,6 +228,7 @@ class FirestoreSpaceRepository(
             memberIds = document.field("memberIds"),
             formerMembers = document.field("formerMembers"),
             currency = document.field("currency"),
+            permissions = document.field(PERMISSIONS),
         ).also {
             if (it == null) Logger.w { "Skipping the malformed space ${document.id}" }
         }

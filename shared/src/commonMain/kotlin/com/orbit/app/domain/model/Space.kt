@@ -10,4 +10,6 @@ data class Space(
     val formerMembers: Map<String, String> = emptyMap(),
     /** ISO 4217 code: every amount in the space is in its minor unit. */
     val currency: String = DEFAULT_CURRENCY,
+    /** What the owner and admins let its members do (ADR 0022). */
+    val permissions: Permissions = Permissions(),
 )

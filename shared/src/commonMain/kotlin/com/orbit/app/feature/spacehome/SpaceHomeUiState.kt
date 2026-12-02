@@ -1,5 +1,6 @@
 package com.orbit.app.feature.spacehome
 
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
@@ -33,9 +34,16 @@ data class SpaceHomeUiState(
     val online: Boolean = true,
     /** The day picked in Calendar's month, which its add button creates on (#332). Null when Calendar picks none. */
     val pickedDay: LocalDate? = null,
+    /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
+    val may: Permissions = Permissions().forRole(null),
 ) {
     /** The shared add button creates an expense on Expenses, an item elsewhere. */
     val canAddItem: Boolean get() = tab != SpaceHomeTab.EXPENSES
+
+    /** The assistant plans for everyone, so it is a way to add only for who may (ADR 0022). Anyone adds by hand. */
+    val offersAssistant: Boolean get() = canAddItem && may.plan
+
+    val canAddExpense: Boolean get() = tab == SpaceHomeTab.EXPENSES && may.expenses
 
     /** The day a new item starts on: the one picked in Calendar's month. Tasks and the list have none. */
     val newItemDay: LocalDate? get() = pickedDay.takeIf { tab == SpaceHomeTab.CALENDAR }

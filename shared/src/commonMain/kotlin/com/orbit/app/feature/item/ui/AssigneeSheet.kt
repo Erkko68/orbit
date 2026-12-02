@@ -63,29 +63,36 @@ internal fun AssigneeSheet(state: ItemUiState, viewModel: ItemViewModel) {
         onDismiss = viewModel::dismissMemberPicker,
     ) {
         if (state.isRotating) RotationRows(state, viewModel) else MemberRows(state, viewModel)
-        OrbitLabeledDivider(stringResource(Res.string.or))
-        val anyone = stringResource(Res.string.module_assignment_anyone)
-        if (state.isAnyones) {
-            OrbitButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
-        } else {
-            OrbitTonalButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
-        }
-        val rotation = stringResource(Res.string.assignment_rotation)
-        if (state.isRotating) {
-            OrbitButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth())
-        } else {
-            OrbitTonalButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth(), enabled = state.memberFaces.size >= 2)
-        }
+        // Without planning for everyone, the user gives the item only to themselves (ADR 0022).
+        if (state.assignsOthers) AssignOthers(state, viewModel)
         if (state.failed) {
             OrbitErrorText(stringResource(Res.string.item_action_failed))
         }
     }
 }
 
+/** Under a divider, the ways to give it to more than one member: anyone's, or taking turns. */
+@Composable
+private fun AssignOthers(state: ItemUiState, viewModel: ItemViewModel) {
+    OrbitLabeledDivider(stringResource(Res.string.or))
+    val anyone = stringResource(Res.string.module_assignment_anyone)
+    if (state.isAnyones) {
+        OrbitButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
+    } else {
+        OrbitTonalButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
+    }
+    val rotation = stringResource(Res.string.assignment_rotation)
+    if (state.isRotating) {
+        OrbitButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth())
+    } else {
+        OrbitTonalButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth(), enabled = state.memberFaces.size >= 2)
+    }
+}
+
 /** Every member is a row, and ticking one gives the item to them or takes it off them. */
 @Composable
 private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
-    OrbitGroup(state.memberFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
+    OrbitGroup(state.pickableFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
         OrbitMemberRow(
             member.face(), member.id in state.assigneeIds, { viewModel.toggleAssignee(member.id) }, Modifier.fillMaxWidth(),
         )

@@ -77,7 +77,7 @@ fun ExpenseScreen(
             }
         },
         collapsingTopBar = true,
-        primaryAction = if (form) {
+        primaryAction = if (form && state.canWrite) {
             {
                 OrbitButton(
                     text = stringResource(Res.string.account_save),

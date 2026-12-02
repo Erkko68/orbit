@@ -21,6 +21,7 @@ import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Schedule
@@ -107,7 +108,11 @@ class ItemViewModel(
         auth.session,
     ) { all, members, user ->
         val space = all.firstOrNull { it.id == spaceId }
-        ItemContext(space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY)
+        val role = members.firstOrNull { it.userId == user?.id }?.role
+        ItemContext(
+            space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY,
+            (space?.permissions ?: Permissions()).forRole(role),
+        )
     }.onStart { emit(ItemContext()) }
 
     val uiState: StateFlow<ItemUiState> = combine(item, context, form, draft) { load, context, form, draft ->
@@ -127,6 +132,7 @@ class ItemViewModel(
             memberNames = context.members.associate { it.userId to it.displayName },
             members = context.members,
             currentUserId = context.currentUserId,
+            may = context.may,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemUiState(isNew = isNew, loading = !isNew))
 
@@ -159,7 +165,9 @@ class ItemViewModel(
         if (uiState.value.canComplete) submit { items.complete(spaceId, itemId, modules().rolledForward(today())) }
     }
 
-    fun reopen() = submit { items.reopen(spaceId, itemId) }
+    fun reopen() {
+        if (uiState.value.canDo) submit { items.reopen(spaceId, itemId) }
+    }
 
     fun openEffort() {
         if (!uiState.value.canSubmit) return
@@ -206,7 +214,7 @@ class ItemViewModel(
 
     /** A new item's cost, planned on the expense screen: kept with the rest of it until Create (#300). */
     fun planCost(plannedCost: String) {
-        if (!isNew) return
+        if (!isNew || !uiState.value.may.expenses) return
         val cost = decodePlannedCost(plannedCost)
         draft.update { if (cost == null) it.without(ModuleType.COST) else it.with(cost) }
     }
@@ -220,7 +228,7 @@ class ItemViewModel(
      * one it had, and a failure keeps the text. A new item keeps it all until it is created.
      */
     fun saveDrafts() {
-        if (isNew) return
+        if (isNew || !uiState.value.canEdit) return
         val current = uiState.value
         val title = form.value.titleDraft?.trim()?.take(ITEM_TITLE_MAX_LENGTH)
         val description = form.value.descriptionDraft?.trim()
@@ -264,7 +272,7 @@ class ItemViewModel(
 
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
-        if (uiState.value.showsReminder) form.update { it.copy(editingReminder = true, addingReminder = false, failed = false) }
+        if (uiState.value.canEdit && uiState.value.showsReminder) form.update { it.copy(editingReminder = true, addingReminder = false, failed = false) }
     }
 
     fun dismissReminder() = form.update { it.copy(editingReminder = false, addingReminder = false, customReminder = CustomDuration()) }
@@ -318,6 +326,7 @@ class ItemViewModel(
     fun toggleAssignee(memberId: String) {
         val current = uiState.value
         if (memberId !in current.memberNames) return
+        if (!current.assignsOthers && memberId != current.currentUserId) return
         current.rotation?.let { return addToRotation(it, memberId) }
         val picked = current.assigneeIds
         val next = if (memberId in picked) picked - memberId else picked + memberId
@@ -330,6 +339,7 @@ class ItemViewModel(
      */
     fun toggleRotation() {
         val state = uiState.value
+        if (!state.assignsOthers) return
         val rotating = state.rotation
         if (rotating != null) {
             setAssignment(Assignment.ToMembers(rotating.assigneeIds))
@@ -344,13 +354,13 @@ class ItemViewModel(
 
     /** Gives [memberId], who is in the rotation, the turn now. */
     fun giveTurn(memberId: String) {
-        val rotation = uiState.value.rotation ?: return
+        val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
         if (memberId in rotation.order && memberId != rotation.current) setAssignment(rotation.copy(current = memberId))
     }
 
     /** Moves [memberId] one place earlier in the order, or one later when [later]. */
     fun moveInRotation(memberId: String, later: Boolean) {
-        val rotation = uiState.value.rotation ?: return
+        val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
         val from = rotation.order.indexOf(memberId)
         val to = if (later) from + 1 else from - 1
         if (from < 0 || to !in rotation.order.indices) return
@@ -363,7 +373,9 @@ class ItemViewModel(
     }
 
     /** Makes the item anyone's, or nobody's if it already was. */
-    fun toggleAnyone() = setAssignment(if (uiState.value.isAnyones) null else Assignment.Anyone)
+    fun toggleAnyone() {
+        if (uiState.value.assignsOthers) setAssignment(if (uiState.value.isAnyones) null else Assignment.Anyone)
+    }
 
     private fun setAssignment(assignment: Assignment?) = edit(
         local = { if (assignment == null) it.without(ModuleType.ASSIGNMENT) else it.with(assignment) },
@@ -503,6 +515,7 @@ class ItemViewModel(
         val order = entries().nextOrder()
         form.update { it.copy(newEntry = "") }
         edit(
+            allowed = uiState.value.does,
             local = { modules -> modules.withEntries { it + ChecklistEntry("entry-$order", text, order = order) } },
             onFailure = { form.update { it.copy(newEntry = it.newEntry.ifEmpty { text }) } },
         ) {
@@ -525,6 +538,7 @@ class ItemViewModel(
 
     /** The entry ticks at once and moves in the list a moment later, so it reads as one motion. */
     fun toggleChecklistEntry(entryId: String) {
+        if (!uiState.value.does) return
         val entry = entries().firstOrNull { it.id == entryId } ?: return
         form.update { it.copy(settling = it.settling + (entryId to entry.checked)) }
         viewModelScope.launch {
@@ -534,7 +548,7 @@ class ItemViewModel(
         val toggled: (List<ChecklistEntry>) -> List<ChecklistEntry> = { all ->
             all.map { if (it.id == entryId) it.copy(checked = !entry.checked) else it }
         }
-        edit(local = { it.withEntries(toggled) }) {
+        edit(local = { it.withEntries(toggled) }, allowed = uiState.value.does) {
             items.setEntryChecked(spaceId, itemId, entryId, !entry.checked)
             settleStatus(toggled(entries()))
         }
@@ -576,14 +590,18 @@ class ItemViewModel(
         it.copy(scheduleEditor = it.scheduleEditor?.let(change), failed = false)
     }
 
-    /** A change to the modules: the new item keeps it in [draft] through [local], a written one saves it with [write]. */
+    /**
+     * A change to the modules: the new item keeps it in [draft] through [local], a written one saves it with [write].
+     * Planning the item is [allowed] by default; ticking or adding to its checklist only needs doing it (ADR 0022).
+     */
     private fun edit(
         local: (ItemModules) -> ItemModules,
         onSuccess: () -> Unit = {},
         onFailure: () -> Unit = {},
+        allowed: Boolean = uiState.value.plans,
         write: suspend () -> Unit,
     ) {
-        if (!uiState.value.canEdit) return
+        if (!uiState.value.loaded || !allowed) return
         if (isNew) {
             draft.update(local)
             onSuccess()
@@ -624,5 +642,6 @@ class ItemViewModel(
         val members: List<Member> = emptyList(),
         val currentUserId: String? = null,
         val currency: String = DEFAULT_CURRENCY,
+        val may: Permissions = Permissions().forRole(null),
     )
 }

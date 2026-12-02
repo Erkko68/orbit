@@ -20,13 +20,13 @@ import org.jetbrains.compose.resources.painterResource
 /**
  * A row of an [OrbitGroup] that does something, such as changing a password: its [icon] on a [shape] in the space's
  * colour, [title] over [supporting], what it holds in [trailing], such as faces, and a way on. [danger] is for what
- * cannot be undone: the fill and the title go red.
+ * cannot be undone: the fill and the title go red. Without [onClick] it only shows, for someone who may not change it.
  */
 @Composable
 fun OrbitActionRow(
     title: String,
     icon: DrawableResource,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     supporting: String? = null,
     shape: OrbitShape = OrbitShape.Cookie,
@@ -57,11 +57,13 @@ fun OrbitActionRow(
             }
         }
         trailing?.invoke()
-        Icon(
-            painter = painterResource(Res.drawable.ic_chevron_right),
-            contentDescription = null,
-            modifier = Modifier.padding(end = OrbitSpacing.xs),
-            tint = scheme.onSurfaceVariant,
-        )
+        if (onClick != null) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.padding(end = OrbitSpacing.xs),
+                tint = scheme.onSurfaceVariant,
+            )
+        }
     }
 }

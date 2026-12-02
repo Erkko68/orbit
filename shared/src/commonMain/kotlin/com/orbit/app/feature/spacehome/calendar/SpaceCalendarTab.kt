@@ -186,9 +186,13 @@ private fun Section(
             onClick = { onOpen(occurrence.item.id) },
             onDoneChange = { viewModel.complete(occurrence.key) },
             // What was completed on a past day, or a later occurrence of a recurring item, is not this item's own row.
-            submitting = state.submitting || !occurrence.canComplete,
+            submitting = state.submitting || !occurrence.canComplete || !occurrence.item.canDo,
             modifier = Modifier.fillMaxWidth(),
-            onMove = if (occurrence.canComplete) { { viewModel.startMove(occurrence.item.id) } } else null,
+            onMove = if (occurrence.canComplete && occurrence.item.canPlan) {
+                { viewModel.startMove(occurrence.item.id) }
+            } else {
+                null
+            },
         )
     }
 }

@@ -3,6 +3,7 @@ package com.orbit.app.feature.auth
 import com.orbit.app.core.notification.ReminderSync
 import com.orbit.app.core.notification.SpaceTopicSync
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.SpaceRepository
@@ -140,6 +141,8 @@ class SessionViewModelTest {
             error("Not used by these tests")
 
         override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
+
+        override suspend fun setPermissions(spaceId: String, permissions: Permissions) = error("Not used by these tests")
 
         override suspend fun leaveSpace(spaceId: String) = error("Not used by these tests")
 

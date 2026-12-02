@@ -4,6 +4,7 @@ import com.orbit.app.data.repository.requireUser
 import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.currenciesLike
 import com.orbit.app.domain.model.isValidAway
@@ -85,6 +86,9 @@ class InMemorySpaceRepository(
         check(currency in currenciesLike(it.currency)) { "Amounts are not converted" }
         it.copy(currency = currency)
     }
+
+    override suspend fun setPermissions(spaceId: String, permissions: Permissions) =
+        editSpace(spaceId) { it.copy(permissions = permissions) }
 
     private suspend fun editSpace(spaceId: String, change: (Space) -> Space) {
         val actorId = auth.requireUser().id

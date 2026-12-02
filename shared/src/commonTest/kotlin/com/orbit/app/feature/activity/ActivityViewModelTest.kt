@@ -4,6 +4,7 @@ import com.orbit.app.domain.model.Activity
 import com.orbit.app.domain.model.ActivityAction
 import com.orbit.app.domain.model.ActivityTarget
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.Undo
@@ -213,10 +214,23 @@ class ActivityViewModelTest {
         )
         val viewModel = screen()
 
-        assertEquals(Undo.Blocked(UndoBlock.TOO_OLD), viewModel.entry("old").undo)
+        assertEquals(Undo.NotOffered, viewModel.entry("old").undo)
         assertEquals(Undo.Blocked(UndoBlock.CHANGED_SINCE), viewModel.entry("first").undo)
         assertEquals(Undo.Available, viewModel.entry("later").undo)
         assertEquals(Undo.Blocked(UndoBlock.NOTHING_KEPT), viewModel.entry("empty").undo)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanCannotPutAnEditBack() = runTest {
+        flat()
+        spaces.setPermissions("space-1", Permissions(plan = false))
+        history.record("space-1", entry("edit", ago = 1.minutes, action = ActivityAction.EDIT))
+        auth.signIn("ben@orbit.app", "secret")
+        val viewModel = screen()
+
+        assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), viewModel.entry("edit").undo)
+        viewModel.undo("edit")
+        assertTrue(undoRepository.undone.isEmpty())
     }
 
     @Test

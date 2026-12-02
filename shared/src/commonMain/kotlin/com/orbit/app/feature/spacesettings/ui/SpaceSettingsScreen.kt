@@ -23,6 +23,7 @@ import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSearchSheet
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
+import com.orbit.app.core.designsystem.component.OrbitSwitchRow
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.core.designsystem.component.memberShape
@@ -35,6 +36,7 @@ import com.orbit.app.feature.member.SpaceMembersViewModel
 import com.orbit.app.feature.member.fairness.FairnessStatus
 import com.orbit.app.feature.member.fairness.FairnessViewModel
 import com.orbit.app.feature.member.fairness.fairnessLabel
+import com.orbit.app.feature.spacesettings.MemberPermission
 import com.orbit.app.feature.spacesettings.SpaceSettingsUiState
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteSheet
@@ -69,6 +71,9 @@ import orbit.shared.generated.resources.leave_failed
 import orbit.shared.generated.resources.leave_title
 import orbit.shared.generated.resources.member_away_until
 import orbit.shared.generated.resources.member_you
+import orbit.shared.generated.resources.permissions_failed
+import orbit.shared.generated.resources.permissions_note
+import orbit.shared.generated.resources.permissions_title
 import orbit.shared.generated.resources.members_members
 import orbit.shared.generated.resources.space_currency
 import orbit.shared.generated.resources.space_settings
@@ -169,6 +174,7 @@ fun SpaceSettingsScreen(
             fairnessViewModel.retry()
             membersViewModel.retry()
         }
+        if (state.role != null) MemberPermissions(state, viewModel)
         SpaceActions(
             listOfNotNull(
                 SpaceAction(
@@ -203,6 +209,24 @@ fun SpaceSettingsScreen(
     }
     if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit) ExitDialog(state, viewModel)
+}
+
+/** What the owner and admins let members do (ADR 0022): they switch it, everyone else reads it. */
+@Composable
+private fun MemberPermissions(state: SpaceSettingsUiState, viewModel: SpaceSettingsViewModel) {
+    OrbitSectionHeader(stringResource(Res.string.permissions_title), Modifier.fillMaxWidth())
+    OrbitGroup(MemberPermission.entries, key = { it.name }, modifier = Modifier.fillMaxWidth()) { permission ->
+        OrbitSwitchRow(
+            title = stringResource(permission.title),
+            supporting = stringResource(permission.body),
+            checked = permission.isOn(state.permissions),
+            onCheckedChange = { viewModel.togglePermission(permission) },
+            enabled = state.canChangePermissions,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Text(stringResource(Res.string.permissions_note), style = MaterialTheme.typography.bodySmall)
+    if (state.permissionsFailed) OrbitErrorText(stringResource(Res.string.permissions_failed))
 }
 
 /** One thing the user can do with the space. */

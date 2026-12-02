@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +21,7 @@ import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.feature.member.SpaceMembersViewModel
@@ -99,6 +102,33 @@ class SpaceSettingsScreenTest : ComposeTest() {
         onNodeWithText("Invite people").performScrollTo().assertIsDisplayed()
         onNodeWithText("Delete space").performScrollTo().assertIsDisplayed()
         onNodeWithText("Leave space").assertDoesNotExist()
+    }
+
+    @Test
+    fun theOwnerSwitchesWhatMembersMayDo() = runComposeUiTest {
+        showSettingsAs("ana@orbit.app")
+
+        onNodeWithText("Members can").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Plan for everyone").performScrollTo().assertIsOn().assertIsEnabled().performClick()
+        waitForIdle()
+        assertEquals(Permissions(plan = false), spaceNow().permissions)
+        onNodeWithText("Plan for everyone").assertIsOff()
+        onNodeWithText("Send invitations").performScrollTo().assertIsOff()
+    }
+
+    @Test
+    fun aPlainMemberReadsWhatMembersMayDoAndInvitesWhenAllowed() = runComposeUiTest {
+        showSettingsAs("cy@orbit.app")
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            spaces.setPermissions("space-1", Permissions(invite = true))
+            auth.signIn("cy@orbit.app", "secret")
+        }
+        waitForIdle()
+
+        onNodeWithText("Plan for everyone").performScrollTo().assertIsOn().assertIsNotEnabled().performClick()
+        assertEquals(Permissions(invite = true), spaceNow().permissions)
+        onNodeWithText("Invite people").performScrollTo().assertIsDisplayed()
     }
 
     @Test

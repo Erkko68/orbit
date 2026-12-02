@@ -415,8 +415,8 @@
     <string name="activity_by_assistant">%1$s · amb l&apos;assistent</string>
     <string name="activity_undo">Desfés</string>
     <string name="activity_undo_failed">No s&apos;ha pogut desfer. Torna-ho a provar.</string>
-    <string name="activity_undo_too_old">No es pot desfer: va ser fa més de 24 hores</string>
     <string name="activity_undo_changed_since">No es pot desfer: ha canviat després</string>
+    <string name="activity_undo_moved_on">No es pot desfer: ja ha passat a la seva propera data</string>
     <string name="activity_undo_not_allowed">No es pot desfer: només qui ho va afegir o un admin ho pot eliminar</string>
     <string name="activity_undo_nothing_kept">No es pot desfer: no s&apos;ha desat res per restaurar</string>
     <string name="activity_undo_plan">Desfés tot el pla</string>
@@ -583,4 +583,13 @@
     <string name="currency_search">Cerca per nom o codi</string>
     <string name="currency_no_conversion">Els imports no es converteixen: 10,50 continua sent 10,50 en la nova moneda. Només surten monedes amb els mateixos decimals.</string>
     <string name="currency_failed">No s’ha pogut canviar la moneda. Torna-ho a provar.</string>
+    <string name="permissions_title">Els membres poden</string>
+    <string name="permissions_plan">Planificar per a tothom</string>
+    <string name="permissions_plan_body">Afegir, canviar i repartir qualsevol tasca. Si no, planifiquen les seves i marquen el que els toca.</string>
+    <string name="permissions_expenses">Afegir despeses</string>
+    <string name="permissions_expenses_body">Afegir i canviar despeses. Saldar comptes sempre es pot.</string>
+    <string name="permissions_invite">Enviar invitacions</string>
+    <string name="permissions_invite_body">Compartir un codi o un enllaç per unir-se a l’espai.</string>
+    <string name="permissions_note">El propietari i els administradors sempre poden fer tot això, i només ells ho canvien.</string>
+    <string name="permissions_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
 </resources>

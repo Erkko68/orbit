@@ -1,6 +1,7 @@
 package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import dev.gitlive.firebase.firestore.Timestamp
@@ -29,6 +30,13 @@ class SpaceMapperTest {
         val space = mapSpace("space-1", name = "Flat 4B", accent = null, memberIds = null, formerMembers = null)
 
         assertEquals(Space("space-1", "Flat 4B", accent = 0, memberIds = emptyList()), space)
+    }
+
+    @Test
+    fun aMissingPermissionKeepsItsDefault() {
+        val space = mapSpace("space-1", name = "Flat 4B", accent = 0, memberIds = null, permissions = mapOf("plan" to false))
+
+        assertEquals(Permissions(plan = false, expenses = true, invite = false), space?.permissions)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import kotlinx.datetime.LocalDate
@@ -18,6 +19,7 @@ internal fun mapSpace(
     memberIds: List<String>?,
     formerMembers: Map<String, String>? = null,
     currency: String? = null,
+    permissions: Map<String, Boolean>? = null,
 ): Space? = name?.let {
     Space(
         id = id,
@@ -26,8 +28,24 @@ internal fun mapSpace(
         memberIds = memberIds.orEmpty(),
         formerMembers = formerMembers.orEmpty(),
         currency = currency ?: DEFAULT_CURRENCY,
+        permissions = permissionsOf(permissions.orEmpty()),
     )
 }
+
+/** A missing switch keeps its default (ADR 0022). */
+private fun permissionsOf(stored: Map<String, Boolean>): Permissions = Permissions().let {
+    Permissions(
+        plan = stored[PERMISSION_PLAN] ?: it.plan,
+        expenses = stored[PERMISSION_EXPENSES] ?: it.expenses,
+        invite = stored[PERMISSION_INVITE] ?: it.invite,
+    )
+}
+
+/** A space's `permissions` map and its keys, as the rules name them. */
+internal const val PERMISSIONS = "permissions"
+internal const val PERMISSION_PLAN = "plan"
+internal const val PERMISSION_EXPENSES = "expenses"
+internal const val PERMISSION_INVITE = "invite"
 
 /** A member from the fields of its document. The document id is the user's uid. */
 internal fun mapMember(

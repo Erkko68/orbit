@@ -10,6 +10,7 @@ import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Module
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Schedule
@@ -73,6 +74,8 @@ data class ItemUiState(
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,
+    /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
+    val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
     val scheduleEditor: ScheduleEditor? = null,
     val checklistEditor: ChecklistEditor? = null,
@@ -90,9 +93,19 @@ data class ItemUiState(
     /** There is an item to show. */
     val loaded: Boolean get() = !loading && !loadFailed && !notFound
 
+    /**
+     * The user plans this item, so everything on it changes: they plan for everyone, or it is theirs because they
+     * create it or created it (ADR 0022). The rule of `Item.editableBy`.
+     */
+    val plans: Boolean get() = isNew || may.plan || (createdBy != null && createdBy == currentUserId)
+
+    /** The user does it, completing or reopening it and ticking or adding to its checklist: they plan it, or it is theirs or no one's. */
+    val does: Boolean get() = plans || assignment == null || isAnyones || currentUserId in assigneeIds
+
     /** The screen can be used: a sheet can open, or a change be kept. A new item fills in in any order. */
-    val canEdit: Boolean get() = loaded
+    val canEdit: Boolean get() = loaded && plans
     val canSubmit: Boolean get() = canEdit && !submitting
+    val canDo: Boolean get() = loaded && does && !submitting
 
     /** A new item is written once it has a name. */
     val canCreate: Boolean get() = isNew && shownTitle.isNotBlank() && !submitting
@@ -109,7 +122,10 @@ data class ItemUiState(
     /** The cost would charge someone who left: it is fixed on its screen before the item can be done. */
     val costInvalid: Boolean
         get() = !costCharged && members.isNotEmpty() && costErrors(title, cost, memberNames.keys).isNotEmpty()
-    val canComplete: Boolean get() = canSubmit && !costInvalid
+    val canComplete: Boolean get() = canDo && !costInvalid
+
+    /** A cost is an expense to come, so planning one needs the right to add expenses too. */
+    val canPlanCost: Boolean get() = canEdit && may.expenses
 
     /** What the expense screen plans from: a new item's cost as it stands. A written item's, it reads itself. */
     val draftCost: String get() = if (isNew) encodePlannedCost(cost) else ""
@@ -160,6 +176,13 @@ data class ItemUiState(
 
     val isAnyones: Boolean get() = assignment == Assignment.Anyone
 
+    /** The user gives items to anyone, takes turns and makes them anyone's; without planning for everyone, only to themselves. */
+    val assignsOthers: Boolean get() = may.plan
+
+    /** Who the Who sheet lists. */
+    val pickableFaces: List<ItemFace>
+        get() = if (assignsOthers) memberFaces else memberFaces.filter { it.id == currentUserId }
+
     /** The members take turns (ADR 0015). */
     val rotation: Assignment.Rotation? get() = assignment as? Assignment.Rotation
     val isRotating: Boolean get() = rotation != null
@@ -178,7 +201,7 @@ data class ItemUiState(
     val hasEntries: Boolean get() = entries.isNotEmpty()
 
     /** A ledger expense needs an existing checklist item to link back to. */
-    val canAddExpense: Boolean get() = !isNew && canSubmit && checklist != null
+    val canAddExpense: Boolean get() = !isNew && loaded && !submitting && checklist != null && may.expenses
 
     /** One list, what is left first. An entry just ticked keeps its place for a moment. */
     val shownEntries: List<ChecklistEntry> get() = entries.sortedBy { settling[it.id] ?: it.checked }
@@ -186,5 +209,5 @@ data class ItemUiState(
     val checkedCount: Int get() = entries.count { it.checked }
     val entryCount: Int get() = entries.size
 
-    val canAddEntry: Boolean get() = canEdit && newEntry.isNotBlank()
+    val canAddEntry: Boolean get() = loaded && does && newEntry.isNotBlank()
 }
