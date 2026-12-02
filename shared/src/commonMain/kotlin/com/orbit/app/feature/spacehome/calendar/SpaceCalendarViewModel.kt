@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.DateTimeUnit
@@ -176,18 +177,9 @@ class SpaceCalendarViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
 
-    fun selectMemberFilter(member: ItemMemberFilter) {
-        filters.value =
-            filters.value.copy(
-                selection = filters.value.selection.copy(member = member),
-                picker = filters.value.picker.takeIf { it == ItemFilterPicker.ALL })
-    }
+    fun selectMemberFilter(member: ItemMemberFilter) = filters.update { it.selectMember(member) }
 
-    fun selectKind(kind: ItemKindFilter) {
-        filters.value = filters.value.copy(
-            selection = filters.value.selection.copy(kind = kind),
-            picker = filters.value.picker.takeIf { it == ItemFilterPicker.ALL })
-    }
+    fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
 
     fun openFilters() {
         filters.value = filters.value.copy(picker = ItemFilterPicker.ALL)

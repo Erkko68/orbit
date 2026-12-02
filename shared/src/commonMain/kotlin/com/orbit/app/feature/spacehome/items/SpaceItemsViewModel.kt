@@ -126,18 +126,9 @@ class SpaceItemsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceItemsUiState(loading = true))
 
-    fun selectMemberFilter(member: ItemMemberFilter) {
-        filters.value =
-            filters.value.copy(
-                selection = filters.value.selection.copy(member = member),
-                picker = filters.value.picker.takeIf { it == ItemFilterPicker.ALL })
-    }
+    fun selectMemberFilter(member: ItemMemberFilter) = filters.update { it.selectMember(member) }
 
-    fun selectKind(kind: ItemKindFilter) {
-        filters.value = filters.value.copy(
-            selection = filters.value.selection.copy(kind = kind),
-            picker = filters.value.picker.takeIf { it == ItemFilterPicker.ALL })
-    }
+    fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
 
     fun openMemberPicker() {
         filters.value = filters.value.copy(picker = ItemFilterPicker.PERSON)

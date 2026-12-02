@@ -22,6 +22,15 @@ data class ItemFiltersUiState(
         get() = selectedMemberId?.let { id ->
             members.firstOrNull { it.id == id }?.name ?: id
         }
+
+    internal fun selectMember(member: ItemMemberFilter) = select(selection.copy(member = member))
+
+    internal fun selectKind(kind: ItemKindFilter) = select(selection.copy(kind = kind))
+
+    private fun select(selection: ItemFilters) = copy(
+        selection = selection,
+        picker = picker.takeIf { it == ItemFilterPicker.ALL },
+    )
 }
 
 enum class ItemFilterPicker { PERSON, KIND, ALL }
