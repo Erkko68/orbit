@@ -115,7 +115,7 @@ private fun Rows(
             today = state.today,
             onClick = { onOpen(item.id) },
             onDoneChange = { done -> if (item.completionId == null) viewModel.toggleDone(item.id, done) },
-            submitting = state.submitting || item.completionId != null,
+            submitting = state.submitting || item.completionId != null || !item.canDo,
             modifier = Modifier.fillMaxWidth(),
         )
     }

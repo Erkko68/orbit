@@ -415,8 +415,8 @@
     <string name="activity_by_assistant">%1$s · con l&apos;assistente</string>
     <string name="activity_undo">Annulla modifica</string>
     <string name="activity_undo_failed">Impossibile annullare. Riprova.</string>
-    <string name="activity_undo_too_old">Non si può annullare: è passato più di un giorno</string>
     <string name="activity_undo_changed_since">Non si può annullare: è cambiato dopo</string>
+    <string name="activity_undo_moved_on">Non si può annullare: è già passata alla data successiva</string>
     <string name="activity_undo_not_allowed">Non si può annullare: solo chi l&apos;ha aggiunto o un admin può eliminarlo</string>
     <string name="activity_undo_nothing_kept">Non si può annullare: non è stato salvato nulla da ripristinare</string>
     <string name="activity_undo_plan">Annulla tutto il piano</string>
@@ -583,4 +583,13 @@
     <string name="currency_search">Cerca per nome o codice</string>
     <string name="currency_no_conversion">Gli importi non vengono convertiti: 10,50 resta 10,50 nella nuova valuta. Sono elencate solo le valute con gli stessi decimali.</string>
     <string name="currency_failed">Impossibile cambiare la valuta. Riprova.</string>
+    <string name="permissions_title">I membri possono</string>
+    <string name="permissions_plan">Pianificare per tutti</string>
+    <string name="permissions_plan_body">Aggiungere, cambiare e assegnare qualsiasi attività. Altrimenti pianificano le proprie e spuntano ciò che tocca a loro.</string>
+    <string name="permissions_expenses">Aggiungere spese</string>
+    <string name="permissions_expenses_body">Aggiungere e cambiare spese. Saldare i conti si può sempre.</string>
+    <string name="permissions_invite">Inviare inviti</string>
+    <string name="permissions_invite_body">Condividere un codice o un link per entrare nello spazio.</string>
+    <string name="permissions_note">Il proprietario e gli amministratori possono sempre fare tutto questo, e solo loro lo cambiano.</string>
+    <string name="permissions_failed">Impossibile salvare la modifica. Riprova.</string>
 </resources>

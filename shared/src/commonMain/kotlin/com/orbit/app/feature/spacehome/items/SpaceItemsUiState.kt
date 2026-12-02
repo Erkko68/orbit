@@ -50,6 +50,10 @@ data class SpaceItem(
     val checklist: SpaceItemChecklist? = null,
     val completionId: String? = null,
     val completedOn: LocalDate? = null,
+    /** The user may complete or reopen it: it is theirs or no one's, or they plan it (ADR 0022). */
+    val canDo: Boolean = true,
+    /** The user may change it, such as moving it to another day. */
+    val canPlan: Boolean = true,
 ) {
     val rowKey: String get() = completionId?.let { "completion-$it" } ?: id
 

@@ -59,7 +59,7 @@ class SpaceCalendarTabTest : ComposeTest() {
                 )
             )
         }
-        val vm = SpaceCalendarViewModel(spaceId, items, spaces)
+        val vm = SpaceCalendarViewModel(spaceId, items, spaces, auth)
         val opened = mutableListOf<String>()
         setContent {
             OrbitTheme {
@@ -100,7 +100,7 @@ class SpaceCalendarTabTest : ComposeTest() {
                 )
             )
         }
-        val viewModel = SpaceCalendarViewModel(spaceId, items, spaces)
+        val viewModel = SpaceCalendarViewModel(spaceId, items, spaces, auth)
         val opened = mutableListOf<String>()
         setContent {
             OrbitTheme {

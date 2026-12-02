@@ -5,7 +5,7 @@ import orbit.shared.generated.resources.invite_create_failed
 import orbit.shared.generated.resources.invite_renew_failed
 import org.jetbrains.compose.resources.StringResource
 
-/** The invitation sheet of the settings of a space. It only opens for an owner or admin. */
+/** The invitation sheet of the settings of a space. It only opens for who may invite (ADR 0022). */
 data class InviteUiState(
     val canInvite: Boolean = false,
     /** The invitation sheet is open. */

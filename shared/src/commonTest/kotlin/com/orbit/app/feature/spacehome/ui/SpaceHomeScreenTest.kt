@@ -244,6 +244,10 @@ class SpaceHomeScreenTest : ComposeTest() {
 
     @Test
     fun theAddButtonOpensANewItem() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
         var added = 0
         setContent {
             OrbitTheme {
@@ -267,6 +271,10 @@ class SpaceHomeScreenTest : ComposeTest() {
 
     @Test
     fun theAddMenuOpensTheAssistant() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
         var opened = 0
         setContent {
             OrbitTheme {
@@ -291,6 +299,10 @@ class SpaceHomeScreenTest : ComposeTest() {
 
     @Test
     fun theAddMenuDisablesTheAssistantOfflineAndKeepsNewTaskAvailable() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
         connectivity.setOnline(false)
         var added = 0
         var assistantOpened = 0

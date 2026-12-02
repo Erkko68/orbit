@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ class SpaceSettingsViewModel(
             role = members.firstOrNull { it.userId == user?.id }?.role,
             spaceName = space?.name.orEmpty(),
             currency = space?.currency ?: DEFAULT_CURRENCY,
+            permissions = space?.permissions ?: Permissions(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceSettingsUiState())
 
@@ -82,6 +84,18 @@ class SpaceSettingsViewModel(
             attempt("Changing the currency of space $spaceId") { spaces.changeCurrency(spaceId, currency) }
                 .onSuccess { form.update { it.copy(savingCurrency = false, pickingCurrency = false) } }
                 .onFailure { form.update { it.copy(savingCurrency = false, currencyFailed = true) } }
+        }
+    }
+
+    /** Turns one of the switches of "Members can" on or off, for an owner or admin. A failure leaves it as saved and says so. */
+    fun togglePermission(permission: MemberPermission) {
+        val state = uiState.value
+        if (!state.canChangePermissions) return
+        val next = permission.toggled(state.permissions)
+        form.update { it.copy(savingPermissions = true, permissionsFailed = false) }
+        viewModelScope.launch {
+            val result = attempt("Changing what members may do in space $spaceId") { spaces.setPermissions(spaceId, next) }
+            form.update { it.copy(savingPermissions = false, permissionsFailed = result.isFailure) }
         }
     }
 

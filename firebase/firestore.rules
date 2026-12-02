@@ -65,6 +65,14 @@ service cloud.firestore {
       return hasRole(spaceId, request.auth.uid, ['owner', 'admin']);
     }
 
+    // What the owner and admins let the members of a space do (ADR 0022): they always may, a member when the space's
+    // permissions allow it. A missing key is its default, which is the behaviour from before the switches.
+    function allows(spaceId, permission) {
+      return isAdminOrOwner(spaceId) || (isMember(spaceId)
+        && get(spacePath(spaceId)).data.get('permissions', {})
+          .get(permission, {'plan': true, 'expenses': true, 'invite': false}[permission]));
+    }
+
     // Fields set once, on creation, that no later write may change.
     function keepsCreation() {
       return !changedKeys().hasAny(['createdBy', 'createdAt', 'spaceId']);
@@ -97,9 +105,13 @@ service cloud.firestore {
     match /spaces/{spaceId} {
 
       // A space keeps a name that is not blank, a whole-number colour and an ISO 4217 code, whatever an edit changes.
-      // A space without a currency counts in euros (ADR 0020).
+      // A space without a currency counts in euros (ADR 0020). Its permissions are the three switches of ADR 0022.
       function hasValidSpaceFields() {
-        return request.resource.data.name is string
+        let permissions = request.resource.data.get('permissions', {});
+        return permissions is map
+          && permissions.keys().hasOnly(['plan', 'expenses', 'invite'])
+          && permissions.values().hasOnly([true, false])
+          && request.resource.data.name is string
           && request.resource.data.name.trim().size() > 0
           && request.resource.data.accent is int
           && request.resource.data.get('currency', 'EUR') is string
@@ -292,8 +304,9 @@ service cloud.firestore {
       }
 
       // ── spaces/{spaceId}/items/{itemId} ─────────────────────────────────────────────────────────
-      // Every member creates, edits and completes any item, since the space shares them. Only its creator,
-      // an admin or the owner deletes one (ADR 0002, "Roles").
+      // Every member creates, edits and completes any item, since the space shares them, unless the space turned
+      // `plan` off: then a member plans only items of their own and does the rest (ADR 0022). Only its creator, an
+      // admin or the owner deletes one (ADR 0002, "Roles").
 
       match /items/{itemId} {
 
@@ -344,6 +357,70 @@ service cloud.firestore {
             || request.resource.data.get('completedBy', request.auth.uid) == request.auth.uid;
         }
 
+        function assignmentOf(data) {
+          return data.get('modules', {}).get('assignment', null);
+        }
+
+        // The item is the caller's or no one's: its assignment names them, is anyone's or names no one. `assigneeId`
+        // is how one member was stored before an item could have several.
+        function isMineOrNoOnes(data) {
+          let assignment = assignmentOf(data);
+          return assignment == null
+            || assignment.mode == 'anyone'
+            || request.auth.uid in assignment.get('assigneeIds', [])
+            || assignment.get('assigneeId', null) == request.auth.uid
+            || (assignment.get('assigneeIds', []).size() == 0 && assignment.get('assigneeId', null) == null);
+        }
+
+        // Given to no one or to the caller alone: all a member who does not plan may give an item.
+        function keepsToSelf(data) {
+          let assignment = assignmentOf(data);
+          return assignment == null
+            || (assignment.mode == 'member' && assignment.get('assigneeIds', []) == [request.auth.uid]);
+        }
+
+        // allows() for a new item: the batch that creates a space adds its first items before its member documents
+        // exist, so this reads them as the batch leaves them. Both switches it checks default to on.
+        function allowsAfter(permission) {
+          let member = memberPath(spaceId, request.auth.uid);
+          return (existsAfter(member) && getAfter(member).data.role in ['owner', 'admin'])
+            || getAfter(spacePath(spaceId)).data.get('permissions', {}).get(permission, true);
+        }
+
+        function changedModules() {
+          return request.resource.data.get('modules', {}).diff(resource.data.get('modules', {})).affectedKeys();
+        }
+
+        // A member who does not plan edits the items they created, and gives them to no one else.
+        function plansOwn() {
+          return resource.data.createdBy == request.auth.uid
+            && (!('assignment' in changedModules()) || keepsToSelf(request.resource.data));
+        }
+
+        // A rotation passes the turn to the next member in its order, and changes nothing else (ADR 0015).
+        function passesTurn(before, after) {
+          return before.mode == 'rotation'
+            && after.diff(before).affectedKeys().hasOnly(['assigneeIds'])
+            && after.assigneeIds.size() == 1
+            && after.assigneeIds[0] in before.rotation;
+        }
+
+        // Doing an item of the caller's or no one's without planning it: completing or reopening it, which may roll
+        // a recurring one forward and pass its turn, and ticking or adding to its checklist. Rules cannot iterate the
+        // entries, so they check that none disappears, not that a text stayed the same (ADR 0022).
+        function onlyDoes() {
+          let before = resource.data.get('modules', {});
+          let after = request.resource.data.get('modules', {});
+          let modules = changedModules();
+          return isMineOrNoOnes(resource.data)
+            && changedKeys().hasOnly(['status', 'completedBy', 'completedAt', 'effortRecorded', 'costExpenseId', 'modules'])
+            && modules.hasOnly(['schedule', 'assignment', 'checklist'])
+            && (!('schedule' in modules) || ('recurrence' in after && after.schedule.date > before.schedule.date))
+            && (!('assignment' in modules) || passesTurn(before.assignment, after.assignment))
+            && (!('checklist' in modules)
+              || after.checklist.entries.keys().hasAll(before.get('checklist', {}).get('entries', {}).keys()));
+        }
+
         allow read: if isMember(spaceId);
         allow create: if isMemberAfter(spaceId)
           && request.resource.data.createdBy == request.auth.uid
@@ -353,7 +430,9 @@ service cloud.firestore {
           && request.resource.data.status == 'open'
           && !request.resource.data.get('effortRecorded', false)
           && keepsEffort()
-          && keepsCost();
+          && keepsCost()
+          && (allowsAfter('plan') || keepsToSelf(request.resource.data))
+          && (!('cost' in request.resource.data.get('modules', {})) || allowsAfter('expenses'));
         allow update: if isMember(spaceId)
           && keepsCreation()
           && isTitle(request.resource.data.title)
@@ -361,7 +440,9 @@ service cloud.firestore {
           && completesAsSelf()
           && keepsEffort()
           && keepsEffortRecord()
-          && keepsCost();
+          && keepsCost()
+          && (allows(spaceId, 'plan') || plansOwn() || onlyDoes())
+          && (!('cost' in changedModules()) || allows(spaceId, 'expenses'));
         allow delete: if isMember(spaceId)
           && (resource.data.createdBy == request.auth.uid || isAdminOrOwner(spaceId));
       }
@@ -452,7 +533,8 @@ service cloud.firestore {
 
       // ── spaces/{spaceId}/expenses/{expenseId} ──────────────────────────────────────────────────
       // The ledger. Editing and deleting follow the item table: every member edits, only the creator, an
-      // admin or the owner deletes. Rules cannot sum a split of any size, so the domain checks that the shares
+      // admin or the owner deletes. A space can turn `expenses` off for its members (ADR 0022): then they still record
+      // a settlement they paid, and completing an item still charges its cost. Rules cannot sum a split of any size, so the domain checks that the shares
       // add up, and balances only trust the shares (ADR 0003). A settlement is recorded by who paid it, never in
       // someone else's name: the one who owes is trusted to say they paid, and nobody confirms receiving it.
 
@@ -479,18 +561,29 @@ service cloud.firestore {
             && hasValidAllocation(data);
         }
 
+        // The expense the batch that completes an item adds for its cost: the item names it (ADR 0014).
+        function chargesItemCost(data) {
+          return data.get('itemId', '') != ''
+            && getAfter(/databases/$(database)/documents/spaces/$(spaceId)/items/$(data.itemId))
+              .data.get('costExpenseId', null) == expenseId;
+        }
+
         allow read: if isMember(spaceId);
         allow create: if isMemberAfter(spaceId)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.spaceId == spaceId
           && isExpense(request.resource.data)
-          && (request.resource.data.kind != 'settlement' || request.resource.data.paidBy == request.auth.uid);
+          && (request.resource.data.kind != 'settlement' || request.resource.data.paidBy == request.auth.uid)
+          && (request.resource.data.kind == 'settlement' || allows(spaceId, 'expenses')
+            || chargesItemCost(request.resource.data));
         allow update: if isMember(spaceId)
           && keepsCreation()
           && !changedKeys().hasAny(['kind', 'itemId'])
           && (resource.data.kind != 'settlement' || !changedKeys().hasAny(['paidBy']))
-          && isExpense(request.resource.data);
+          && isExpense(request.resource.data)
+          && (allows(spaceId, 'expenses')
+            || (resource.data.kind == 'settlement' && resource.data.createdBy == request.auth.uid));
         allow delete: if isMember(spaceId)
           && (resource.data.createdBy == request.auth.uid || isAdminOrOwner(spaceId));
       }
@@ -498,17 +591,18 @@ service cloud.firestore {
 
     // ── invitations/{code} ────────────────────────────────────────────────────────────────────────
     // An invitation to one space, the document id being the code (ADR 0002). A bearer capability: whoever
-    // knows the code reads it by id, nobody lists them across spaces. Joining checks it (validInvitation).
+    // knows the code reads it by id, nobody lists them across spaces. Joining checks it (validInvitation). The owner and
+    // admins invite, and members too when the space allows it (ADR 0022).
 
     match /invitations/{code} {
       allow get: if isAuthenticated();
-      allow list: if isAuthenticated() && isAdminOrOwner(resource.data.spaceId);
+      allow list: if isAuthenticated() && allows(resource.data.spaceId, 'invite');
       allow create: if isAuthenticated()
         && code.matches('^[A-HJ-NP-Z2-9]{8}$')
         && request.resource.data.keys().hasOnly(['spaceId', 'createdBy', 'createdAt', 'expiresAt', 'revoked'])
         && request.resource.data.keys().hasAll(['spaceId', 'createdBy', 'createdAt', 'expiresAt', 'revoked'])
         && request.resource.data.spaceId is string
-        && isAdminOrOwner(request.resource.data.spaceId)
+        && allows(request.resource.data.spaceId, 'invite')
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.expiresAt is timestamp
@@ -517,7 +611,7 @@ service cloud.firestore {
         && request.resource.data.revoked == false;
       // Revoking is the only change, and it cannot be undone.
       allow update: if isAuthenticated()
-        && isAdminOrOwner(resource.data.spaceId)
+        && allows(resource.data.spaceId, 'invite')
         && changedKeys().hasOnly(['revoked'])
         && request.resource.data.revoked == true;
       allow delete: if false;

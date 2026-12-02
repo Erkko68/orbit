@@ -34,7 +34,8 @@ class FirestorePlanRepository(
                 batch.set(it.collection(MEMBERS).document(user.id), ownerMemberDocument(user.displayName, user.photoUrl))
             }
         }
-        val planId = space.collection(ACTIVITY).document.id
+        // A plan that creates its space takes the space's id, so undo knows not to empty the space (ADR 0021).
+        val planId = if (spaceId.isEmpty()) space.id else space.collection(ACTIVITY).document.id
         plan.accepted.forEach { proposal ->
             val item = space.collection(ITEMS).document
             batch.set(item, itemDocument(space.id, proposal.item, user.id)) { encodeDefaults = false }

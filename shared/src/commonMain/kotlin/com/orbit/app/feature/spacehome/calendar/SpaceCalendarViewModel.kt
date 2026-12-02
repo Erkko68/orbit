@@ -10,16 +10,19 @@ import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.agendaOf
 import com.orbit.app.domain.model.endOfWeek
 import com.orbit.app.domain.model.movedTo
 import com.orbit.app.domain.model.recurrenceErrors
 import com.orbit.app.domain.model.scheduleErrors
+import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.occurrencesBetween
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.spacehome.items.allowing
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -53,6 +56,7 @@ class SpaceCalendarViewModel(
     private val spaceId: String,
     private val items: ItemRepository,
     spaces: SpaceRepository,
+    auth: AuthRepository,
 ) : ViewModel() {
     private val start = today()
     private val view = MutableStateFlow(CalendarView.MONTH)
@@ -66,6 +70,18 @@ class SpaceCalendarViewModel(
     private val members = flow { emitAll(spaces.observeMembers(spaceId)) }
         .onStart { emit(emptyList()) }
         .orOnFailure("Loading assignees for the calendar of $spaceId", emptyList())
+
+    // What the user may do with each row (ADR 0022). Unread, it allows nothing, and the rules agree.
+    private val may = combine(
+        flow { emitAll(spaces.observeSpaces()) }
+            .map { all -> all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions() }
+            .onStart { emit(Permissions()) }
+            .orOnFailure("Loading the permissions of $spaceId", Permissions()),
+        members,
+        auth.session,
+    ) { permissions, members, user ->
+        user?.id to permissions.forRole(members.firstOrNull { it.userId == user?.id }?.role)
+    }
 
     // One query covers both the agenda's week and the month shown.
     private val loaded = month
@@ -94,7 +110,9 @@ class SpaceCalendarViewModel(
     }
 
     val uiState: StateFlow<SpaceCalendarUiState> =
-        combine(loaded, picks, members, completed, movingId) { load, picks, members, completed, moving ->
+        combine(loaded, picks, combine(members, may, ::Pair), completed, movingId) { load, picks, (members, may), completed, moving ->
+            val (userId, permissions) = may
+            fun row(item: Item) = toSpaceItem(item, members).allowing(item, userId, permissions)
             val open = load.valueOrNull.orEmpty().filter { it.status is ItemStatus.Open }
             val today = today()
             val first = requireNotNull(picks.month)
@@ -106,7 +124,7 @@ class SpaceCalendarViewModel(
             fun rows(list: List<Item>) = list.map { occurrence ->
                 val schedule = requireNotNull(occurrence.modules.schedule)
                 CalendarOccurrence(
-                    item = toSpaceItem(occurrence, members),
+                    item = row(occurrence),
                     date = schedule.date,
                     canComplete = open.first { it.id == occurrence.id }.modules.schedule == schedule,
                 )
@@ -125,11 +143,11 @@ class SpaceCalendarViewModel(
                 selectedItems = selectedItems,
                 overdue = overdue,
                 days = days,
-                completed = completed.map { CalendarOccurrence(toSpaceItem(it, members), day, canComplete = false) },
+                completed = completed.map { CalendarOccurrence(row(it), day, canComplete = false) },
                 // Only the stored occurrence moves: a projected one is not the item's own date.
                 moving = moving?.let { id ->
                     (selectedItems + overdue + days.flatMap { it.items })
-                        .firstOrNull { it.item.id == id && it.canComplete }?.item
+                        .firstOrNull { it.item.id == id && it.canComplete && it.item.canPlan }?.item
                 },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
@@ -153,7 +171,7 @@ class SpaceCalendarViewModel(
     fun complete(occurrenceKey: String) {
         val state = uiState.value
         val occurrence = (state.selectedItems + state.overdue + state.days.flatMap { it.items })
-            .firstOrNull { it.key == occurrenceKey && it.canComplete } ?: return
+            .firstOrNull { it.key == occurrenceKey && it.canComplete && it.item.canDo } ?: return
         val itemId = occurrence.item.id
         write("Completing item $itemId in space $spaceId") {
             val item = items.observeItems(spaceId).first().firstOrNull { it.id == itemId }
@@ -178,7 +196,8 @@ class SpaceCalendarViewModel(
      * moves only the occurrence it is on: it keeps its recurrence, and the next date counts from this one (ADR 0011).
      */
     fun move(day: LocalDate) {
-        val itemId = movingId.value ?: return
+        // Only what the user may change moves, so the sheet's item, not just the id it was opened for.
+        val itemId = uiState.value.moving?.id ?: return
         movingId.value = null
         write("Moving item $itemId in space $spaceId to $day") {
             val item = items.observeItems(spaceId).first().first { it.id == itemId }

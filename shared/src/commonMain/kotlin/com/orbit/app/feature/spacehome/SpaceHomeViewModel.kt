@@ -6,6 +6,7 @@ import com.orbit.app.core.initialsOf
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.Item
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.isDueFor
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
@@ -58,6 +59,7 @@ class SpaceHomeViewModel(
         },
     ) { allSpaces, members, loaded, user, form ->
         val space = allSpaces.firstOrNull { it.id == spaceId }
+        val role = members.firstOrNull { it.userId == user?.id }?.role
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         form.copy(
             name = space?.name.orEmpty(),
@@ -66,6 +68,7 @@ class SpaceHomeViewModel(
             faces = members.mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) },
             today = today,
             headline = loaded?.let { headlineOf(it, user?.id, today) },
+            may = (space?.permissions ?: Permissions()).forRole(role),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceHomeUiState())
 

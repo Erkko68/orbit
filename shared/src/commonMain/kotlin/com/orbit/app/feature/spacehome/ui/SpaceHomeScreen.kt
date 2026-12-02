@@ -99,7 +99,7 @@ fun SpaceHomeScreen(
             )
         },
         floatingActionButton = {
-            if (state.canAddItem) {
+            if (state.offersAssistant) {
                 OrbitAddMenu(
                     expanded = state.addMenuOpen,
                     onExpandedChange = { open -> if (open) viewModel.openAddMenu() else viewModel.closeAddMenu() },
@@ -120,7 +120,9 @@ fun SpaceHomeScreen(
                         ),
                     ),
                 )
-            } else {
+            } else if (state.canAddItem) {
+                OrbitAddButton(stringResource(Res.string.space_new_task), { onNewItem(state.newItemDay) })
+            } else if (state.canAddExpense) {
                 OrbitAddButton(stringResource(Res.string.expense_add), onNewExpense)
             }
         },

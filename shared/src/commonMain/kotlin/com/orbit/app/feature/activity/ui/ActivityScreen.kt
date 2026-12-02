@@ -50,6 +50,7 @@ import orbit.shared.generated.resources.activity_someone
 import orbit.shared.generated.resources.activity_title
 import orbit.shared.generated.resources.activity_undo
 import orbit.shared.generated.resources.activity_undo_changed_since
+import orbit.shared.generated.resources.activity_undo_moved_on
 import orbit.shared.generated.resources.activity_undo_failed
 import orbit.shared.generated.resources.activity_undo_not_allowed
 import orbit.shared.generated.resources.activity_undo_nothing_kept
@@ -57,7 +58,6 @@ import orbit.shared.generated.resources.activity_undo_plan
 import orbit.shared.generated.resources.activity_undo_plan_body
 import orbit.shared.generated.resources.activity_undo_plan_confirm
 import orbit.shared.generated.resources.activity_undo_plan_title
-import orbit.shared.generated.resources.activity_undo_too_old
 import orbit.shared.generated.resources.back
 import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.ic_arrow_back
@@ -198,8 +198,8 @@ private fun EntryRow(
 }
 
 private fun blockedReason(reason: UndoBlock): StringResource = when (reason) {
-    UndoBlock.TOO_OLD -> Res.string.activity_undo_too_old
     UndoBlock.CHANGED_SINCE -> Res.string.activity_undo_changed_since
+    UndoBlock.MOVED_ON -> Res.string.activity_undo_moved_on
     UndoBlock.NOT_ALLOWED -> Res.string.activity_undo_not_allowed
     UndoBlock.NOTHING_KEPT -> Res.string.activity_undo_nothing_kept
 }

@@ -1,5 +1,6 @@
 package com.orbit.app.feature.spacehome.items
 
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -138,6 +139,27 @@ class SpaceItemsViewModelTest {
         viewModel.reopen(itemId)
         val reopened = viewModel.uiState.first { !it.items.single().done }
         assertFalse(reopened.items.single().done)
+    }
+
+    @Test
+    fun aMemberWhoDoesNotPlanCompletesOnlyWhatIsTheirsOrNoOnes() = runTest {
+        auth.signIn(ANA, "secret")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+        val anas = items.create(id, NewItem("Book plumber", modules = ItemModules(assignment = Assignment.ToMembers(setOf(ANA)))))
+        items.create(id, NewItem("Water plants"))
+        spaces.setPermissions(id, Permissions(plan = false))
+        auth.signIn("cy@orbit.app", "secret")
+        val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        val rows = viewModel.uiState.first { it.items.size == 2 }.items.associateBy { it.title }
+        assertFalse(rows.getValue("Book plumber").canDo)
+        assertTrue(rows.getValue("Water plants").canDo)
+        assertFalse(rows.getValue("Water plants").canPlan)
+
+        viewModel.toggleDone(anas, done = true)
+        assertTrue(items.observeItems(id).first().none { it.status is ItemStatus.Done })
     }
 
     @Test

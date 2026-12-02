@@ -27,13 +27,14 @@ import kotlin.time.Instant
  * undone while it is recent, and a whole assistant confirmation goes all together or not at all.
  *
  * Everything is read from the cache the history screen's listeners keep, as the writes that made the entries do, so
- * an undo works offline. Only reopening a plain completion is pushed to the other members, because it goes through
- * [ItemRepository.reopen]; the other undos are not, and those phones catch up when they next open the app.
+ * an undo works offline. An undo of an item is pushed to the other members like any other change of it (ADR 0019),
+ * so their reminders follow.
  */
 class FirestoreUndoRepository(
     private val auth: AuthRepository,
     private val firestore: FirebaseFirestore,
     private val items: ItemRepository,
+    private val push: ItemChangePush,
 ) : UndoRepository {
     override suspend fun undo(spaceId: String, activityId: String) {
         val entry = Entry.of(activity(spaceId).document(activityId).get(Source.CACHE))
@@ -45,7 +46,7 @@ class FirestoreUndoRepository(
         val userId = auth.requireUser().id
         val batch = firestore.batch()
         batch.stage(spaceId, userId, entry)
-        writeLocally("Undoing ${actionKey(entry.action)} of ${entry.targetId}") { batch.commit() }
+        commit("Undoing ${actionKey(entry.action)} of ${entry.targetId}", spaceId, listOf(entry), batch)
     }
 
     override suspend fun undoPlan(spaceId: String, planId: String) {
@@ -55,7 +56,13 @@ class FirestoreUndoRepository(
         val userId = auth.requireUser().id
         val batch = firestore.batch()
         entries.forEach { batch.stage(spaceId, userId, it) }
-        writeLocally("Undoing the plan $planId") { batch.commit() }
+        commit("Undoing the plan $planId", spaceId, entries, batch)
+    }
+
+    /** Pushes the items among [entries]' targets once the batch is in; an expense moves no reminder. */
+    private suspend fun commit(what: String, spaceId: String, entries: List<Entry>, batch: WriteBatch) {
+        val itemIds = entries.filter { it.target == ActivityTarget.ITEM }.map { it.targetId }.distinct()
+        if (itemIds.isEmpty()) writeLocally(what) { batch.commit() } else push.writePushed(what, spaceId, itemIds) { batch.commit() }
     }
 
     /** Refuses an entry when a later one is about the same target: it is no longer as the entry left it. */
@@ -89,8 +96,9 @@ class FirestoreUndoRepository(
                 log(spaceId, userId, ActivityAction.CREATE, entry, entry.title)
             }
 
-            ActivityAction.EDIT, ActivityAction.COMPLETE -> restore(spaceId, userId, document, entry)
-            ActivityAction.REOPEN -> error("A reopening has nothing to undo")
+            ActivityAction.EDIT -> restore(spaceId, userId, document, entry)
+            // A plain completion is reopened before it gets here, and one that moved on is not undone (ADR 0021).
+            ActivityAction.COMPLETE, ActivityAction.REOPEN -> error("${actionKey(entry.action)} is not undone here")
         }
     }
 

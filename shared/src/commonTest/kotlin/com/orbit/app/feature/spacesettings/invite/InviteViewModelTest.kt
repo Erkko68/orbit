@@ -1,6 +1,7 @@
 package com.orbit.app.feature.spacesettings.invite
 
 import com.orbit.app.domain.model.Invitation
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -85,6 +86,17 @@ class InviteViewModelTest {
         auth.signOut()
         auth.signIn("ben@orbit.app", "secret")
         assertFalse(inviteViewModel(spaces, InMemoryInvitationRepository(auth)).uiState.value.canInvite)
+    }
+
+    @Test
+    fun aPlainMemberInvitesWhenTheSpaceLetsMembersInvite() = runTest {
+        val spaces = FakeSpaceRepository.withMembers(
+            "ben@orbit.app" to Role.MEMBER, "cleo@orbit.app" to Role.OWNER,
+            permissions = Permissions(invite = true),
+        )
+        auth.signIn("ben@orbit.app", "secret")
+
+        assertTrue(inviteViewModel(spaces, InMemoryInvitationRepository(auth)).uiState.value.canInvite)
     }
 
     @Test

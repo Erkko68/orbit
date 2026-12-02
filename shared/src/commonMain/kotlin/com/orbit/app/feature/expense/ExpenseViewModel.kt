@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.Item
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.currencyDecimals
@@ -123,6 +124,7 @@ class ExpenseViewModel(
             sourceItemId = original?.itemId ?: sourceItemId.takeIf { it.isNotEmpty() },
             sourceItemTitle = spaceItems.firstOrNull { it.id == (original?.itemId ?: sourceItemId) }?.title,
             member = member,
+            may = (space?.permissions ?: Permissions()).forRole(member?.role),
         )
     }.asLoad("Loading expense $expenseId in $spaceId", retries)
 
@@ -142,6 +144,7 @@ class ExpenseViewModel(
             sourceItemId = context?.sourceItemId ?: state.sourceItemId,
             sourceItemTitle = context?.sourceItemTitle,
             member = context?.member,
+            may = context?.may ?: state.may,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseUiState())
 

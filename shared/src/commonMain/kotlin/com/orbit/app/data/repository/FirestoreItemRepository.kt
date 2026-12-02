@@ -51,15 +51,10 @@ import dev.gitlive.firebase.firestore.FieldsAndValuesUpdateDSL
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.Timestamp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -77,9 +72,6 @@ class FirestoreItemRepository(
     private val firestore: FirebaseFirestore,
     private val push: ItemChangePush,
 ) : ItemRepository {
-    /** Lives as long as the app: this repository is a singleton. A push outlives the screen that wrote. */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
     /** Refused while a space made a moment ago is not on the server yet, so asked again for a few seconds. */
     override fun observeItems(spaceId: String): Flow<List<Item>> =
         items(spaceId).orderBy(CREATED_AT).snapshots.map { snapshot ->
@@ -107,7 +99,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.CREATE, ActivityTarget.ITEM, document.id, item.title),
         )
-        writePushed("Item ${document.id}", spaceId, listOf(document.id)) { batch.commit() }
+        push.writePushed("Item ${document.id}", spaceId, listOf(document.id)) { batch.commit() }
         return document.id
     }
 
@@ -122,7 +114,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), before.removedItem()),
         )
-        writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
+        push.writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
 
     override suspend fun deleteProposed(spaceId: String, itemIds: List<String>) {
@@ -140,7 +132,7 @@ class FirestoreItemRepository(
                 ),
             )
         }
-        writePushed("Deleting ${itemIds.size} items the assistant proposed", spaceId, itemIds.distinct()) { batch.commit() }
+        push.writePushed("Deleting ${itemIds.size} items the assistant proposed", spaceId, itemIds.distinct()) { batch.commit() }
     }
 
     override suspend fun rename(spaceId: String, itemId: String, title: String) =
@@ -298,7 +290,7 @@ class FirestoreItemRepository(
                 activityDocument(userId, ActivityAction.CREATE, ActivityTarget.EXPENSE, charge.id, expense.title),
             )
         }
-        writePushed("Completing item $itemId", spaceId, listOf(itemId), completed = true) { batch.commit() }
+        push.writePushed("Completing item $itemId", spaceId, listOf(itemId), completed = true) { batch.commit() }
     }
 
     /** Like [complete], the item, the entry in its history and the one in the space's activity go in one batch. */
@@ -318,7 +310,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.REOPEN, ActivityTarget.ITEM, itemId, titleOf(before)),
         )
-        writePushed("Reopening item $itemId", spaceId, listOf(itemId)) { batch.commit() }
+        push.writePushed("Reopening item $itemId", spaceId, listOf(itemId)) { batch.commit() }
     }
 
     private fun items(spaceId: String) = firestore.collection(SPACES).document(spaceId).collection(ITEMS)
@@ -373,35 +365,7 @@ class FirestoreItemRepository(
             ),
         )
         val what = "A change to item $itemId"
-        if (pushed) writePushed(what, spaceId, listOf(itemId)) { batch.commit() } else writeLocally(what) { batch.commit() }
-    }
-
-    /**
-     * [writeLocally], then the push of each of [itemIds] to the other members once Firestore has the write (ADR 0019),
-     * even after the caller stopped waiting. A write the server refuses pushes nothing. A push that fails is only
-     * logged: the other phones catch up when they next open the app.
-     */
-    private suspend fun writePushed(
-        what: String,
-        spaceId: String,
-        itemIds: List<String>,
-        completed: Boolean = false,
-        write: suspend () -> Unit,
-    ) {
-        val committed = scope.async { write() }
-        scope.launch {
-            if (runCatching { committed.await() }.isFailure) return@launch
-            itemIds.forEach { itemId ->
-                try {
-                    push.send(spaceId, itemId, completed)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Logger.w(e) { "Could not push the change of item $itemId" }
-                }
-            }
-        }
-        writeLocally(what) { committed.await() }
+        if (pushed) push.writePushed(what, spaceId, listOf(itemId)) { batch.commit() } else writeLocally(what) { batch.commit() }
     }
 
     private fun titleOf(document: DocumentSnapshot): String = document.field<String>("title").orEmpty()

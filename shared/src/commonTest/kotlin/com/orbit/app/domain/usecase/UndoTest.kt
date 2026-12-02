@@ -3,6 +3,8 @@ package com.orbit.app.domain.usecase
 import com.orbit.app.domain.model.Activity
 import com.orbit.app.domain.model.ActivityAction
 import com.orbit.app.domain.model.ActivityTarget
+import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.Role
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,8 +32,9 @@ class UndoTest {
         entry: Activity,
         history: List<Activity> = listOf(entry),
         user: String? = "ana",
-        managesSpace: Boolean = false,
-    ) = undoOf(entry, history, now, user, managesSpace)
+        role: Role? = Role.MEMBER,
+        permissions: Permissions = Permissions(),
+    ) = undoOf(entry, history, now, user, role, permissions)
 
     @Test
     fun aRecentEditThatNothingChangedAfterwardsCanBeUndone() {
@@ -44,8 +47,8 @@ class UndoTest {
     }
 
     @Test
-    fun anEntryOlderThanADayCannotBeUndone() {
-        assertEquals(Undo.Blocked(UndoBlock.TOO_OLD), undo(entry(ago = 24.hours + 1.minutes)))
+    fun anEntryOlderThanADayOffersNothingAndSaysNothing() {
+        assertEquals(Undo.NotOffered, undo(entry(ago = 24.hours + 1.minutes)))
         assertEquals(Undo.Available, undo(entry(ago = 24.hours - 1.minutes)))
     }
 
@@ -80,13 +83,32 @@ class UndoTest {
         val created = entry(action = ActivityAction.CREATE, by = "ben", kept = emptySet())
 
         assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), undo(created, user = "ana"))
-        assertEquals(Undo.Available, undo(created, user = "ana", managesSpace = true))
+        assertEquals(Undo.Available, undo(created, user = "ana", role = Role.ADMIN))
         assertEquals(Undo.Available, undo(created, user = "ben"))
     }
 
     @Test
     fun anEditOfSomeoneElsesMayBeUndoneByAnyMember() {
         assertEquals(Undo.Available, undo(entry(by = "ben"), user = "ana"))
+    }
+
+    @Test
+    fun withoutPlanningAMemberPutsNoItemBackButStillReopensWhatTheyCompleted() {
+        val strict = Permissions(plan = false)
+        assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), undo(entry(), permissions = strict))
+        assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), undo(entry(action = ActivityAction.DELETE), permissions = strict))
+        assertEquals(Undo.Available, undo(entry(action = ActivityAction.COMPLETE, kept = emptySet()), permissions = strict))
+        assertEquals(Undo.Available, undo(entry(action = ActivityAction.CREATE, kept = emptySet()), permissions = strict))
+        assertEquals(Undo.Available, undo(entry(), role = Role.ADMIN, permissions = strict))
+    }
+
+    @Test
+    fun withoutExpensesAMemberPutsNoExpenseBack() {
+        val expense = entry(target = ActivityTarget.EXPENSE, targetId = "expense-1")
+        val strict = Permissions(expenses = false)
+        assertEquals(Undo.Blocked(UndoBlock.NOT_ALLOWED), undo(expense, permissions = strict))
+        assertEquals(Undo.Available, undo(expense, permissions = Permissions(plan = false)))
+        assertEquals(Undo.Available, undo(expense, role = Role.OWNER, permissions = strict))
     }
 
     @Test
@@ -111,7 +133,7 @@ class UndoTest {
         val a = entry("a", action = ActivityAction.CREATE, targetId = "item-1", planId = "p1", kept = emptySet())
         val b = entry("b", action = ActivityAction.CREATE, targetId = "item-2", planId = "p1", kept = emptySet())
 
-        assertTrue(planUndoable("p1", listOf(a, b), now, "ana", managesSpace = false))
+        assertTrue(planUndoable("p1", "space-1", listOf(a, b), now, "ana", Role.MEMBER, Permissions()))
     }
 
     @Test
@@ -120,19 +142,33 @@ class UndoTest {
         val b = entry("b", ago = 10.minutes, action = ActivityAction.CREATE, targetId = "item-2", planId = "p1", kept = emptySet())
         val edited = entry("edited", ago = 1.minutes, targetId = "item-2")
 
-        assertFalse(planUndoable("p1", listOf(a, b, edited), now, "ana", managesSpace = false))
+        assertFalse(planUndoable("p1", "space-1", listOf(a, b, edited), now, "ana", Role.MEMBER, Permissions()))
     }
 
     @Test
     fun aPlanOfOthersNeedsAManagerToDeleteWhatItCreated() {
         val a = entry("a", by = "ben", action = ActivityAction.CREATE, planId = "p1", kept = emptySet())
 
-        assertFalse(planUndoable("p1", listOf(a), now, "ana", managesSpace = false))
-        assertTrue(planUndoable("p1", listOf(a), now, "ana", managesSpace = true))
+        assertFalse(planUndoable("p1", "space-1", listOf(a), now, "ana", Role.MEMBER, Permissions()))
+        assertTrue(planUndoable("p1", "space-1", listOf(a), now, "ana", Role.ADMIN, Permissions()))
+    }
+
+    @Test
+    fun aCompletionThatMovedOnToItsNextDateIsNotUndone() {
+        assertEquals(Undo.Blocked(UndoBlock.MOVED_ON), undo(entry(action = ActivityAction.COMPLETE, kept = setOf("modules.schedule"))))
+        assertEquals(Undo.Available, undo(entry(action = ActivityAction.COMPLETE, kept = emptySet())))
+    }
+
+    @Test
+    fun aPlanThatCreatedItsSpaceIsNotUndoneWhole() {
+        val a = entry("a", action = ActivityAction.CREATE, planId = "space-1", kept = emptySet())
+
+        assertFalse(planUndoable("space-1", "space-1", listOf(a), now, "ana", Role.OWNER, Permissions()))
+        assertEquals(Undo.Available, undo(a, role = Role.OWNER))
     }
 
     @Test
     fun anUnknownPlanIsNotUndoable() {
-        assertFalse(planUndoable("nope", listOf(entry()), now, "ana", managesSpace = true))
+        assertFalse(planUndoable("nope", "space-1", listOf(entry()), now, "ana", Role.ADMIN, Permissions()))
     }
 }
