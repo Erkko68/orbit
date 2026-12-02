@@ -1,8 +1,10 @@
 package com.orbit.app.data.repository
 
 import co.touchlab.kermit.Logger
+import com.orbit.app.data.mapper.ExpenseField
 import com.orbit.app.data.mapper.StoredExpense
 import com.orbit.app.data.mapper.activityDocument
+import com.orbit.app.data.mapper.changedExpenseFields
 import com.orbit.app.data.mapper.expenseDocument
 import com.orbit.app.data.mapper.mapExpense
 import com.orbit.app.domain.model.ActivityAction
@@ -50,8 +52,9 @@ class FirestoreExpenseRepository(
     }
 
     /**
-     * Its entry in the history keeps the previous value of each field that differs, read from the cache the screen
-     * keeps. The fields are compared as stored, so an edit that changes nothing still says it was saved.
+     * Writes only the fields that differ from the copy in the cache the screen keeps, so two members editing different
+     * fields of one expense offline both keep their change (#85). An edit that changes nothing writes nothing. The
+     * entry in the history keeps the previous value of each field it wrote.
      */
     override suspend fun edit(
         spaceId: String,
@@ -65,21 +68,22 @@ class FirestoreExpenseRepository(
         val userId = auth.requireUser().id
         val document = expenses(spaceId).document(expenseId)
         val before = document.get(Source.CACHE)
+        val changed = changedExpenseFields(stored(before), title, paidBy, split, date, customAllocation)
+        if (changed.isEmpty()) return
         val changes = listOfNotNull(
-            before.previous<String>("title").takeIf { before.field<String>("title") != title },
-            before.previous<String>("paidBy").takeIf { before.field<String>("paidBy") != paidBy },
-            before.previous<Map<String, Long>>("split").takeIf { before.field<Map<String, Long>>("split") != split },
-            before.previous<String>("date").takeIf { before.field<String>("date") != date.toString() },
-            before.previous<Map<String, Boolean>>(CUSTOM_ALLOCATION)
-                .takeIf { before.field<Map<String, Boolean>>(CUSTOM_ALLOCATION) != customAllocation },
+            before.previous<String>("title").takeIf { ExpenseField.TITLE in changed },
+            before.previous<String>("paidBy").takeIf { ExpenseField.PAID_BY in changed },
+            before.previous<Map<String, Long>>("split").takeIf { ExpenseField.SPLIT in changed },
+            before.previous<String>("date").takeIf { ExpenseField.DATE in changed },
+            before.previous<Map<String, Boolean>>(CUSTOM_ALLOCATION).takeIf { ExpenseField.CUSTOM_ALLOCATION in changed },
         ).toMap()
         val batch = firestore.batch()
         batch.updateFields(document) {
-            FieldPath("title") to title
-            FieldPath("paidBy") to paidBy
-            FieldPath("split") to split
-            FieldPath("date") to date.toString()
-            FieldPath(CUSTOM_ALLOCATION) to (customAllocation ?: FieldValue.delete)
+            if (ExpenseField.TITLE in changed) FieldPath("title") to title
+            if (ExpenseField.PAID_BY in changed) FieldPath("paidBy") to paidBy
+            if (ExpenseField.SPLIT in changed) FieldPath("split") to split
+            if (ExpenseField.DATE in changed) FieldPath("date") to date.toString()
+            if (ExpenseField.CUSTOM_ALLOCATION in changed) FieldPath(CUSTOM_ALLOCATION) to (customAllocation ?: FieldValue.delete)
         }
         batch.logActivity(
             firestore, spaceId,
@@ -107,19 +111,20 @@ class FirestoreExpenseRepository(
 
     private fun expenses(spaceId: String) = firestore.collection(SPACES).document(spaceId).collection(EXPENSES)
 
+    private fun stored(document: DocumentSnapshot) = StoredExpense(
+        title = document.field("title"),
+        paidBy = document.field("paidBy"),
+        split = document.field("split"),
+        date = document.field("date"),
+        createdBy = document.field("createdBy"),
+        createdAt = document.instant("createdAt"),
+        kind = document.field("kind"),
+        itemId = document.field("itemId"),
+        customAllocation = document.field(CUSTOM_ALLOCATION),
+    )
+
     private fun toExpense(document: DocumentSnapshot): Expense? {
-        val stored = StoredExpense(
-            title = document.field("title"),
-            paidBy = document.field("paidBy"),
-            split = document.field("split"),
-            date = document.field("date"),
-            createdBy = document.field("createdBy"),
-            createdAt = document.instant("createdAt"),
-            kind = document.field("kind"),
-            itemId = document.field("itemId"),
-            customAllocation = document.field(CUSTOM_ALLOCATION),
-        )
-        return mapExpense(document.id, stored).also {
+        return mapExpense(document.id, stored(document)).also {
             if (it == null) Logger.w { "Skipping the malformed expense ${document.id}" }
         }
     }

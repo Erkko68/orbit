@@ -427,7 +427,7 @@ Once Firestore has a `create`, `delete`, `rename`, `setModule`, `removeModule`, 
 |---|---|---|
 | `observeExpenses` | `spaces/{id}/expenses` | Listener on the whole ledger, sorted in the app (latest `date`, then latest `createdAt`), retried for a few seconds while refused |
 | `add` | `spaces/{id}/expenses/{expenseId}` | `set` of the whole new expense |
-| `edit` | same | One `update` of `title`, `paidBy`, `split`, `date` and `customAllocation` (deleted when absent), so debt and editing intent are written together |
+| `edit` | same | One `update` of only the fields that differ from the copy in the cache: any of `title`, `paidBy`, `split`, `date` and `customAllocation` (deleted when absent). An edit that changes nothing writes nothing. Two members editing different fields offline both keep their change (#85); `split` and `customAllocation` are one unit and always written together, because the rules need the allocation to cover the split (one alone could meet the other phone's change to its partner and be refused); on two phones the later write replaces both |
 | `delete` | same | `delete`. Deleting a settlement undoes it. |
 
 Each write also adds an entry to `spaces/{id}/activity` in the same batch. An edit keeps the previous value of each field that differs, and a delete every field, both read from the cache.

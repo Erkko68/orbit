@@ -44,6 +44,26 @@ Firestore merges concurrent writes per field path, last write wins. The item rep
 
 What needs more than last-write-wins (claiming a task, settling an expense) uses a transaction, which needs a connection.
 
+### Conflicts (#85)
+
+Two phones can change the same document while one or both are offline. Nothing asks the user to resolve it: the writes merge by field path, and what the history records lets anyone see and undo what was overwritten.
+
+| Two members, offline | Result |
+|---|---|
+| Edit different fields of an item (its title and its date, or two checklist entries) | Both changes stay |
+| Edit different fields of an expense (its title and its date) | Both stay, because `edit` writes only the fields it changed |
+| Edit the same field | The write that reaches the server last wins, not the one made last by the clock: whoever reconnects later overwrites. The earlier value stays in the history |
+| Edit the same module or the same whole map (`split`, `customAllocation`, a schedule) | The later write replaces it whole: the fields inside are not merged. An expense's `split` and `customAllocation` are always written together, because the rules need the allocation to cover the split; written apart, one phone's split could meet the other's allocation and the server would refuse it |
+| One deletes what the other edits | The server refuses the edit of the deleted document, and the document stays deleted |
+
+The repositories write the fields they changed and nothing else: an edit that rewrote a field with the value it already had would overwrite what another phone did to that field meanwhile. That is why `FirestoreExpenseRepository.edit` compares with the cached copy (`changedExpenseFields`) and skips an edit that changes nothing.
+
+One limit: the comparison is with the copy this phone has when it saves, not with the one the form opened on. If a change from another member arrives while an expense is open on screen, the form still holds the old value of that field, which differs from the new copy, so saving writes it back and overwrites that change. Offline, where nothing arrives, both edits stay.
+
+Each write adds an entry to the activity history in the same batch ([ADR 0018](../adr/0018-activity-history.md)), with who made it and, in `changes`, the previous value of each field it wrote. When another member's write replaced yours, your value is in their entry, and undo (#84) can put it back while the entry is recent.
+
+`firebase/tests/conflicts.test.js` shows each row against the emulator with the real rules: two clients lose the network, write as the repositories do and reconnect, and the test reads the server's copy.
+
 ## A space made a moment ago
 
 A new space shows in the list from the local write before the server has it. Its card then asks for the members, and the rules, which only see the server, refuse: the user is not a member of a space that does not exist there yet. `retryWhileRefused` (`data/repository/RetryWhileRefused.kt`) listens again, up to five times a second apart, while the refusal is a permission one. A refusal that outlasts that, or any other failure, reaches the ViewModel, which shows it ([reading](state-and-viewmodels.md#reading-asload-and-oronfailure)).
