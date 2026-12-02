@@ -147,6 +147,59 @@ class AccountScreenTest : ComposeTest() {
     }
 
     @Test
+    fun showsTheAssistantSwitchAndItsConsent() = runComposeUiTest {
+        show()
+
+        onNodeWithText("Assistant").performScrollTo().assertIsDisplayed()
+        onNodeWithText("AI consent").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Not accepted yet. The assistant asks before it starts.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSwitchTurnsTheAssistantOffAndOnAgainAfterTheNotice() = runComposeUiTest {
+        show()
+
+        onNodeWithText("Assistant").performScrollTo().performClick()
+        assertEquals(false, runBlocking { auth.session.first() }?.assistantEnabled)
+
+        // There is no consent yet, so on again asks for it first and changes nothing until it is accepted.
+        onNodeWithText("Assistant").performScrollTo().performClick()
+        onNodeWithText("Nothing is saved until you review the plan and confirm it.").assertIsDisplayed()
+        assertEquals(false, runBlocking { auth.session.first() }?.assistantEnabled)
+
+        dialogButton("Accept").performClick()
+
+        onNodeWithText("Nothing is saved until you review the plan and confirm it.").assertDoesNotExist()
+        assertEquals(true, runBlocking { auth.session.first() }?.assistantEnabled)
+        assertEquals(true, runBlocking { auth.session.first() }?.aiConsent)
+    }
+
+    @Test
+    fun withdrawsTheConsentFromItsSheet() = runComposeUiTest {
+        runBlocking { auth.acceptAiConsent() }
+        show()
+
+        onNodeWithText("You accepted what the assistant sends to the AI provider.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("AI consent").performScrollTo().performClick()
+        onNodeWithText("The assistant turns off. If you turn it on again, Orbit asks first.").assertIsDisplayed()
+        dialogButton("Withdraw consent").performClick()
+
+        val user = runBlocking { auth.session.first() }
+        assertEquals(false, user?.aiConsent)
+        assertEquals(false, user?.assistantEnabled)
+        onNodeWithText("Not accepted yet. The assistant asks before it starts.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedSwitchSaysSoUnderTheGroup() = runComposeUiTest {
+        show(FailingAuthRepository(user = User("ana", "Ana López", null)))
+
+        onNodeWithText("Assistant").performScrollTo().performClick()
+
+        onNodeWithText("Something went wrong. Try again.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun connectsGoogleFromItsSheet() = runComposeUiTest {
         show()
 

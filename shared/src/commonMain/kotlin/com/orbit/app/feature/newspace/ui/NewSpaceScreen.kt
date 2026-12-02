@@ -25,7 +25,6 @@ import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.feature.newspace.NewSpaceUiState
 import com.orbit.app.feature.newspace.NewSpaceViewModel
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.assistant_offline
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.currency_search
 import orbit.shared.generated.resources.ic_close
@@ -91,9 +90,9 @@ fun NewSpaceScreen(
             modifier = Modifier.fillMaxWidth(),
             enabled = state.canOpenAssistant,
         )
-        if (!state.online) {
+        state.assistantUnavailable?.let {
             Text(
-                text = stringResource(Res.string.assistant_offline),
+                text = stringResource(it),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

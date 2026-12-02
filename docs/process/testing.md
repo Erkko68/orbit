@@ -83,6 +83,7 @@ Fakes cannot show sync between phones, offline work or notifications. Run this b
 
 - [ ] B turns on airplane mode and adds, edits and completes an item. Each change shows at once on B.
 - [ ] The assistant is disabled on B and says it needs a connection. Adding by hand still works.
+- [ ] A turns the assistant off in the account screen: its entry points are disabled and say so, and adding by hand still works. Turning it on again asks for the AI consent only if it was withdrawn (or never given).
 - [ ] B turns airplane mode off. A gets B's offline changes, and nothing is duplicated or lost.
 - [ ] B closes the app while offline, reopens it and still sees the space and its items from the cache.
 

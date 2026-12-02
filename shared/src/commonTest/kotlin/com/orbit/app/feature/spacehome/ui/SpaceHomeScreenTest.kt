@@ -335,6 +335,44 @@ class SpaceHomeScreenTest : ComposeTest() {
         assertEquals(1, assistantOpened)
     }
 
+    @Test
+    fun theAddMenuDisablesTheAssistantWhileTheAccountHasItOffAndKeepsNewTaskAvailable() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+            auth.setAssistantEnabled(false)
+        }
+        var added = 0
+        var assistantOpened = 0
+        setContent {
+            OrbitTheme {
+                SpaceHomeScreen(
+                    "space-1",
+                    onBack = {},
+                    onOpenAccount = {},
+                    onOpenItem = {},
+                    onNewItem = { added++ },
+                    onOpenAssistant = { assistantOpened++ },
+                    onOpenSettings = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("Plan with the assistant").assertIsNotEnabled().performClick()
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertIsDisplayed()
+        assertEquals(0, assistantOpened)
+
+        onNodeWithText("New task").assertIsEnabled().performClick()
+        assertEquals(1, added)
+
+        runBlocking { auth.setAssistantEnabled(true) }
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertDoesNotExist()
+        onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
+        assertEquals(1, assistantOpened)
+    }
+
     private fun ComposeUiTest.showTheSpaceWith(onNewItem: (LocalDate?) -> Unit) = setContent {
         OrbitTheme {
             SpaceHomeScreen(

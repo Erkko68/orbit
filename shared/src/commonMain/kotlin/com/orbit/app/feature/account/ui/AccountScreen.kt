@@ -10,15 +10,23 @@ import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
 import com.orbit.app.core.designsystem.component.OrbitColorHeader
+import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.OrbitSwitchRow
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.feature.account.AccountSheetKind
+import com.orbit.app.feature.account.AccountUiState
 import com.orbit.app.feature.account.AccountViewModel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.account_ai_consent
+import orbit.shared.generated.resources.account_ai_consent_given
+import orbit.shared.generated.resources.account_ai_consent_missing
+import orbit.shared.generated.resources.account_assistant
+import orbit.shared.generated.resources.account_assistant_body
 import orbit.shared.generated.resources.account_back
 import orbit.shared.generated.resources.account_change_password
 import orbit.shared.generated.resources.account_change_password_body
@@ -38,6 +46,7 @@ import orbit.shared.generated.resources.ic_edit
 import orbit.shared.generated.resources.ic_link
 import orbit.shared.generated.resources.ic_lock
 import orbit.shared.generated.resources.ic_logout
+import orbit.shared.generated.resources.ic_sparkle
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -119,6 +128,7 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
                 ).takeIf { !state.signsInWithGoogle },
             ).toTypedArray(),
         )
+        AssistantGroup(state, viewModel)
         AccountGroup(
             AccountAction(
                 title = stringResource(Res.string.account_sign_out),
@@ -141,10 +151,45 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
         AccountSheetKind.EDIT_NAME -> EditNameSheet(state, viewModel)
         AccountSheetKind.CHANGE_PASSWORD -> ChangePasswordSheet(state, viewModel)
         AccountSheetKind.CONNECT_GOOGLE -> ConnectGoogleSheet(state, viewModel)
+        AccountSheetKind.AI_CONSENT -> AiConsentSheet(state, viewModel)
         AccountSheetKind.SIGN_OUT -> SignOutSheet(state, viewModel)
         AccountSheetKind.DELETE_ACCOUNT -> DeleteAccountSheet(state, viewModel)
         null -> Unit
     }
+}
+
+/** The two rows of the assistant's group (#112). */
+private enum class AssistantRow { SWITCH, CONSENT }
+
+/**
+ * The assistant's switch, and the notice it asks about: both are the user's to change. A failed switch says so under
+ * the group; the consent sheet shows its own failure.
+ */
+@Composable
+private fun AssistantGroup(state: AccountUiState, viewModel: AccountViewModel) {
+    OrbitGroup(AssistantRow.entries, key = { it }, modifier = Modifier.fillMaxWidth()) { row ->
+        when (row) {
+            AssistantRow.SWITCH -> OrbitSwitchRow(
+                title = stringResource(Res.string.account_assistant),
+                supporting = stringResource(Res.string.account_assistant_body),
+                checked = state.assistantEnabled,
+                onCheckedChange = viewModel::setAssistantEnabled,
+                enabled = !state.submitting,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AssistantRow.CONSENT -> OrbitActionRow(
+                title = stringResource(Res.string.account_ai_consent),
+                supporting = stringResource(
+                    if (state.aiConsent) Res.string.account_ai_consent_given else Res.string.account_ai_consent_missing,
+                ),
+                icon = Res.drawable.ic_sparkle,
+                shape = OrbitShape.Burst,
+                onClick = viewModel::openAiConsent,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    state.assistantError?.let { OrbitErrorText(stringResource(it)) }
 }
 
 @Composable

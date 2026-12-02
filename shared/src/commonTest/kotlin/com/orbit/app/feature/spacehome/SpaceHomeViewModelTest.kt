@@ -30,6 +30,9 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.assistant_off
+import orbit.shared.generated.resources.assistant_offline
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -128,6 +131,26 @@ class SpaceHomeViewModelTest {
 
         viewModel.selectTab(SpaceHomeTab.CALENDAR)
         assertTrue(viewModel.uiState.value.canAddItem)
+    }
+
+    @Test
+    fun theAssistantOpensOnlyWithAConnectionAndTheAccountSwitchOn() = runTest {
+        auth.signIn(ANA, "secret")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        val viewModel = collected(SpaceHomeViewModel(id, spaces, items, lastSpace, auth, connectivity))
+        assertNull(viewModel.uiState.value.assistantUnavailable)
+
+        auth.setAssistantEnabled(false)
+        assertFalse(viewModel.uiState.value.assistantEnabled)
+        assertEquals(Res.string.assistant_off, viewModel.uiState.value.assistantUnavailable)
+
+        // Without a connection that is what to fix first.
+        connectivity.setOnline(false)
+        assertEquals(Res.string.assistant_offline, viewModel.uiState.value.assistantUnavailable)
+
+        connectivity.setOnline(true)
+        auth.setAssistantEnabled(true)
+        assertNull(viewModel.uiState.value.assistantUnavailable)
     }
 
     @Test

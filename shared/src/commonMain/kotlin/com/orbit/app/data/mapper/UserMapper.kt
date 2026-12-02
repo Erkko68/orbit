@@ -16,12 +16,14 @@ internal fun mapUser(
     fallbackDisplayName: String? = null,
     fallbackPhotoUrl: String? = null,
     aiConsent: Boolean = false,
+    assistantEnabled: Boolean = true,
 ) = User(
     id = id,
     // A name from Google, an email or a profile from before the limit is cut to fit, and so is every copy of it.
     displayName = (displayName?.ifBlank { null } ?: fallbackDisplayName?.ifBlank { null }.orEmpty()).take(DISPLAY_NAME_MAX_LENGTH),
     photoUrl = photoUrl ?: fallbackPhotoUrl,
     aiConsent = aiConsent,
+    assistantEnabled = assistantEnabled,
 )
 
 internal fun userProfileDocument(

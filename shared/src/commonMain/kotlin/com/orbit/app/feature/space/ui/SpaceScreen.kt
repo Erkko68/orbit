@@ -29,7 +29,6 @@ import com.orbit.app.feature.space.card.SpaceCard
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
 import orbit.shared.generated.resources.app_name
-import orbit.shared.generated.resources.assistant_offline
 import orbit.shared.generated.resources.load_failed_body
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.spaces_empty
@@ -99,11 +98,11 @@ fun SpaceScreen(
                         text = stringResource(Res.string.spaces_setup_assistant),
                         onClick = onOpenAssistant,
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = state.online,
+                        enabled = state.assistantUnavailable == null,
                     )
-                    if (!state.online) {
+                    state.assistantUnavailable?.let {
                         Text(
-                            text = stringResource(Res.string.assistant_offline),
+                            text = stringResource(it),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

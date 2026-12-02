@@ -104,7 +104,7 @@ before completing it. Projections show current item fields, without predicting f
 | Feature | Screens and components |
 |---|---|
 | `auth` | Sign-in and create account (shared `AuthLayout`), and `SessionViewModel`, which decides where the app starts |
-| `account` | The account screen: rename, change the password, delete the account, sign out |
+| `account` | The account screen: rename, change the password, the assistant's switch and its AI consent, delete the account, sign out |
 | `space` | The list of spaces, with one `card/` component per space, and the new-space dialog |
 | `spacehome` | One space: its header and tabs, with `items/`, `members/` (the member chips, a member's header and activity, the handover and invitation dialogs) and `settings/` (edit, leave or delete the space) components |
 | `item` | One item: its modules as cards, "Add detail", and the schedule editor |

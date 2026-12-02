@@ -86,7 +86,7 @@ An invitation is a code that someone else uses on their own phone, so a copy in 
 - Signing in, registering and Google sign-in. Once signed in, the session survives without one.
 - Joining a space from an invitation, since the server has to check the invitation (#25). The join form says to check the connection.
 - Creating, renewing and revoking an invitation (`writeOnServer`).
-- Anything that runs on the assistant server, such as the assistant (#63): its entry points are disabled while offline with an explanation, and an interview that loses the connection keeps its answers and offers to retry.
+- Anything that runs on the assistant server, such as the assistant (#63): its entry points are disabled while offline with an explanation (and the same way when the user turned the assistant off in their account, #112), and an interview that loses the connection keeps its answers and offers to retry.
 - Deleting the account, and changing the password, which Firebase Auth checks on the server.
 - A first read of something never read before on this device.
 

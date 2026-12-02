@@ -56,7 +56,7 @@ class NewSpaceScreenTest : ComposeTest() {
         repository: SpaceRepository = spaces,
         connectivity: FakeConnectivity = FakeConnectivity(),
     ) {
-        val viewModel = NewSpaceViewModel(repository, pending, connectivity)
+        val viewModel = NewSpaceViewModel(repository, pending, connectivity, auth)
         setContent {
             OrbitTheme {
                 NewSpaceScreen(
@@ -103,6 +103,29 @@ class NewSpaceScreenTest : ComposeTest() {
         waitForIdle()
 
         onNodeWithText("The assistant needs a connection. You can still add items by hand.").assertDoesNotExist()
+        onNodeWithText("Set up with the assistant").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(1, assistantOpened)
+    }
+
+    @Test
+    fun disablesTheAssistantWhileTheAccountHasItOffAndManualCreationStays() = runComposeUiTest {
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            auth.setAssistantEnabled(false)
+        }
+        showNewSpace()
+
+        onNodeWithText("Set up with the assistant").performScrollTo().assertIsNotEnabled().performClick()
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertEquals(0, assistantOpened)
+        onNodeWithText("Create it myself").performScrollTo().assertIsDisplayed()
+
+        runBlocking { auth.setAssistantEnabled(true) }
+        waitForIdle()
+
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertDoesNotExist()
         onNodeWithText("Set up with the assistant").performScrollTo().assertIsEnabled().performClick()
         assertEquals(1, assistantOpened)
     }

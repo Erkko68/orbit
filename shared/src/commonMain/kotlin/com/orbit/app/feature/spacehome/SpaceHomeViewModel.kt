@@ -65,6 +65,7 @@ class SpaceHomeViewModel(
             name = space?.name.orEmpty(),
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
+            assistantEnabled = user?.assistantEnabled != false,
             faces = members.mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) },
             today = today,
             headline = loaded?.let { headlineOf(it, user?.id, today) },

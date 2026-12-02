@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The signed-in user's account: rename, change the password, delete the account, sign out. Each one
+ * The signed-in user's account: rename, change the password, the assistant's switch and consent, delete the account,
+ * sign out. Each one
  * that ends signed out (delete, sign out) moves the auth gate, so it needs no state here.
  */
 class AccountViewModel(
@@ -35,6 +36,8 @@ class AccountViewModel(
             photoUrl = user?.photoUrl,
             hasPassword = user?.hasPassword != false,
             signsInWithGoogle = user?.signsInWithGoogle != false,
+            assistantEnabled = user?.assistantEnabled != false,
+            aiConsent = user?.aiConsent == true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
@@ -89,6 +92,26 @@ class AccountViewModel(
 
     /** Opens Google's account picker; the one picked becomes another way into this account (#293). */
     fun connectGoogle() = submit("Connecting Google") { auth.linkGoogle() }
+
+    /**
+     * The assistant's switch (#112). Off only turns it off, and keeps the consent. On asks for the consent first, in its
+     * sheet, when there is none: the account never accepted it, or withdrew it.
+     */
+    fun setAssistantEnabled(enabled: Boolean) {
+        if (enabled && !uiState.value.aiConsent) {
+            openAiConsent()
+        } else {
+            submit("Turning the assistant ${if (enabled) "on" else "off"}") { auth.setAssistantEnabled(enabled) }
+        }
+    }
+
+    fun openAiConsent() = form.update { AccountUiState(dialog = AccountSheetKind.AI_CONSENT) }
+
+    /** Accepts the notice from the sheet. That also turns the assistant on, in the same write. */
+    fun acceptAiConsent() = submit("Accepting the AI consent") { auth.acceptAiConsent() }
+
+    /** Withdraws the consent and turns the assistant off: it asks again the next time it is turned on. */
+    fun withdrawAiConsent() = submit("Withdrawing the AI consent") { auth.withdrawAiConsent() }
 
     fun openDeleteAccount() = form.update { AccountUiState(dialog = AccountSheetKind.DELETE_ACCOUNT) }
 
