@@ -1,18 +1,20 @@
 package com.orbit.app.feature.spacehome.calendar
 
+import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import com.orbit.app.feature.spacehome.items.SpaceItem
 import kotlinx.datetime.LocalDate
-import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_view_list
 import orbit.shared.generated.resources.calendar_view_month
 import orbit.shared.generated.resources.ic_event
 import orbit.shared.generated.resources.ic_list
+import orbit.shared.generated.resources.Res
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 
 /** The Calendar destination: a month with the items of the day picked under it, or the agenda as a list by day. */
 data class SpaceCalendarUiState(
     val view: CalendarView = CalendarView.MONTH,
+    val filters: ItemFiltersUiState = ItemFiltersUiState(),
     /** The items have not arrived yet. */
     val loading: Boolean = false,
     /** Loading the items failed. Cleared by a retry. */
@@ -42,7 +44,7 @@ data class SpaceCalendarUiState(
     /** The month and the day shown are not today's: the month offers the way back. */
     val showToday: Boolean
         get() = today != null && month != null &&
-            (selected != today || month.year != today.year || month.month != today.month)
+                (selected != today || month.year != today.year || month.month != today.month)
 }
 
 data class CalendarDay(val date: LocalDate, val items: List<CalendarOccurrence>)

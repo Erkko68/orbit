@@ -1,6 +1,5 @@
 package com.orbit.app.feature.spacehome.items
 
-import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -8,11 +7,14 @@ import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.ItemKindFilter
+import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.FailingItemRepository
 import com.orbit.app.testing.FakeSpaceRepository
@@ -20,25 +22,24 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-
 
 /** The in-memory user's id is their email. */
 private const val ANA = "ana@orbit.app"
@@ -64,7 +65,10 @@ class SpaceItemsViewModelTest {
         auth.signIn("ana@orbit.app", "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         items.create(id, NewItem("Book plumber"))
-        items.create(id, NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk"))))))
+        items.create(
+            id,
+            NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk")))))
+        )
         val dinner = items.create(id, NewItem("Dinner at 20:00"))
         items.complete(id, dinner, null)
         val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
@@ -84,21 +88,25 @@ class SpaceItemsViewModelTest {
         auth.signIn("ana@orbit.app", "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         items.create(id, NewItem("Book plumber"))
-        items.create(id, NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk"))))))
+        items.create(
+            id,
+            NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk")))))
+        )
         items.create(id, NewItem("Empty list", modules = ItemModules(checklist = Checklist(emptyList()))))
         val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        val titlesByFilter = ItemFilter.entries.associateWith { filter ->
-            viewModel.selectFilter(filter)
-            viewModel.uiState.value.also { assertEquals(filter, it.filter) }.items.map { it.title }
+        val titlesByFilter = ItemKindFilter.entries.associateWith { filter ->
+            viewModel.selectKind(filter)
+            viewModel.uiState.value.also { assertEquals(filter, it.filters.selection.kind) }.items.map { it.title }
         }
 
         assertEquals(
             mapOf(
-                ItemFilter.ALL to listOf("Book plumber", "Groceries", "Empty list"),
-                ItemFilter.MINE to emptyList(),
-                ItemFilter.LISTS to listOf("Groceries"),
+                ItemKindFilter.ALL to listOf("Book plumber", "Groceries", "Empty list"),
+                ItemKindFilter.CHORES to emptyList(),
+                ItemKindFilter.BILLS to emptyList(),
+                ItemKindFilter.LISTS to listOf("Groceries"),
             ),
             titlesByFilter,
         )
@@ -146,7 +154,10 @@ class SpaceItemsViewModelTest {
         auth.signIn(ANA, "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
-        val anas = items.create(id, NewItem("Book plumber", modules = ItemModules(assignment = Assignment.ToMembers(setOf(ANA)))))
+        val anas = items.create(
+            id,
+            NewItem("Book plumber", modules = ItemModules(assignment = Assignment.ToMembers(setOf(ANA))))
+        )
         items.create(id, NewItem("Water plants"))
         spaces.setPermissions(id, Permissions(plan = false))
         auth.signIn("cy@orbit.app", "secret")
@@ -174,7 +185,9 @@ class SpaceItemsViewModelTest {
 
         viewModel.complete(itemId)
 
-        val item = items.observeItems(id).first { list -> list.single().modules.schedule?.date == LocalDate(2030, 1, 10) }.single()
+        val item =
+            items.observeItems(id).first { list -> list.single().modules.schedule?.date == LocalDate(2030, 1, 10) }
+                .single()
         assertEquals(com.orbit.app.domain.model.ItemStatus.Open, item.status)
     }
 
@@ -214,11 +227,11 @@ class SpaceItemsViewModelTest {
         assertEquals(2, viewModel.uiState.value.done.map { it.rowKey }.distinct().size)
         assertTrue(viewModel.uiState.value.done.all { it.title == "Water plants" })
 
-        viewModel.selectFilter(ItemFilter.MINE)
+        viewModel.selectMemberFilter(ItemMemberFilter.Mine)
         assertEquals(2, viewModel.uiState.value.done.size)
-        viewModel.selectFilter(ItemFilter.LISTS)
+        viewModel.selectKind(ItemKindFilter.LISTS)
         assertTrue(viewModel.uiState.value.done.isEmpty())
-        viewModel.selectFilter(ItemFilter.ALL)
+        viewModel.selectKind(ItemKindFilter.ALL)
 
         viewModel.complete(itemId)
         assertTrue(viewModel.uiState.value.todo.isEmpty())
@@ -245,7 +258,9 @@ class SpaceItemsViewModelTest {
         val viewModel = SpaceItemsViewModel(spaceId, repository, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertFalse(viewModel.uiState.value.loadFailed)
-        assertEquals(listOf("Water the plants"), (viewModel.uiState.value.items + listOfNotNull(viewModel.uiState.value.turn)).map { it.title })
+        assertEquals(
+            listOf("Water the plants"),
+            (viewModel.uiState.value.items + listOfNotNull(viewModel.uiState.value.turn)).map { it.title })
     }
 
     @Test
@@ -314,7 +329,8 @@ class SpaceItemsViewModelTest {
         val id = team.createSpace("Flat 4B", accent = 0)
         team.addMember(id, member("ben"))
         val order = listOf(ANA, "ben")
-        val itemId = rotating.create(id, NewItem("Once", modules = ItemModules(assignment = Assignment.Rotation(order, ANA))))
+        val itemId =
+            rotating.create(id, NewItem("Once", modules = ItemModules(assignment = Assignment.Rotation(order, ANA))))
         val viewModel = SpaceItemsViewModel(id, rotating, team, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -441,12 +457,18 @@ class SpaceItemsViewModelTest {
     fun anyonesItemShowsEveryoneAndAnUnknownAssigneeNobody() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val everyone = object : SpaceRepository by spaces {
-            override fun observeMembers(spaceId: String) = flowOf(listOf(Member("ana", "Ana", null, Role.OWNER), Member("mika", "Mika", null, Role.MEMBER)))
+            override fun observeMembers(spaceId: String) =
+                flowOf(listOf(Member("ana", "Ana", null, Role.OWNER), Member("mika", "Mika", null, Role.MEMBER)))
         }
         for (assignment in listOf(Assignment.Anyone, Assignment.ToMembers(setOf("missing")))) {
             items.create("space-1", NewItem("Assigned item", modules = ItemModules(assignment = assignment)))
         }
-        val state = SpaceItemsViewModel("space-1", items, everyone, auth).uiState.first { it.items.size == 2 && it.items.first().faces.isNotEmpty() }
+        val state = SpaceItemsViewModel(
+            "space-1",
+            items,
+            everyone,
+            auth
+        ).uiState.first { it.items.size == 2 && it.items.first().faces.isNotEmpty() }
 
         assertEquals(listOf(listOf("Ana", "Mika"), emptyList()), state.items.map { card -> card.faces.map { it.name } })
     }
@@ -455,9 +477,13 @@ class SpaceItemsViewModelTest {
     fun aCardCarriesTheSummaryAndTheTime() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val time = LocalTime(18, 0)
-        items.create("space-1", NewItem("Task", "Sink leaking", ItemModules(schedule = Schedule(LocalDate(2026, 10, 26), time = time))))
+        items.create(
+            "space-1",
+            NewItem("Task", "Sink leaking", ItemModules(schedule = Schedule(LocalDate(2026, 10, 26), time = time)))
+        )
 
-        val card = SpaceItemsViewModel("space-1", items, spaces, auth).uiState.first { it.items.isNotEmpty() }.items.single()
+        val card =
+            SpaceItemsViewModel("space-1", items, spaces, auth).uiState.first { it.items.isNotEmpty() }.items.single()
 
         assertEquals("Sink leaking", card.summary)
         assertEquals(time, card.dueTime)
@@ -494,7 +520,10 @@ class SpaceItemsViewModelTest {
     @Test
     fun stillListsItemsWhenOpeningTheMemberStreamFails() = runTest {
         auth.signIn("ana@orbit.app", "secret")
-        items.create("space-1", NewItem("Book plumber", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana")))))
+        items.create(
+            "space-1",
+            NewItem("Book plumber", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana"))))
+        )
         val failingMembers = object : SpaceRepository by spaces {
             override fun observeMembers(spaceId: String): kotlinx.coroutines.flow.Flow<List<Member>> =
                 error("Member read failed")
@@ -512,7 +541,9 @@ class SpaceItemsViewModelTest {
         "space-1",
         NewItem(
             title,
-            modules = ItemModules(assignment = Assignment.ToMembers(setOf(userId)), schedule = due?.let { Schedule(it) }),
+            modules = ItemModules(
+                assignment = Assignment.ToMembers(setOf(userId)),
+                schedule = due?.let { Schedule(it) }),
         ),
     )
 
@@ -524,7 +555,7 @@ class SpaceItemsViewModelTest {
         val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        viewModel.selectFilter(ItemFilter.MINE)
+        viewModel.selectMemberFilter(ItemMemberFilter.Mine)
 
         assertEquals("Mine", viewModel.uiState.value.turn?.title)
         assertEquals(emptyList(), viewModel.uiState.value.items)

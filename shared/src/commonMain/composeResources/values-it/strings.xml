@@ -592,4 +592,16 @@
     <string name="permissions_invite_body">Condividere un codice o un link per entrare nello spazio.</string>
     <string name="permissions_note">Il proprietario e gli amministratori possono sempre fare tutto questo, e solo loro lo cambiano.</string>
     <string name="permissions_failed">Impossibile salvare la modifica. Riprova.</string>
+    <string name="items_filter_person">Persona</string>
+    <string name="items_filter_kind">Tipo</string>
+    <string name="items_filter_choose_person">Scegli persona</string>
+    <string name="items_filter_all_kinds">Tutti i tipi</string>
+    <string name="items_filter_member">Membro</string>
+    <string name="filter_chores">Faccende</string>
+    <string name="filter_bills">Bollette</string>
+    <string name="items_filters">Filtri</string>
+    <string name="items_filters_active">Filtri · %1$d</string>
+    <string name="items_filter_person_value">Persona: %1$s</string>
+    <string name="items_filter_kind_value">Tipo: %1$s</string>
+    <string name="items_filters_done">Fatto</string>
 </resources>

@@ -85,6 +85,19 @@ Everything is under `shared/src/commonMain/kotlin/com/orbit/app/`.
 
 ### Features today
 
+Calendar and Tasks share person and kind filters (#107): All, Mine or a member picked in a sheet,
+combined with All kinds, Lists (a non-empty checklist), Chores (a rotation) or Bills (a cost module).
+Mine and a chosen member match explicit assignees; anyone's or unassigned items appear under All.
+Rotation matches its current assignee, including projected future occurrences; filters do not predict turns.
+Kinds may overlap. Filtering changes no stored data or permissions. Calendar filters the month's markers,
+the picked day's open and completed rows, and the agenda, without changing its selected day.
+Tasks filters To do, Done and the candidates for the user's turn card. Completed rows use current item fields.
+Calendar places a Filters chip, with the active group count, beside Month/List; its sheet contains both groups.
+Tasks shows two labelled Person and Type chips with filter icons, each opening its own choice sheet.
+Members are picked in the same sheet, without nesting. Calendar keeps the sheet open until Done or dismissal;
+Tasks closes the sheet on selection. Each keyed tab ViewModel keeps its own choices and picker in its UiState when switching tabs;
+this is not persistent storage. Names fall back to ids if the decorative member read fails.
+
 Tasks also reads the existing completion history for recurring items. While a recurring item is open, Done shows
 one checked, read-only row per completion, labelled with its completion date in the device's time zone. The next
 occurrence remains in To do (or the turn card). Tapping a completed row opens the same item and its History.
