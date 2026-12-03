@@ -592,6 +592,20 @@
     <string name="permissions_invite_body">Condividere un codice o un link per entrare nello spazio.</string>
     <string name="permissions_note">Il proprietario e gli amministratori possono sempre fare tutto questo, e solo loro lo cambiano.</string>
     <string name="permissions_failed">Impossibile salvare la modifica. Riprova.</string>
+    <!-- Personal data export (#114). -->
+    <string name="account_export">Esporta i miei dati</string>
+    <string name="account_export_body">Scegli cosa includere in un file JSON.</string>
+    <string name="export_scope">Include il tuo profilo, le appartenenze attuali, gli elementi che hai creato, i completamenti e le riaperture che hai registrato e le spese create, pagate o divise con te. Non puoi esportare dati di spazi lasciati o non accessibili, né record eliminati. I record condivisi possono contenere identificativi di altri membri.</string>
+    <string name="export_connection">Serve una connessione Internet. Orbit prepara il file sul dispositivo e apre la condivisione di sistema; Orbit non carica il file online.</string>
+    <string name="export_profile">Profilo</string>
+    <string name="export_memberships">Appartenenze agli spazi</string>
+    <string name="export_items">Elementi</string>
+    <string name="export_completions">Completamenti e riaperture</string>
+    <string name="export_expenses">Spese</string>
+    <string name="export_action">Esporta</string>
+    <string name="export_preparing">Preparazione…</string>
+    <string name="export_failed">Impossibile preparare o condividere il file. Controlla la connessione e riprova.</string>
+    <string name="export_shared">Condivisione di sistema aperta. Scegli dove salvare o inviare il file JSON.</string>
     <string name="items_filter_person">Persona</string>
     <string name="items_filter_kind">Tipo</string>
     <string name="items_filter_choose_person">Scegli persona</string>

@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.orbit.app.feature.account.export.ExportDataSheet
+import orbit.shared.generated.resources.account_export
+import orbit.shared.generated.resources.account_export_body
+import orbit.shared.generated.resources.ic_download
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAvatar
@@ -50,6 +54,7 @@ private class AccountAction(
     val shape: OrbitShape,
     val onClick: () -> Unit,
     val danger: Boolean = false,
+    val wrapText: Boolean = false,
 )
 
 /**
@@ -121,6 +126,14 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
         )
         AccountGroup(
             AccountAction(
+                title = stringResource(Res.string.account_export),
+                supporting = stringResource(Res.string.account_export_body),
+                icon = Res.drawable.ic_download,
+                shape = OrbitShape.Cookie,
+                onClick = viewModel::openExport,
+                wrapText = true,
+            ),
+            AccountAction(
                 title = stringResource(Res.string.account_sign_out),
                 supporting = stringResource(Res.string.account_sign_out_body),
                 icon = Res.drawable.ic_logout,
@@ -143,6 +156,7 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
         AccountSheetKind.CONNECT_GOOGLE -> ConnectGoogleSheet(state, viewModel)
         AccountSheetKind.SIGN_OUT -> SignOutSheet(state, viewModel)
         AccountSheetKind.DELETE_ACCOUNT -> DeleteAccountSheet(state, viewModel)
+        AccountSheetKind.EXPORT -> ExportDataSheet(viewModel::dismissDialog)
         null -> Unit
     }
 }
@@ -156,6 +170,7 @@ private fun AccountGroup(vararg actions: AccountAction) {
             icon = action.icon,
             shape = action.shape,
             danger = action.danger,
+            wrapText = action.wrapText,
             onClick = action.onClick,
             modifier = Modifier.fillMaxWidth(),
         )

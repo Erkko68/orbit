@@ -28,6 +28,9 @@ import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.UndoRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.feature.account.AccountViewModel
+import com.orbit.app.feature.account.export.ExportDataViewModel
+import com.orbit.app.data.repository.FirestorePersonalDataRepository
+import com.orbit.app.domain.repository.PersonalDataRepository
 import com.orbit.app.feature.activity.ActivityViewModel
 import com.orbit.app.feature.assistant.InterviewViewModel
 import com.orbit.app.feature.assistant.consent.AiConsentViewModel
@@ -85,6 +88,7 @@ val dataModule = module {
     singleOf(::FirestoreSpaceRepository) bind SpaceRepository::class
     singleOf(::FirestoreItemRepository) bind ItemRepository::class
     singleOf(::FirestoreExpenseRepository) bind ExpenseRepository::class
+    singleOf(::FirestorePersonalDataRepository) bind PersonalDataRepository::class
     singleOf(::FirestoreInvitationRepository) bind InvitationRepository::class
     singleOf(::FirestorePlanRepository) bind PlanRepository::class
     singleOf(::FirestoreActivityRepository) bind ActivityRepository::class
@@ -108,6 +112,7 @@ val featureModule = module {
     single { PendingInvitation() }
     single { PlanDraft() }
     viewModelOf(::AccountViewModel)
+    viewModelOf(::ExportDataViewModel)
     viewModelOf(::InterviewViewModel)
     viewModelOf(::PlanReviewViewModel)
     viewModelOf(::SpaceTemplateViewModel)

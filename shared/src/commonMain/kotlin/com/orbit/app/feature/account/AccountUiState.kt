@@ -9,7 +9,7 @@ import orbit.shared.generated.resources.error_current_password_wrong
 import org.jetbrains.compose.resources.StringResource
 
 /** The task over the account screen, one at a time. */
-enum class AccountSheetKind { EDIT_NAME, CHANGE_PASSWORD, CONNECT_GOOGLE, SIGN_OUT, DELETE_ACCOUNT }
+enum class AccountSheetKind { EDIT_NAME, CHANGE_PASSWORD, CONNECT_GOOGLE, SIGN_OUT, DELETE_ACCOUNT, EXPORT }
 
 data class AccountUiState(
     /** The signed-in user, from the session. */

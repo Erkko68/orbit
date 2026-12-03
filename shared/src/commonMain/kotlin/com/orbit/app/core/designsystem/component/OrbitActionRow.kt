@@ -32,6 +32,7 @@ fun OrbitActionRow(
     shape: OrbitShape = OrbitShape.Cookie,
     danger: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    wrapText: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     OrbitGroupRow(modifier, onClick = onClick) {
@@ -43,7 +44,7 @@ fun OrbitActionRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (danger) scheme.error else scheme.onSurface,
-                maxLines = 1,
+                maxLines = if (wrapText) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
             supporting?.let {
@@ -51,7 +52,7 @@ fun OrbitActionRow(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = if (wrapText) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
