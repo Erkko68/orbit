@@ -14,11 +14,14 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.assistant_off
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -101,6 +104,22 @@ class SpaceViewModelTest {
 
         pending.consume()
         assertFalse(viewModel.uiState.value.invitationWaiting)
+    }
+
+    @Test
+    fun followsTheAssistantSwitchOfTheAccount() = runTest {
+        val auth = InMemoryAuthRepository()
+        auth.signIn("ana@orbit.app", "secret")
+        val viewModel = SpaceViewModel(InMemorySpaceRepository(auth), auth, PendingInvitation(), FakeConnectivity())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        assertNull(viewModel.uiState.value.assistantUnavailable)
+
+        auth.setAssistantEnabled(false)
+        assertFalse(viewModel.uiState.value.assistantEnabled)
+        assertEquals(Res.string.assistant_off, viewModel.uiState.value.assistantUnavailable)
+
+        auth.setAssistantEnabled(true)
+        assertNull(viewModel.uiState.value.assistantUnavailable)
     }
 
     @Test

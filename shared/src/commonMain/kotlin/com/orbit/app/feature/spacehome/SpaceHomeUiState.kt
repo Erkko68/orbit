@@ -1,6 +1,7 @@
 package com.orbit.app.feature.spacehome
 
 import com.orbit.app.domain.model.Permissions
+import com.orbit.app.feature.assistant.assistantUnavailable
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
@@ -32,6 +33,8 @@ data class SpaceHomeUiState(
     val addMenuOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
+    /** The assistant is turned on in the user's account (#112). */
+    val assistantEnabled: Boolean = true,
     /** The day picked in Calendar's month, which its add button creates on (#332). Null when Calendar picks none. */
     val pickedDay: LocalDate? = null,
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
@@ -42,6 +45,9 @@ data class SpaceHomeUiState(
 
     /** The assistant plans for everyone, so it is a way to add only for who may (ADR 0022). Anyone adds by hand. */
     val offersAssistant: Boolean get() = canAddItem && may.plan
+
+    /** Why the assistant's entry is disabled, or null when it opens. */
+    val assistantUnavailable: StringResource? get() = assistantUnavailable(online, assistantEnabled)
 
     val canAddExpense: Boolean get() = tab == SpaceHomeTab.EXPENSES && may.expenses
 

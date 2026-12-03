@@ -45,6 +45,7 @@ class SpaceViewModel(
             userPhotoUrl = user?.photoUrl,
             spaceIds = ids.valueOrNull.orEmpty(),
             online = online,
+            assistantEnabled = user?.assistantEnabled != false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState(loading = true))
 

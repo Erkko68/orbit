@@ -39,6 +39,12 @@ class UserMapperTest {
     }
 
     @Test
+    fun theAssistantIsOnUntilTheProfileTurnsItOff() {
+        assertEquals(true, mapUser(id = "user-1", displayName = "Ana", photoUrl = null).assistantEnabled)
+        assertEquals(false, mapUser(id = "user-1", displayName = "Ana", photoUrl = null, assistantEnabled = false).assistantEnabled)
+    }
+
+    @Test
     fun mapsUserWithMissingFieldsFallingBackToDefaults() {
         val user = mapUser(
             id = "user-456",

@@ -48,6 +48,14 @@
     <string name="account_delete_warning">Sortiràs de tots els teus espais. Aquesta acció no es pot desfer.</string>
     <string name="account_delete_password">La teva contrasenya</string>
     <string name="account_delete_hand_over">Primer passa aquests espais a una altra persona, o esborra&apos;ls: %1$s</string>
+    <string name="account_assistant">Assistent</string>
+    <string name="account_assistant_body">Suggereix plans per als teus espais. Sempre pots afegir tasques a mà.</string>
+    <string name="account_ai_consent">Consentiment d&apos;IA</string>
+    <string name="account_ai_consent_title">Consentiment d&apos;IA</string>
+    <string name="account_ai_consent_given">Vas acceptar el que l&apos;assistent envia al proveïdor d&apos;IA.</string>
+    <string name="account_ai_consent_missing">Encara no l&apos;has acceptat. L&apos;assistent te&apos;l pregunta abans de començar.</string>
+    <string name="account_ai_consent_withdraw">Retira el consentiment</string>
+    <string name="account_ai_consent_withdraw_warning">L&apos;assistent s&apos;apaga. Si el tornes a encendre, Orbit t&apos;ho pregunta abans.</string>
     <!-- Create account -->
     <string name="create_account_title">Crea el teu compte</string>
     <string name="create_account_subtitle">Comença a organitzar els teus espais compartits en equip.</string>
@@ -71,6 +79,7 @@
     <string name="spaces_new">Espai nou</string>
     <string name="spaces_setup_assistant">Configura amb l’assistent</string>
     <string name="assistant_offline">L&apos;assistent necessita connexió. Tot i així pots afegir tasques a mà.</string>
+    <string name="assistant_off">L&apos;assistent està apagat al teu compte. Tot i així pots afegir tasques a mà.</string>
     <string name="spaces_setup_template">Comença amb una plantilla</string>
     <!-- Space templates -->
     <string name="templates_title">Plantilles</string>

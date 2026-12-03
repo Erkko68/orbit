@@ -70,7 +70,15 @@ class InMemoryAuthRepository : AuthRepository {
     override suspend fun idToken(): String = "token-${requireUser().id}"
 
     override suspend fun acceptAiConsent() {
-        user.value = requireUser().copy(aiConsent = true)
+        user.value = requireUser().copy(aiConsent = true, assistantEnabled = true)
+    }
+
+    override suspend fun withdrawAiConsent() {
+        user.value = requireUser().copy(aiConsent = false, assistantEnabled = false)
+    }
+
+    override suspend fun setAssistantEnabled(enabled: Boolean) {
+        user.value = requireUser().copy(assistantEnabled = enabled)
     }
 
     override suspend fun reauthenticate(currentPassword: String?) {

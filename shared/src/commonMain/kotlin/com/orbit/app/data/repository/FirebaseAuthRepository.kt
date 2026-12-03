@@ -289,7 +289,23 @@ class FirebaseAuthRepository(
         val user = signedInUser()
         writeLocally("Record the AI consent of ${user.uid}") {
             firestore.collection(USERS).document(user.uid)
-                .set(mapOf("aiConsentAt" to FieldValue.serverTimestamp), merge = true)
+                .set(mapOf("aiConsentAt" to FieldValue.serverTimestamp, "assistantEnabled" to true), merge = true)
+        }
+    }
+
+    override suspend fun withdrawAiConsent() {
+        val user = signedInUser()
+        writeLocally("Withdraw the AI consent of ${user.uid}") {
+            firestore.collection(USERS).document(user.uid)
+                .set(mapOf("aiConsentAt" to FieldValue.delete, "assistantEnabled" to false), merge = true)
+        }
+    }
+
+    override suspend fun setAssistantEnabled(enabled: Boolean) {
+        val user = signedInUser()
+        writeLocally("Turn the assistant ${if (enabled) "on" else "off"} for ${user.uid}") {
+            firestore.collection(USERS).document(user.uid)
+                .set(mapOf("assistantEnabled" to enabled), merge = true)
         }
     }
 
@@ -304,6 +320,8 @@ class FirebaseAuthRepository(
         fallbackDisplayName = displayName ?: email?.substringBefore('@'),
         fallbackPhotoUrl = photoURL,
         aiConsent = profile?.instant("aiConsentAt") != null,
+        // A profile without the field is from before the switch: the assistant is on.
+        assistantEnabled = profile?.field<Boolean>("assistantEnabled") ?: true,
     ).copy(
         email = email,
         hasPassword = providerData.any { it.providerId == PASSWORD_PROVIDER },

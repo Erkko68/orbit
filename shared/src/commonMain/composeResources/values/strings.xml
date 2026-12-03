@@ -48,6 +48,14 @@
     <string name="account_delete_warning">You will leave all your spaces, and this cannot be undone.</string>
     <string name="account_delete_password">Your password</string>
     <string name="account_delete_hand_over">Hand these spaces over to someone else first, or delete them: %1$s</string>
+    <string name="account_assistant">Assistant</string>
+    <string name="account_assistant_body">Suggests plans for your spaces. You can always add items by hand.</string>
+    <string name="account_ai_consent">AI consent</string>
+    <string name="account_ai_consent_title">AI consent</string>
+    <string name="account_ai_consent_given">You accepted what the assistant sends to the AI provider.</string>
+    <string name="account_ai_consent_missing">Not accepted yet. The assistant asks before it starts.</string>
+    <string name="account_ai_consent_withdraw">Withdraw consent</string>
+    <string name="account_ai_consent_withdraw_warning">The assistant turns off. If you turn it on again, Orbit asks first.</string>
     <!-- Create account -->
     <string name="create_account_title">Create your account</string>
     <string name="create_account_subtitle">Get started and organize your shared spaces together.</string>
@@ -71,6 +79,7 @@
     <string name="spaces_new">New space</string>
     <string name="spaces_setup_assistant">Set up with the assistant</string>
     <string name="assistant_offline">The assistant needs a connection. You can still add items by hand.</string>
+    <string name="assistant_off">The assistant is turned off in your account. You can still add items by hand.</string>
     <string name="spaces_setup_template">Start from a template</string>
     <!-- Space templates -->
     <string name="templates_title">Templates</string>

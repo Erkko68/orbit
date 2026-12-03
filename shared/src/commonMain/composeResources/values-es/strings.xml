@@ -48,6 +48,14 @@
     <string name="account_delete_warning">Saldrás de todos tus espacios. Esta acción no se puede deshacer.</string>
     <string name="account_delete_password">Tu contrase&#241;a</string>
     <string name="account_delete_hand_over">Primero pasa estos espacios a otra persona, o b&#243;rralos: %1$s</string>
+    <string name="account_assistant">Asistente</string>
+    <string name="account_assistant_body">Sugiere planes para tus espacios. Siempre puedes añadir tareas a mano.</string>
+    <string name="account_ai_consent">Consentimiento de IA</string>
+    <string name="account_ai_consent_title">Consentimiento de IA</string>
+    <string name="account_ai_consent_given">Aceptaste lo que el asistente envía al proveedor de IA.</string>
+    <string name="account_ai_consent_missing">Aún no lo has aceptado. El asistente te lo pregunta antes de empezar.</string>
+    <string name="account_ai_consent_withdraw">Retirar consentimiento</string>
+    <string name="account_ai_consent_withdraw_warning">El asistente se apaga. Si lo vuelves a encender, Orbit te lo pregunta antes.</string>
     <!-- Create account -->
     <string name="create_account_title">Crea tu cuenta</string>
     <string name="create_account_subtitle">Empieza a organizar tus espacios compartidos en equipo.</string>
@@ -71,6 +79,7 @@
     <string name="spaces_new">Nuevo espacio</string>
     <string name="spaces_setup_assistant">Configurar con el asistente</string>
     <string name="assistant_offline">El asistente necesita conexión. Aun así puedes añadir tareas a mano.</string>
+    <string name="assistant_off">El asistente está apagado en tu cuenta. Aun así puedes añadir tareas a mano.</string>
     <string name="spaces_setup_template">Empezar con una plantilla</string>
     <!-- Space templates -->
     <string name="templates_title">Plantillas</string>

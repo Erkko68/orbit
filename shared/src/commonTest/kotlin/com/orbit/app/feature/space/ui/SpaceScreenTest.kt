@@ -20,6 +20,7 @@ import com.orbit.app.testing.FlakySpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -94,6 +95,44 @@ class SpaceScreenTest : ComposeTest() {
         waitForIdle()
 
         onNodeWithText("The assistant needs a connection. You can still add items by hand.").assertDoesNotExist()
+        onNodeWithText("Set up with the assistant").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(1, assistantOpened)
+    }
+
+    @Test
+    fun disablesTheAssistantWhileTheAccountHasItOffAndRestoresItWhenTurnedOn() = runComposeUiTest {
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            auth.setAssistantEnabled(false)
+        }
+        val viewModel = SpaceViewModel(InMemorySpaceRepository(auth), auth, PendingInvitation(), FakeConnectivity())
+        var assistantOpened = 0
+        var manualOpened = 0
+        setContent {
+            OrbitTheme {
+                SpaceScreen(
+                    onOpenSpace = {},
+                    onOpenAccount = {},
+                    onNewSpace = { manualOpened++ },
+                    onOpenAssistant = { assistantOpened++ },
+                    onOpenTemplates = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        onNodeWithText("Set up with the assistant").performScrollTo().assertIsNotEnabled().performClick()
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        onNodeWithText("New space").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(0, assistantOpened)
+        assertEquals(1, manualOpened)
+
+        runBlocking { auth.setAssistantEnabled(true) }
+        waitForIdle()
+
+        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertDoesNotExist()
         onNodeWithText("Set up with the assistant").performScrollTo().assertIsEnabled().performClick()
         assertEquals(1, assistantOpened)
     }
