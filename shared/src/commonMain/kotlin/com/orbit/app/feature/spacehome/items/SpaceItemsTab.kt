@@ -2,7 +2,6 @@ package com.orbit.app.feature.spacehome.items
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,17 +10,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
-import com.orbit.app.core.designsystem.component.OrbitFilterChip
 import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitTurnCard
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.feature.item.ui.itemDueLabel
-import orbit.shared.generated.resources.Res
+import com.orbit.app.feature.spacehome.SpaceItemFilters
+import com.orbit.app.feature.spacehome.SpaceItemFilterSheet
 import orbit.shared.generated.resources.hide
 import orbit.shared.generated.resources.item_action_failed
 import orbit.shared.generated.resources.load_failed_body
+import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.show
 import orbit.shared.generated.resources.space_items_done
@@ -52,15 +52,12 @@ internal fun SpaceItemsTab(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
-            for (filter in ItemFilter.entries) {
-                OrbitFilterChip(
-                    label = stringResource(filter.label),
-                    selected = filter == state.filter,
-                    onClick = { viewModel.selectFilter(filter) },
-                )
-            }
-        }
+        SpaceItemFilters(
+            state.filters,
+            viewModel::openMemberPicker,
+            viewModel::openKindPicker,
+            Modifier.fillMaxWidth(),
+        )
         when {
             state.loading -> OrbitLoadingState(stringResource(Res.string.space_items_loading), Modifier.fillMaxWidth())
             state.loadFailed -> OrbitErrorState(
@@ -100,6 +97,7 @@ internal fun SpaceItemsTab(
             if (state.showingDone) Rows(state.done, state, viewModel, onOpenItem)
         }
     }
+    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
 }
 
 @Composable

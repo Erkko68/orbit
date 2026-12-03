@@ -606,4 +606,16 @@
     <string name="export_preparing">Preparing…</string>
     <string name="export_failed">Could not prepare or share the file. Check your connection and try again.</string>
     <string name="export_shared">System sharing opened. You choose where to save or send the JSON file.</string>
+    <string name="items_filter_person">Person</string>
+    <string name="items_filter_kind">Type</string>
+    <string name="items_filter_choose_person">Choose person</string>
+    <string name="items_filter_all_kinds">All kinds</string>
+    <string name="items_filter_member">Member</string>
+    <string name="filter_chores">Chores</string>
+    <string name="filter_bills">Bills</string>
+    <string name="items_filters">Filters</string>
+    <string name="items_filters_active">Filters · %1$d</string>
+    <string name="items_filter_person_value">Person: %1$s</string>
+    <string name="items_filter_kind_value">Type: %1$s</string>
+    <string name="items_filters_done">Done</string>
 </resources>

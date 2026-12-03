@@ -606,4 +606,16 @@
     <string name="export_preparing">Preparant…</string>
     <string name="export_failed">No s’ha pogut preparar o compartir el fitxer. Comprova la connexió i torna-ho a provar.</string>
     <string name="export_shared">S’ha obert la compartició del sistema. Tria on vols desar o enviar el fitxer JSON.</string>
+    <string name="items_filter_person">Persona</string>
+    <string name="items_filter_kind">Tipus</string>
+    <string name="items_filter_choose_person">Tria una persona</string>
+    <string name="items_filter_all_kinds">Tots els tipus</string>
+    <string name="items_filter_member">Membre</string>
+    <string name="filter_chores">Tasques de la llar</string>
+    <string name="filter_bills">Factures</string>
+    <string name="items_filters">Filtres</string>
+    <string name="items_filters_active">Filtres · %1$d</string>
+    <string name="items_filter_person_value">Persona: %1$s</string>
+    <string name="items_filter_kind_value">Tipus: %1$s</string>
+    <string name="items_filters_done">Fet</string>
 </resources>
