@@ -12,6 +12,7 @@ import platform.Foundation.create
 import platform.Foundation.writeToFile
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import platform.UIKit.popoverPresentationController
 
 actual class PlatformJsonFileSharer : JsonFileSharer {
     @OptIn(ExperimentalForeignApi::class)
