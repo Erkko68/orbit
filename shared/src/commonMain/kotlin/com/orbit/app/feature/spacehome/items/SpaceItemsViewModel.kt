@@ -2,42 +2,47 @@ package com.orbit.app.feature.spacehome.items
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
 import com.orbit.app.core.initialsOf
+import com.orbit.app.core.Load
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.doableBy
+import com.orbit.app.domain.model.editableBy
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Permissions
-import com.orbit.app.domain.model.doableBy
-import com.orbit.app.domain.model.editableBy
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.ItemKindFilter
+import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.domain.usecase.rolledForward
 import com.orbit.app.feature.item.ItemFace
+import com.orbit.app.feature.spacehome.filterFaces
+import com.orbit.app.feature.spacehome.ItemFilterPicker
+import com.orbit.app.feature.spacehome.ItemFiltersUiState
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** The Tasks destination of a space: its items, the filter over them and what is the user's to do next. */
 class SpaceItemsViewModel(
@@ -46,7 +51,7 @@ class SpaceItemsViewModel(
     spaces: SpaceRepository,
     auth: AuthRepository,
 ) : ViewModel() {
-    private val filter = MutableStateFlow(ItemFilter.ALL)
+    private val filters = MutableStateFlow(ItemFiltersUiState())
     private val actionFailed = MutableStateFlow(false)
     private val submitting = MutableStateFlow(false)
     private val showingDone = MutableStateFlow(false)
@@ -68,8 +73,8 @@ class SpaceItemsViewModel(
         .onStart { emit(Permissions()) }
         .orOnFailure("Loading the permissions of $spaceId", Permissions())
 
-    private val request = combine(filter, actionFailed, submitting, showingDone) { filter, failed, busy, done ->
-        Request(filter, failed, busy, done)
+    private val request = combine(filters, actionFailed, submitting, showingDone) { filters, failed, busy, done ->
+        Request(filters, failed, busy, done)
     }
 
     val uiState: StateFlow<SpaceItemsUiState> = combine(
@@ -81,7 +86,7 @@ class SpaceItemsViewModel(
     ) { load, completionList, request, (members, permissions), user ->
         val may = permissions.forRole(members.firstOrNull { it.userId == user?.id }?.role)
         fun row(item: Item) = toSpaceItem(item, members).allowing(item, user?.id, may)
-        val visible = load.valueOrNull.orEmpty().filter { request.filter.matches(it, user?.id) }
+        val visible = load.valueOrNull.orEmpty().filter { request.filters.selection.matches(it, user?.id) }
         val turn = visible.nextTurn(user?.id)
         val completions = completionList.filterNot { it.reopened }
             .sortedByDescending { it.completedAt }
@@ -99,7 +104,7 @@ class SpaceItemsViewModel(
                 }
             }
         SpaceItemsUiState(
-            filter = request.filter,
+            filters = request.filters.copy(members = members.filterFaces()),
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
             items = visible.filter { it.id != turn?.id }.map { item ->
@@ -121,8 +126,20 @@ class SpaceItemsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceItemsUiState(loading = true))
 
-    fun selectFilter(filter: ItemFilter) {
-        this.filter.value = filter
+    fun selectMemberFilter(member: ItemMemberFilter) = filters.update { it.selectMember(member) }
+
+    fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
+
+    fun openMemberPicker() {
+        filters.value = filters.value.copy(picker = ItemFilterPicker.PERSON)
+    }
+
+    fun openKindPicker() {
+        filters.value = filters.value.copy(picker = ItemFilterPicker.KIND)
+    }
+
+    fun dismissFilters() {
+        filters.value = filters.value.copy(picker = null)
     }
 
     /** Folds the Done section away, or unfolds it. */
@@ -172,7 +189,7 @@ class SpaceItemsViewModel(
     }
 
     private data class Request(
-        val filter: ItemFilter,
+        val filters: ItemFiltersUiState,
         val failed: Boolean,
         val submitting: Boolean,
         val showingDone: Boolean,
@@ -191,7 +208,8 @@ private fun List<Item>.nextTurn(userId: String?): Item? = filter {
 internal fun toSpaceItem(item: Item, members: List<Member>): SpaceItem {
     val assignment = item.modules.assignment
     val assigneeIds = assignment?.assigneeIds.orEmpty()
-    val faces = members.mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) }
+    val faces =
+        members.mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) }
     return SpaceItem(
         id = item.id,
         title = item.title,

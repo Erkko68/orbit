@@ -2,53 +2,59 @@ package com.orbit.app.feature.spacehome.calendar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
+import com.orbit.app.core.Load
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
+import com.orbit.app.domain.model.agendaOf
 import com.orbit.app.domain.model.Completion
+import com.orbit.app.domain.model.endOfWeek
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
-import com.orbit.app.domain.model.Permissions
-import com.orbit.app.domain.model.Schedule
-import com.orbit.app.domain.model.agendaOf
-import com.orbit.app.domain.model.endOfWeek
 import com.orbit.app.domain.model.movedTo
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.recurrenceErrors
+import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.scheduleErrors
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.ItemKindFilter
+import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.domain.usecase.occurrencesBetween
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.spacehome.filterFaces
+import com.orbit.app.feature.spacehome.ItemFilterPicker
+import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import com.orbit.app.feature.spacehome.items.allowing
 import com.orbit.app.feature.spacehome.items.toSpaceItem
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlin.time.Clock
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /** The Calendar destination of a space: the month or the list, and the day picked in the month. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,6 +64,7 @@ class SpaceCalendarViewModel(
     spaces: SpaceRepository,
     auth: AuthRepository,
 ) : ViewModel() {
+    private val filters = MutableStateFlow(ItemFiltersUiState())
     private val start = today()
     private val view = MutableStateFlow(CalendarView.MONTH)
     private val month = MutableStateFlow(start.firstOfMonth())
@@ -105,20 +112,35 @@ class SpaceCalendarViewModel(
         }
     }
 
-    private val picks = combine(view, month, selected, failed, submitting) { view, month, selected, failed, submitting ->
-        SpaceCalendarUiState(view = view, month = month, selected = selected, failed = failed, submitting = submitting)
-    }
+    private val picks =
+        combine(view, month, selected, failed, submitting) { view, month, selected, failed, submitting ->
+            SpaceCalendarUiState(
+                view = view,
+                month = month,
+                selected = selected,
+                failed = failed,
+                submitting = submitting
+            )
+        }
 
     val uiState: StateFlow<SpaceCalendarUiState> =
-        combine(loaded, picks, combine(members, may, ::Pair), completed, movingId) { load, picks, (members, may), completed, moving ->
+        combine(
+            loaded,
+            picks,
+            combine(members, may, filters) { members, may, filters -> Triple(members, may, filters) },
+            completed,
+            movingId
+        ) { load, picks, (members, may, filters), completed, moving ->
             val (userId, permissions) = may
             fun row(item: Item) = toSpaceItem(item, members).allowing(item, userId, permissions)
-            val open = load.valueOrNull.orEmpty().filter { it.status is ItemStatus.Open }
+            val open = load.valueOrNull.orEmpty()
+                .filter { it.status is ItemStatus.Open && filters.selection.matches(it, userId) }
             val today = today()
             val first = requireNotNull(picks.month)
             val last = first.lastOfMonth()
             val day = requireNotNull(picks.selected)
-            val overdueItems = open.filter { it.modules.schedule?.deadline?.let { deadline -> deadline < today } == true }
+            val overdueItems =
+                open.filter { it.modules.schedule?.deadline?.let { deadline -> deadline < today } == true }
             val agenda = agendaOf(overdueItems + open.flatMap { it.occurrencesBetween(today, endOfWeek(today)) }, today)
             val monthOccurrences = open.flatMap { it.occurrencesBetween(first, last) }
             fun rows(list: List<Item>) = list.map { occurrence ->
@@ -129,6 +151,7 @@ class SpaceCalendarViewModel(
                     canComplete = open.first { it.id == occurrence.id }.modules.schedule == schedule,
                 )
             }
+
             val selectedItems = rows(
                 open.flatMap { it.occurrencesBetween(day, day) }
                     .sortedWith(compareBy({ it.modules.schedule?.date }, { it.modules.schedule?.time })),
@@ -136,6 +159,7 @@ class SpaceCalendarViewModel(
             val overdue = rows(agenda.overdue)
             val days = agenda.days.map { CalendarDay(it.date, rows(it.items)) }
             picks.copy(
+                filters = filters.copy(members = members.filterFaces()),
                 loading = load == Load.Loading,
                 loadFailed = load == Load.Failed,
                 today = today,
@@ -143,7 +167,8 @@ class SpaceCalendarViewModel(
                 selectedItems = selectedItems,
                 overdue = overdue,
                 days = days,
-                completed = completed.map { CalendarOccurrence(row(it), day, canComplete = false) },
+                completed = completed.filter { filters.selection.matches(it, userId) }
+                    .map { CalendarOccurrence(row(it), day, canComplete = false) },
                 // Only the stored occurrence moves: a projected one is not the item's own date.
                 moving = moving?.let { id ->
                     (selectedItems + overdue + days.flatMap { it.items })
@@ -151,6 +176,18 @@ class SpaceCalendarViewModel(
                 },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
+
+    fun selectMemberFilter(member: ItemMemberFilter) = filters.update { it.selectMember(member) }
+
+    fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
+
+    fun openFilters() {
+        filters.value = filters.value.copy(picker = ItemFilterPicker.ALL)
+    }
+
+    fun dismissFilters() {
+        filters.value = filters.value.copy(picker = null)
+    }
 
     fun selectView(view: CalendarView) {
         this.view.value = view

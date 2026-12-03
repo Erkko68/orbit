@@ -63,7 +63,8 @@ class SpaceHomeWithDataTest : ComposeTest() {
         )
         val items = InMemoryItemRepository(auth)
         startTestKoin(auth, spaces, items)
-        val viewModel = SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity())
+        val viewModel =
+            SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity())
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -91,7 +92,10 @@ class SpaceHomeWithDataTest : ComposeTest() {
         val items = InMemoryItemRepository(auth)
         val id = spaces.createSpace("Flat 4B", accent = 0)
         items.create(id, NewItem("Book plumber"))
-        val groceriesId = items.create(id, NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk"))))))
+        val groceriesId = items.create(
+            id,
+            NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk")))))
+        )
         val opened = mutableListOf<String>()
         startTestKoin(auth, spaces, items)
         val viewModel = SpaceHomeViewModel(id, spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity())
@@ -113,7 +117,8 @@ class SpaceHomeWithDataTest : ComposeTest() {
         onNodeWithText("Book plumber").assertExists()
         onNodeWithText("Groceries").assertExists()
 
-        onNode(hasText("Lists") and hasClickAction()).performClick()
+        onNodeWithText("Type: All").performScrollTo().performClick()
+        onNode(hasText("Lists") and hasClickAction()).performScrollTo().performClick()
         onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
         onNodeWithText("Book plumber").assertDoesNotExist()
         onNodeWithText("Groceries").performScrollTo().performClick()

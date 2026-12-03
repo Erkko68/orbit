@@ -592,4 +592,16 @@
     <string name="permissions_invite_body">Compartir un codi o un enllaç per unir-se a l’espai.</string>
     <string name="permissions_note">El propietari i els administradors sempre poden fer tot això, i només ells ho canvien.</string>
     <string name="permissions_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <string name="items_filter_person">Persona</string>
+    <string name="items_filter_kind">Tipus</string>
+    <string name="items_filter_choose_person">Tria una persona</string>
+    <string name="items_filter_all_kinds">Tots els tipus</string>
+    <string name="items_filter_member">Membre</string>
+    <string name="filter_chores">Tasques de la llar</string>
+    <string name="filter_bills">Factures</string>
+    <string name="items_filters">Filtres</string>
+    <string name="items_filters_active">Filtres · %1$d</string>
+    <string name="items_filter_person_value">Persona: %1$s</string>
+    <string name="items_filter_kind_value">Tipus: %1$s</string>
+    <string name="items_filters_done">Fet</string>
 </resources>
