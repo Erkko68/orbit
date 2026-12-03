@@ -601,4 +601,30 @@
     <string name="permissions_invite_body">Share a code or a link to join the space.</string>
     <string name="permissions_note">The owner and admins can always do all of this, and only they change it.</string>
     <string name="permissions_failed">Could not save the change. Try again.</string>
+    <!-- Personal data export (#114). -->
+    <string name="account_export">Export my data</string>
+    <string name="account_export_body">Choose what to include in a JSON file.</string>
+    <string name="export_scope">Includes your profile, current memberships, items you created, completion/reopening events you recorded, and expenses you created, paid or share in. Data from spaces you left, inaccessible spaces and deleted records cannot be exported. Shared records may contain other members’ identifiers.</string>
+    <string name="export_connection">An internet connection is required. Orbit prepares the file on this device and opens system sharing; nothing is uploaded by Orbit.</string>
+    <string name="export_profile">Profile</string>
+    <string name="export_memberships">Space memberships</string>
+    <string name="export_items">Items</string>
+    <string name="export_completions">Completions and reopenings</string>
+    <string name="export_expenses">Expenses</string>
+    <string name="export_action">Export</string>
+    <string name="export_preparing">Preparing…</string>
+    <string name="export_failed">Could not prepare or share the file. Check your connection and try again.</string>
+    <string name="export_shared">System sharing opened. You choose where to save or send the JSON file.</string>
+    <string name="items_filter_person">Person</string>
+    <string name="items_filter_kind">Type</string>
+    <string name="items_filter_choose_person">Choose person</string>
+    <string name="items_filter_all_kinds">All kinds</string>
+    <string name="items_filter_member">Member</string>
+    <string name="filter_chores">Chores</string>
+    <string name="filter_bills">Bills</string>
+    <string name="items_filters">Filters</string>
+    <string name="items_filters_active">Filters · %1$d</string>
+    <string name="items_filter_person_value">Person: %1$s</string>
+    <string name="items_filter_kind_value">Type: %1$s</string>
+    <string name="items_filters_done">Done</string>
 </resources>

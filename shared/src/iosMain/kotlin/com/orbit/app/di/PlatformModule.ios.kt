@@ -10,6 +10,8 @@ import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.share.IosTextSharer
+import com.orbit.app.core.share.JsonFileSharer
+import com.orbit.app.core.share.PlatformJsonFileSharer
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.core.speech.IosDictation
@@ -22,6 +24,7 @@ import platform.UserNotifications.UNUserNotificationCenter
 actual val platformModule = module {
     single<GoogleAuthClient> { IosGoogleAuthClient(get()) }
     single<TextSharer> { IosTextSharer() }
+    single<JsonFileSharer> { PlatformJsonFileSharer() }
     single<NotificationScheduler> { IosNotificationScheduler() }
     single<NotificationAccess> { IosNotificationAccess() }
     single<PushTopics> { IosPushTopics() }

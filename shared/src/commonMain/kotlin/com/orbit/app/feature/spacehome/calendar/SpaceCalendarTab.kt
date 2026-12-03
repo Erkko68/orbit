@@ -2,13 +2,11 @@ package com.orbit.app.feature.spacehome.calendar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitDatePicker
@@ -25,8 +23,8 @@ import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.feature.item.ui.itemDueLabel
 import com.orbit.app.feature.spacehome.items.SpaceItemRow
+import com.orbit.app.feature.spacehome.SpaceItemFilterSheet
 import kotlinx.datetime.LocalDate
-import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_completed
 import orbit.shared.generated.resources.calendar_day_empty_body
 import orbit.shared.generated.resources.calendar_day_empty_title
@@ -38,9 +36,13 @@ import orbit.shared.generated.resources.calendar_previous_month
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.item_action_failed
 import orbit.shared.generated.resources.item_due_today
-import orbit.shared.generated.resources.schedule_pick
+import orbit.shared.generated.resources.items_filters
+import orbit.shared.generated.resources.items_filters_active
+import orbit.shared.generated.resources.ic_tune
 import orbit.shared.generated.resources.load_failed_body
+import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.retry
+import orbit.shared.generated.resources.schedule_pick
 import orbit.shared.generated.resources.space_agenda_empty_body
 import orbit.shared.generated.resources.space_agenda_empty_title
 import orbit.shared.generated.resources.space_items_load_failed
@@ -71,17 +73,22 @@ internal fun SpaceCalendarTab(
         onDayPicked(state.selected.takeIf { state.view == CalendarView.MONTH })
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(OrbitSpacing.xs), Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
             for (view in CalendarView.entries) {
                 OrbitFilterChip(
                     label = stringResource(view.label),
                     selected = view == state.view,
                     onClick = { viewModel.selectView(view) },
-                    icon = view.icon,
                 )
             }
+            OrbitFilterChip(
+                label = if (state.filters.activeCount == 0) stringResource(Res.string.items_filters)
+                else stringResource(Res.string.items_filters_active, state.filters.activeCount),
+                selected = state.filters.activeCount > 0,
+                onClick = viewModel::openFilters,
+                icon = Res.drawable.ic_tune,
+            )
             if (state.view == CalendarView.MONTH && state.showToday) {
-                Spacer(Modifier.weight(1f))
                 OrbitTextButton(stringResource(Res.string.item_due_today), viewModel::goToToday)
             }
         }
@@ -102,6 +109,7 @@ internal fun SpaceCalendarTab(
             OrbitErrorText(stringResource(Res.string.item_action_failed))
         }
     }
+    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
     state.moving?.let { item ->
         OrbitSheet(
             title = stringResource(Res.string.calendar_move_title),
@@ -177,7 +185,11 @@ private fun Section(
     OrbitSectionHeader(
         title = title,
         modifier = Modifier.fillMaxWidth(),
-        count = if (done) items.size.toString() else pluralStringResource(Res.plurals.space_items_open, items.size, items.size),
+        count = if (done) items.size.toString() else pluralStringResource(
+            Res.plurals.space_items_open,
+            items.size,
+            items.size
+        ),
     )
     OrbitGroup(items, key = { it.key }, modifier = Modifier.fillMaxWidth()) { occurrence ->
         SpaceItemRow(

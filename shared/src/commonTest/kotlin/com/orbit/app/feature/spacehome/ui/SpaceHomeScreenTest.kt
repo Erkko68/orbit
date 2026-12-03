@@ -172,12 +172,13 @@ class SpaceHomeScreenTest : ComposeTest() {
     fun theItemsKeepTheirFilterAcrossDestinations() = runComposeUiTest {
         showTheSpace()
         onAllNodesWithText("Tasks")[0].performClick()
-        onNodeWithText("Lists").performScrollTo().performClick().assertIsSelected()
+        onNodeWithText("Type: All").performScrollTo().performClick()
+        onNodeWithText("Lists").performScrollTo().performClick()
 
         onNodeWithText("Expenses").performClick()
         onAllNodesWithText("Tasks")[0].performClick()
 
-        onNodeWithText("Lists").performScrollTo().assertIsSelected()
+        onNodeWithText("Type: Lists").performScrollTo().assertIsSelected()
     }
 
     @Test

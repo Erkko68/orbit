@@ -1,22 +1,17 @@
 package com.orbit.app.feature.spacehome.items
 
-import com.orbit.app.domain.model.Item
 import com.orbit.app.feature.item.ItemFace
+import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.filter_all
-import orbit.shared.generated.resources.filter_lists
-import orbit.shared.generated.resources.filter_mine
-import org.jetbrains.compose.resources.StringResource
 
 data class SpaceItemsUiState(
-    val filter: ItemFilter = ItemFilter.ALL,
+    val filters: ItemFiltersUiState = ItemFiltersUiState(),
     /** The items have not arrived yet. */
     val loading: Boolean = false,
     /** Loading the items failed. Cleared by a retry. */
     val loadFailed: Boolean = false,
-    /** The space's items that pass [filter], without the one in [turn]. */
+    /** The space's items that pass [filters], without the one in [turn]. */
     val items: List<SpaceItem> = emptyList(),
     /** What is the user's to do next. Stays here, done, right after they finish it, so they can undo it. */
     val turn: SpaceItem? = null,
@@ -63,10 +58,3 @@ data class SpaceItem(
 
 /** How far along a list is. */
 data class SpaceItemChecklist(val done: Int, val total: Int)
-
-/** The filters over the items. */
-enum class ItemFilter(val label: StringResource, val matches: (Item, String?) -> Boolean) {
-    ALL(Res.string.filter_all, { _, _ -> true }),
-    MINE(Res.string.filter_mine, { item, userId -> userId != null && item.modules.isAssignedTo(userId) }),
-    LISTS(Res.string.filter_lists, { item, _ -> item.modules.hasEntries }),
-}

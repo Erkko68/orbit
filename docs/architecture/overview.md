@@ -85,6 +85,19 @@ Everything is under `shared/src/commonMain/kotlin/com/orbit/app/`.
 
 ### Features today
 
+Calendar and Tasks share person and kind filters (#107): All, Mine or a member picked in a sheet,
+combined with All kinds, Lists (a non-empty checklist), Chores (a rotation) or Bills (a cost module).
+Mine and a chosen member match explicit assignees; anyone's or unassigned items appear under All.
+Rotation matches its current assignee, including projected future occurrences; filters do not predict turns.
+Kinds may overlap. Filtering changes no stored data or permissions. Calendar filters the month's markers,
+the picked day's open and completed rows, and the agenda, without changing its selected day.
+Tasks filters To do, Done and the candidates for the user's turn card. Completed rows use current item fields.
+Calendar places a Filters chip, with the active group count, beside Month/List; its sheet contains both groups.
+Tasks shows two labelled Person and Type chips with filter icons, each opening its own choice sheet.
+Members are picked in the same sheet, without nesting. Calendar keeps the sheet open until Done or dismissal;
+Tasks closes the sheet on selection. Each keyed tab ViewModel keeps its own choices and picker in its UiState when switching tabs;
+this is not persistent storage. Names fall back to ids if the decorative member read fails.
+
 Tasks also reads the existing completion history for recurring items. While a recurring item is open, Done shows
 one checked, read-only row per completion, labelled with its completion date in the device's time zone. The next
 occurrence remains in To do (or the turn card). Tapping a completed row opens the same item and its History.
@@ -174,6 +187,31 @@ keeps who is automatic. Coming from Equal everyone is automatic, from Weights ev
 valid yet cannot be converted: the mode stays, with an error. The optional `customAllocation` map stores who is
 selected and automatic beside the cent split (ADR 0013). Reopening shows the saved cents in Custom amounts, and they
 change only when the amount, the people or a share does.
+
+### Personal data export (#114)
+
+The account offers a JSON export, with all five categories selected initially: profile, current memberships,
+items, completion/reopening events and expenses. At least one category must be selected. The sheet explains
+before export that only currently accessible spaces are included: former memberships, inaccessible spaces and
+deleted records cannot be recovered. Shared records can include other members' identifiers.
+
+`ExportDataViewModel` owns the selection, progress, failure and retry. `PersonalDataRepository` reads from the
+server, so an internet connection is required; any failed read aborts the export. Profile metadata and membership
+metadata (including join time) are read directly rather than reconstructed from the UI models. Items
+are selected by `createdBy`, completion and reopening events by `completedBy`, without the history screens'
+ten-entry limit. At the user's request, expenses extend the issue's original creator-only criterion: an entry is
+included when the user created it, paid it, or appears in `split` or `customAllocation`, including zero shares.
+This also covers settlements involving the user. Other members' unrelated expenses are excluded. Unselected categories are
+omitted; a selected category with no records is an empty array. Records include their space id, name and currency,
+amounts remain integer minor units, and timestamps are UTC ISO strings. The file records its schema version,
+generation time and scope; sequential reads are not an atomic snapshot. Data changing during an export can therefore
+reflect different read times. The export is not a restorable backup or a historical archive of inaccessible data.
+
+The platform `expect`/`actual` file sharer writes a temporary UTF-8 `.json` file and opens system sharing. Android
+uses a non-exported `FileProvider`, limited to the export cache directory, and a temporary read grant; old exports
+are expired on a later export. iOS shares a temporary file URL, with a popover anchor on iPad. Orbit never uploads
+the file; the user chooses the destination. Opening sharing does not mean that the file was sent or saved.
+Closing the export sheet cancels unfinished work and resets the selection.
 
 ## Dependency injection
 

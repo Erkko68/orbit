@@ -21,6 +21,15 @@
     <application
             android:allowBackup="false"
             android:usesCleartextTraffic="false">
+        <provider
+                android:name="com.orbit.app.core.share.ExportFileProvider"
+                android:authorities="${applicationId}.exports"
+                android:exported="false"
+                android:grantUriPermissions="true">
+            <meta-data
+                    android:name="android.support.FILE_PROVIDER_PATHS"
+                    android:resource="@xml/export_paths"/>
+        </provider>
         <receiver
                 android:exported="false"
                 android:name="com.orbit.app.core.notification.NotificationReceiver"/>

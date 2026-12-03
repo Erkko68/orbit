@@ -129,7 +129,8 @@ class AccountViewModel(
         form.update { it.copy(submitting = true, authError = null, handOver = emptyList()) }
         viewModelScope.launch {
             var handOver = emptyList<String>()
-            val error = executeAuth("Deleting the account") { handOver = closeAccount(auth, spaces, state.deletePassword) }
+            val error =
+                executeAuth("Deleting the account") { handOver = closeAccount(auth, spaces, state.deletePassword) }
             form.update {
                 when {
                     error != null -> it.copy(submitting = false, authError = error)
@@ -144,6 +145,8 @@ class AccountViewModel(
     fun dismissDialog() = form.update { if (it.submitting) it else AccountUiState() }
 
     fun openSignOut() = form.update { AccountUiState(dialog = AccountSheetKind.SIGN_OUT) }
+
+    fun openExport() = form.update { AccountUiState(dialog = AccountSheetKind.EXPORT) }
 
     fun signOut() = submit("Signing out") { auth.signOut() }
 
