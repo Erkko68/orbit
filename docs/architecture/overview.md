@@ -175,6 +175,31 @@ valid yet cannot be converted: the mode stays, with an error. The optional `cust
 selected and automatic beside the cent split (ADR 0013). Reopening shows the saved cents in Custom amounts, and they
 change only when the amount, the people or a share does.
 
+### Personal data export (#114)
+
+The account offers a JSON export, with all five categories selected initially: profile, current memberships,
+items, completion/reopening events and expenses. At least one category must be selected. The sheet explains
+before export that only currently accessible spaces are included: former memberships, inaccessible spaces and
+deleted records cannot be recovered. Shared records can include other members' identifiers.
+
+`ExportDataViewModel` owns the selection, progress, failure and retry. `PersonalDataRepository` reads from the
+server, so an internet connection is required; any failed read aborts the export. Profile metadata and membership
+metadata (including join time) are read directly rather than reconstructed from the UI models. Items
+are selected by `createdBy`, completion and reopening events by `completedBy`, without the history screens'
+ten-entry limit. At the user's request, expenses extend the issue's original creator-only criterion: an entry is
+included when the user created it, paid it, or appears in `split` or `customAllocation`, including zero shares.
+This also covers settlements involving the user. Other members' unrelated expenses are excluded. Unselected categories are
+omitted; a selected category with no records is an empty array. Records include their space id, name and currency,
+amounts remain integer minor units, and timestamps are UTC ISO strings. The file records its schema version,
+generation time and scope; sequential reads are not an atomic snapshot. Data changing during an export can therefore
+reflect different read times. The export is not a restorable backup or a historical archive of inaccessible data.
+
+The platform `expect`/`actual` file sharer writes a temporary UTF-8 `.json` file and opens system sharing. Android
+uses a non-exported `FileProvider`, limited to the export cache directory, and a temporary read grant; old exports
+are expired on a later export. iOS shares a temporary file URL, with a popover anchor on iPad. Orbit never uploads
+the file; the user chooses the destination. Opening sharing does not mean that the file was sent or saved.
+Closing the export sheet cancels unfinished work and resets the selection.
+
 ## Dependency injection
 
 Koin wires everything in `di/Koin.kt`. `initKoin()` starts `platformModule`, `dataModule` (Firebase, the repositories bound to their interfaces, Multiplatform Settings) and `featureModule` (every ViewModel with `viewModelOf`). A ViewModel that needs an id gets it through `parametersOf` from its composable.

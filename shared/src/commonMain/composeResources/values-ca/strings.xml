@@ -592,4 +592,18 @@
     <string name="permissions_invite_body">Compartir un codi o un enllaç per unir-se a l’espai.</string>
     <string name="permissions_note">El propietari i els administradors sempre poden fer tot això, i només ells ho canvien.</string>
     <string name="permissions_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <!-- Personal data export (#114). -->
+    <string name="account_export">Exporta les meves dades</string>
+    <string name="account_export_body">Tria què vols incloure en un fitxer JSON.</string>
+    <string name="export_scope">Inclou el teu perfil, les pertinences actuals, els elements que has creat, les complecions i reobertures que has registrat i les despeses que has creat, pagat o comparteixes. No pots exportar dades d’espais que has deixat o no accessibles, ni registres eliminats. Els registres compartits poden contenir identificadors d’altres membres.</string>
+    <string name="export_connection">Cal connexió a Internet. Orbit prepara el fitxer en aquest dispositiu i obre la compartició del sistema; Orbit no puja el fitxer.</string>
+    <string name="export_profile">Perfil</string>
+    <string name="export_memberships">Pertinences als espais</string>
+    <string name="export_items">Elements</string>
+    <string name="export_completions">Complecions i reobertures</string>
+    <string name="export_expenses">Despeses</string>
+    <string name="export_action">Exporta</string>
+    <string name="export_preparing">Preparant…</string>
+    <string name="export_failed">No s’ha pogut preparar o compartir el fitxer. Comprova la connexió i torna-ho a provar.</string>
+    <string name="export_shared">S’ha obert la compartició del sistema. Tria on vols desar o enviar el fitxer JSON.</string>
 </resources>

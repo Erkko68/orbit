@@ -11,6 +11,8 @@ import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.share.AndroidTextSharer
+import com.orbit.app.core.share.JsonFileSharer
+import com.orbit.app.core.share.PlatformJsonFileSharer
 import com.orbit.app.core.speech.AndroidDictation
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.core.share.TextSharer
@@ -38,6 +40,7 @@ actual val platformModule = module {
         )
     }
     single<TextSharer> { AndroidTextSharer(androidContext()) }
+    single<JsonFileSharer> { PlatformJsonFileSharer(androidContext()) }
     single {
         AndroidNotificationScheduler(
             context = androidContext(),
