@@ -11,9 +11,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.orbit.app.shared.R
 import com.russhwolf.settings.Settings
+import com.orbit.app.domain.model.ReminderRepeat
+import com.orbit.app.domain.usecase.nextReminder
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.toInstant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
+import kotlin.time.Clock
 
 /**
  * Schedules through [AlarmManager] and keeps every pending notification in [store], keyed by id:
@@ -38,9 +44,52 @@ class AndroidNotificationScheduler(
         notifications.cancel(id, NOTIFICATION_ID)
     }
 
+    override fun replaceRepeats(reminders: List<RepeatingNotification>) {
+        val ids = reminders.map { it.id }.toSet()
+        store.keys.filter { pending(it)?.repeat != null && it !in ids }.forEach(::cancel)
+        reminders.forEach { reminder ->
+            val saved = pending(reminder.id)
+            val dueMillis = reminder.due.toEpochMilliseconds()
+            val zone = TimeZone.currentSystemDefault()
+            if (saved?.dueMillis == dueMillis && saved.repeat == reminder.repeat.name &&
+                saved.title == reminder.title && saved.body == reminder.body && saved.zoneId == zone.id
+            ) return@forEach
+            val next = nextReminder(reminder.due, reminder.repeat, Clock.System.now(), zone)
+            if (saved != null) cancel(reminder.id)
+            val pending = Pending(
+                next.toEpochMilliseconds(),
+                reminder.title,
+                reminder.body,
+                dueMillis,
+                reminder.repeat.name,
+                zone.id
+            )
+            store.putString(reminder.id, Json.encodeToString(pending))
+            setAlarm(reminder.id, pending.atMillis)
+        }
+    }
+
     /** Sets every pending alarm again. */
     internal fun rescheduleAll() {
-        store.keys.forEach { id -> pending(id)?.let { setAlarm(id, it.atMillis) } }
+        store.keys.forEach { id ->
+            pending(id)?.let { saved ->
+                val updated = saved.repeat?.let { repeat ->
+                    val zone = TimeZone.currentSystemDefault()
+                    val due = saved.localDue(zone)
+                    saved.copy(
+                        atMillis = nextReminder(
+                            due,
+                            ReminderRepeat.valueOf(repeat),
+                            Clock.System.now(),
+                            zone
+                        ).toEpochMilliseconds(),
+                        dueMillis = due.toEpochMilliseconds(), zoneId = zone.id
+                    )
+                } ?: saved
+                store.putString(id, Json.encodeToString(updated))
+                setAlarm(id, updated.atMillis)
+            }
+        }
     }
 
     /** Posts the notification [id], once its alarm went off. */
@@ -48,7 +97,27 @@ class AndroidNotificationScheduler(
     @SuppressLint("MissingPermission")
     internal fun show(id: String) {
         val pending = pending(id) ?: return
-        store.remove(id)
+        if (pending.repeat == null) {
+            store.remove(id)
+        } else {
+            val zone = TimeZone.currentSystemDefault()
+            val due = pending.localDue(zone)
+            val next = nextReminder(
+                due, ReminderRepeat.valueOf(pending.repeat),
+                maxOf(Clock.System.now(), Instant.fromEpochMilliseconds(pending.atMillis)), zone,
+            )
+            store.putString(
+                id,
+                Json.encodeToString(
+                    pending.copy(
+                        atMillis = next.toEpochMilliseconds(),
+                        dueMillis = due.toEpochMilliseconds(),
+                        zoneId = zone.id
+                    )
+                )
+            )
+            setAlarm(id, next.toEpochMilliseconds())
+        }
         if (!notifications.areNotificationsEnabled()) return
         notifications.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
@@ -85,8 +154,15 @@ class AndroidNotificationScheduler(
     private fun pending(id: String): Pending? =
         store.getStringOrNull(id)?.let { Json.decodeFromString<Pending>(it) }
 
+    /** A schedule is a local date/time: travelling must not change its chosen clock time. */
+    private fun Pending.localDue(zone: TimeZone): Instant = Instant.fromEpochMilliseconds(dueMillis!!)
+        .toLocalDateTime(TimeZone.of(zoneId ?: zone.id)).toInstant(zone)
+
     @Serializable
-    private data class Pending(val atMillis: Long, val title: String, val body: String)
+    private data class Pending(
+        val atMillis: Long, val title: String, val body: String,
+        val dueMillis: Long? = null, val repeat: String? = null, val zoneId: String? = null,
+    )
 
     internal companion object {
         const val SCHEME = "orbit-notification"
