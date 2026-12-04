@@ -20,10 +20,12 @@ fun OrbitIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     raised: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val shape = MaterialTheme.shapes.medium
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = if (raised) modifier.panelShadow(shape) else modifier,
         shape = shape,
         colors = if (raised) {

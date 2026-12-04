@@ -307,6 +307,12 @@
     <string name="duration_unit_hours">Hours</string>
     <string name="duration_unit_days">Days</string>
     <string name="reminder_remove">Remove %1$s</string>
+    <string name="reminder_summary">%1$s · %2$s</string>
+    <string name="reminder_repeat">Repeat until done</string>
+    <string name="reminder_repeat_none">Do not repeat</string>
+    <string name="reminder_repeat_hourly">Every hour</string>
+    <string name="reminder_repeat_daily">Every day at the same local time</string>
+    <string name="reminder_repeat_help">Starts after the deadline. Missed reminders are skipped. On iOS, future reminders are limited and renewed when you open Orbit.</string>
     <string name="reminder_add">Add reminder</string>
     <string name="invite_title">Invite people</string>
     <string name="invite_code_label">Invitation code</string>

@@ -307,6 +307,12 @@
     <string name="duration_unit_hours">Hores</string>
     <string name="duration_unit_days">Dies</string>
     <string name="reminder_remove">Treure %1$s</string>
+    <string name="reminder_summary">%1$s · %2$s</string>
+    <string name="reminder_repeat">Repeteix fins que es completi</string>
+    <string name="reminder_repeat_none">No repeteixis</string>
+    <string name="reminder_repeat_hourly">Cada hora</string>
+    <string name="reminder_repeat_daily">Cada dia a la mateixa hora local</string>
+    <string name="reminder_repeat_help">Comença després del venciment. Els avisos endarrerits se salten. A iOS, els avisos futurs són limitats i es renoven quan obres Orbit.</string>
     <string name="reminder_add">Afegeix un recordatori</string>
     <string name="invite_title">Convida persones</string>
     <string name="invite_code_label">Codi d&apos;invitació</string>
