@@ -43,7 +43,7 @@ class IosNotificationScheduler : NotificationScheduler {
             center.getPendingNotificationRequestsWithCompletionHandler { requests ->
                 NSOperationQueue.mainQueue.addOperationWithBlock {
                     if (version == revision) {
-                        val pending = requests.filterIsInstance<UNNotificationRequest>()
+                        val pending = requests.orEmpty().filterIsInstance<UNNotificationRequest>()
                         val old = pending.filter { it.identifier.startsWith(REPEAT_PREFIX) }.map { it.identifier }
                         center.removePendingNotificationRequestsWithIdentifiers(old)
                         val capacity =
