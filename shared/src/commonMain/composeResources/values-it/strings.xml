@@ -307,6 +307,12 @@
     <string name="duration_unit_hours">Ore</string>
     <string name="duration_unit_days">Giorni</string>
     <string name="reminder_remove">Rimuovi %1$s</string>
+    <string name="reminder_summary">%1$s · %2$s</string>
+    <string name="reminder_repeat">Ripeti fino al completamento</string>
+    <string name="reminder_repeat_none">Non ripetere</string>
+    <string name="reminder_repeat_hourly">Ogni ora</string>
+    <string name="reminder_repeat_daily">Ogni giorno alla stessa ora locale</string>
+    <string name="reminder_repeat_help">Inizia dopo la scadenza. Gli avvisi arretrati vengono saltati. Su iOS gli avvisi futuri sono limitati e rinnovati quando apri Orbit.</string>
     <string name="reminder_add">Aggiungi promemoria</string>
     <string name="invite_title">Invita persone</string>
     <string name="invite_code_label">Codice di invito</string>

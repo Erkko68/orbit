@@ -17,6 +17,9 @@ import com.orbit.app.core.designsystem.component.OrbitOptionWheel
 import com.orbit.app.core.designsystem.component.OrbitShapeBadge
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitSheetPages
+import com.orbit.app.core.designsystem.component.OrbitChoiceRow
+import com.orbit.app.core.designsystem.component.OrbitSectionHeader
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -25,6 +28,7 @@ import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.back
+import orbit.shared.generated.resources.schedule_save
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.duration_amount
 import orbit.shared.generated.resources.duration_custom
@@ -35,6 +39,11 @@ import orbit.shared.generated.resources.item_action_failed
 import orbit.shared.generated.resources.item_add_reminder
 import orbit.shared.generated.resources.reminder_add
 import orbit.shared.generated.resources.reminder_remove
+import orbit.shared.generated.resources.reminder_repeat
+import orbit.shared.generated.resources.reminder_repeat_none
+import orbit.shared.generated.resources.reminder_repeat_hourly
+import orbit.shared.generated.resources.reminder_repeat_daily
+import orbit.shared.generated.resources.reminder_repeat_help
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -43,7 +52,7 @@ private const val ADD = "add"
 
 /**
  * The item's reminders as a list, each one removable, with the row that adds one last. Adding slides to the usual
- * moments the item does not have yet, and a moment of the user's own on the wheels. Each change is saved at once.
+ * moments the item does not have yet, and a moment of the user's own on the wheels. Save confirms the whole draft.
  */
 @Composable
 internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
@@ -53,6 +62,9 @@ internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
         onDismiss = viewModel::dismissReminder,
         backDescription = stringResource(Res.string.back),
         onBack = if (state.addingReminder) viewModel::closeAddReminder else null,
+        confirmText = if (state.addingReminder) null else stringResource(Res.string.schedule_save),
+        onConfirm = viewModel::saveReminder,
+        confirmEnabled = state.canSaveReminder,
     ) {
         OrbitSheetPages(state.addingReminder) { adding ->
             if (adding) AddReminderPage(state, viewModel) else ReminderList(state, viewModel)
@@ -77,18 +89,40 @@ private fun ReminderList(state: ItemUiState, viewModel: ItemViewModel) {
                     Res.drawable.ic_close,
                     stringResource(Res.string.reminder_remove, label),
                     { viewModel.removeReminderOffset(row) },
+                    enabled = state.canSubmit,
                 )
             }
         } else {
             OrbitActionRow(
                 title = stringResource(Res.string.reminder_add),
+                wrapText = true,
                 icon = Res.drawable.ic_add,
-                onClick = viewModel::openAddReminder,
+                onClick = if (state.canSubmit) viewModel::openAddReminder else null,
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Clover,
             )
         }
     }
+    OrbitSectionHeader(stringResource(Res.string.reminder_repeat))
+    OrbitGroup(
+        listOf(null) + ReminderRepeat.entries,
+        key = { it?.name ?: "none" },
+        modifier = Modifier.fillMaxWidth()
+    ) { repeat ->
+        OrbitChoiceRow(
+            title = stringResource(
+                when (repeat) {
+                    null -> Res.string.reminder_repeat_none
+                    ReminderRepeat.HOURLY -> Res.string.reminder_repeat_hourly
+                    ReminderRepeat.DAILY -> Res.string.reminder_repeat_daily
+                }
+            ),
+            checked = state.reminderRepeat == repeat,
+            onClick = { viewModel.selectReminderRepeat(repeat) },
+            enabled = state.canSubmit,
+        )
+    }
+    Text(stringResource(Res.string.reminder_repeat_help), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -97,17 +131,18 @@ private fun AddReminderPage(state: ItemUiState, viewModel: ItemViewModel) {
         OrbitGroup(state.reminderChoices, key = { it }, modifier = Modifier.fillMaxWidth()) { offset ->
             OrbitActionRow(
                 title = itemReminderLabel(offset),
+                wrapText = true,
                 icon = Res.drawable.ic_notifications,
-                onClick = { viewModel.addReminderOffset(offset) },
+                onClick = if (state.canSubmit) ({ viewModel.addReminderOffset(offset) }) else null,
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Sunny,
             )
         }
     }
     val custom = state.customReminder
+    OrbitSectionHeader(stringResource(Res.string.duration_custom))
     OrbitGroup(listOf(ADD), key = { it }, modifier = Modifier.fillMaxWidth()) {
         OrbitGroupRow(Modifier.fillMaxWidth()) {
-            Text(stringResource(Res.string.duration_custom), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             OrbitNumberWheel(
                 value = custom.amount,
                 onValueChange = viewModel::onCustomReminderAmountChange,
@@ -124,6 +159,6 @@ private fun AddReminderPage(state: ItemUiState, viewModel: ItemViewModel) {
         text = stringResource(Res.string.reminder_add),
         onClick = viewModel::addCustomReminder,
         modifier = Modifier.fillMaxWidth(),
-        enabled = custom.length != null && custom.length !in state.reminderOffsets,
+        enabled = state.canAddCustomReminder,
     )
 }

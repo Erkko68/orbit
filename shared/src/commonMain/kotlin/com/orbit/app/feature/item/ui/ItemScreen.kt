@@ -330,6 +330,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
         ItemRow.REMINDER -> OrbitActionRow(
             title = stringResource(Res.string.item_reminder),
             supporting = itemReminderSummary(state.reminder) ?: stringResource(Res.string.item_add_reminder),
+            wrapText = true,
             icon = Res.drawable.ic_notifications,
             onClick = if (state.canEdit) viewModel::openReminder else null,
             modifier = modifier,

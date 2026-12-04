@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import com.orbit.app.core.dateLabel
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
+import orbit.shared.generated.resources.reminder_repeat_hourly
+import orbit.shared.generated.resources.reminder_repeat_daily
+import orbit.shared.generated.resources.reminder_summary
 import com.orbit.app.domain.model.Schedule
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -104,6 +108,18 @@ internal fun itemReminderLabel(offset: Duration): String =
 @Composable
 internal fun itemReminderSummary(reminder: Reminder?): String? {
     val offsets = reminder?.offsets.orEmpty()
+    val repeating = reminder?.repeat?.let {
+        stringResource(if (it == ReminderRepeat.HOURLY) Res.string.reminder_repeat_hourly else Res.string.reminder_repeat_daily)
+    }
+    if (repeating != null) return if (offsets.isEmpty()) repeating
+    else stringResource(
+        Res.string.reminder_summary,
+        if (offsets.size == 1) itemReminderLabel(offsets.single()) else stringResource(
+            Res.string.item_reminders_count,
+            offsets.size
+        ),
+        repeating,
+    )
     return when (offsets.size) {
         0 -> null
         1 -> itemReminderLabel(offsets.single())

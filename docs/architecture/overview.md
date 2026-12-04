@@ -281,3 +281,11 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
 
 iOS is built and tested on the simulator only; see the README for why.
+
+## Reminder repeats (#101)
+
+Reminder follows the same confirmation pattern as When and Effort: its sheet edits a ViewModel draft. Add reminder returns to the list without writing; Save persists the complete reminder module and closes the sheet. Closing without Save discards the draft, a failed Save keeps it for retry, and an in-progress write disables another Save. On a new item, Save only updates the local form until Create. Only confirmed reminders reach notification sync.
+
+The item form keeps the existing independently removable offsets and adds one optional repeat after the deadline: hourly or daily at the same local time. `NextReminder` calculates the next future slot, skipping missed ones; `ReminderSync` selects open items assigned to the signed-in user or to anyone. Completing/deleting an item, removing the reminder, leaving the space or signing out cancels its notifications. A completed recurring occurrence follows its new schedule instead.
+
+Android persists and rearms a single alarm for each repeat, restores it after reboot or a clock/time-zone change, and uses the existing FCM resync for remote edits. iOS renews a bounded queue of one-shot notifications whenever reminder sync runs, including app launch and foreground entry: remaining slots below 60 pending requests go to the earliest repetitions. `OrbitNavHost` forwards resume to `SessionViewModel`, which refreshes the reminder reads even when the process stayed alive. This queue may run out while the app stays closed, and iOS learns remote changes when Orbit next opens. The sheet explains the limitation; [ADR 0023](../adr/0023-reminder-repeats-and-ios-queue.md) records the choice. System permissions and power restrictions still apply.

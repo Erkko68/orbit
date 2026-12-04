@@ -13,6 +13,7 @@ import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
 import kotlin.time.Duration
@@ -45,6 +46,7 @@ data class ItemUiState(
     val createdBy: String? = null,
     /** The sheet that lists the reminders is showing. */
     val editingReminder: Boolean = false,
+    val reminderDraft: Reminder = Reminder(emptyList()),
     val editingEffort: Boolean = false,
     val effortDraft: Int = 1,
     val removingEffort: Boolean = false,
@@ -137,7 +139,12 @@ data class ItemUiState(
     val schedule: Schedule? get() = modules.filterIsInstance<Schedule>().firstOrNull()
     val recurrence: Recurrence? get() = modules.filterIsInstance<Recurrence>().firstOrNull()
     val reminder: Reminder? get() = modules.filterIsInstance<Reminder>().firstOrNull()
-    val reminderOffsets: List<Duration> get() = reminder?.offsets.orEmpty()
+    val editedReminder: Reminder? get() = if (editingReminder) reminderDraft else reminder
+    val reminderOffsets: List<Duration> get() = editedReminder?.offsets.orEmpty()
+    val reminderRepeat: ReminderRepeat? get() = editedReminder?.repeat
+    val canSaveReminder: Boolean get() = canSubmit && editingReminder && showsReminder
+    val canAddCustomReminder: Boolean
+        get() = canSubmit && customReminder.length != null && customReminder.length !in reminderOffsets
 
     /** The usual moments the reminder does not have yet. */
     val reminderChoices: List<Duration> get() = ReminderPresets - reminderOffsets.toSet()

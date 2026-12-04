@@ -79,7 +79,7 @@ internal class EntryDocument(
 )
 
 @Serializable
-internal class ReminderDocument(val offsetsMinutes: List<Int>)
+internal class ReminderDocument(val offsetsMinutes: List<Int>, val repeat: String? = null)
 
 @Serializable
 internal class CostDocument(

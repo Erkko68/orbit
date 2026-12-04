@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,6 +43,10 @@ fun OrbitNavHost(
     sessionViewModel: SessionViewModel = koinViewModel(),
     pendingInvitation: PendingInvitation = koinInject(),
 ) {
+    LifecycleResumeEffect(sessionViewModel) {
+        sessionViewModel.onResume()
+        onPauseOrDispose { }
+    }
     val start = sessionViewModel.start.collectAsStateWithLifecycle().value
     if (start == null) {
         OrbitStartup()

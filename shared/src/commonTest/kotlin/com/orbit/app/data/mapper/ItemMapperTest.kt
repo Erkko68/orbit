@@ -12,6 +12,7 @@ import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import dev.gitlive.firebase.firestore.Timestamp
 import kotlinx.datetime.DayOfWeek
@@ -24,6 +25,19 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class ItemMapperTest {
+    @Test
+    fun reminderRepeatRoundTripsAndOldOrUnknownValuesDoNotRepeat() {
+        for (repeat in ReminderRepeat.entries) {
+            val reminder = Reminder(listOf(10.minutes, 60.minutes), repeat)
+            val stored = storedModules(ItemModules(reminder = reminder))
+            assertEquals(reminder, mapItem("item", stored)?.modules?.reminder)
+        }
+        for (repeat in listOf(null, "unknown")) {
+            val stored = this.stored.copy(modules = ModulesDocument(reminder = ReminderDocument(listOf(10), repeat)))
+            assertEquals(Reminder(listOf(10.minutes)), mapItem("item", stored)?.modules?.reminder)
+        }
+    }
+
     @Test
     fun effortIsOptionalRoundTripsAndSkipsMalformedValues() {
         val base = StoredItem(title = "Bins", status = "open", createdBy = "a", createdAt = Instant.fromEpochSeconds(1))

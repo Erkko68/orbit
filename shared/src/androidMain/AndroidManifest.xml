@@ -39,6 +39,8 @@
                 android:name="com.orbit.app.core.notification.BootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
             </intent-filter>
         </receiver>
         <!-- Item changes pushed by other members (ADR 0019). Not exported: FCM delivers to it from inside the app. -->
