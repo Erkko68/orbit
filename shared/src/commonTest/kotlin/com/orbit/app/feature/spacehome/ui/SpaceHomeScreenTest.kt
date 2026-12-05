@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -340,7 +341,7 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
-    fun theAddMenuOffersQuickAddAfterNewTaskAndDisablesItOffline() = runComposeUiTest {
+    fun theAddMenuOffersQuickAddAndDisablesItOffline() = runComposeUiTest {
         runBlocking {
             auth.register("ana@orbit.app", "secret", displayName = "Ana López")
             auth.acceptAiConsent()
@@ -362,20 +363,22 @@ class SpaceHomeScreenTest : ComposeTest() {
             }
         }
         onNodeWithContentDescription("Add").performClick()
-        val newTask = onNodeWithText("New task").fetchSemanticsNode().boundsInRoot.top
-        val quickAdd = onNodeWithText("Quick add").fetchSemanticsNode().boundsInRoot.top
-        val assistant = onNodeWithText("Plan with the assistant").fetchSemanticsNode().boundsInRoot.top
-        // The first way to add sits next to the button, at the bottom, and the others above it in order.
-        assertTrue(assistant < quickAdd && quickAdd < newTask)
+        onNodeWithText("New task").assertIsEnabled()
         onNodeWithText("Quick add").assertIsNotEnabled().performClick()
-        assertFalse(viewModel.uiState.value.quickAddOpen)
+        assertFalse(viewModel.uiState.value.quickAddOpen, "A disabled quick add opens nothing")
+        onNodeWithContentDescription("Close").performClick()
 
         connectivity.setOnline(true)
         onNodeWithContentDescription("Add").performClick()
+        // The menu fans out upwards: the first way to add sits lowest, next to the button.
+        val task = onNodeWithText("New task").getUnclippedBoundsInRoot().top
+        val quick = onNodeWithText("Quick add").getUnclippedBoundsInRoot().top
+        val assistant = onNodeWithText("Plan with the assistant").getUnclippedBoundsInRoot().top
+        assertTrue(task > quick && quick > assistant, "New task sits lowest, then Quick add, then the assistant")
         onNodeWithText("Quick add").assertIsEnabled().performClick()
 
         onNodeWithText("Pay the rent on the 1st every month, 650 €").assertIsDisplayed()
-        assertTrue(viewModel.uiState.value.quickAddOpen)
+        assertTrue(viewModel.uiState.value.quickAddOpen, "Quick add opens once online")
     }
 
     @Test
