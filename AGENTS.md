@@ -80,7 +80,7 @@ This file holds the rules. The background to them (architecture, schema, roles, 
   - One layout per screen: a screen keeps its sections in the same order whatever it holds, and an empty section shows its add row. An item is one form: title, Who, When, Reminder (once it has a date), Cost, one description, the checklist, the history, and one button at the bottom.
   - Still, not animated: motion is feedback (a press, a check, a page change). Nothing moves on its own.
   - One check: `OrbitCheck`, the same everywhere.
-  - One add: `OrbitAddButton` floats in the same place on every screen. In a space it opens the item screen on a new item ([ADR 0007](docs/adr/0007-one-item.md)). Where there is more than one way to add (on Calendar and Tasks: a new task or the assistant), it is an `OrbitAddMenu` instead, with the manual way first.
+  - One add: `OrbitAddButton` floats in the same place on every screen. In a space it opens the item screen on a new item ([ADR 0007](docs/adr/0007-one-item.md)). Where there is more than one way to add (on Calendar and Tasks: a new task, quick add or the assistant), it is an `OrbitAddMenu` instead, with the manual way first.
   - A screen with several groups opens each with an `OrbitSectionHeader`: the title and a count or an action.
   - Shape: cards `shapes.large`, controls `shapes.medium`, what is loud (a tile, the turn card) `shapes.extraLarge`, avatars and the add button circles. Badges and faces take a shape from `OrbitShape`.
   - Rhythm: buttons and text fields are 56dp tall (`ControlHeight`), and in a form they take the full width. Gaps are `md` inside a group and `lg` between groups. Never size a control at the call site.

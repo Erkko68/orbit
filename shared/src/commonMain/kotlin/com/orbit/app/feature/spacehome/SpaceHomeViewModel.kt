@@ -79,6 +79,11 @@ class SpaceHomeViewModel(
 
     fun closeAddMenu() = form.update { it.copy(addMenuOpen = false) }
 
+    /** Quick add opens from the add menu, which closes (#93). */
+    fun openQuickAdd() = form.update { it.copy(addMenuOpen = false, quickAddOpen = true) }
+
+    fun closeQuickAdd() = form.update { it.copy(quickAddOpen = false) }
+
     /** Calendar's month picked [day], or no day in the list: where a new item starts (#332). */
     fun pickDay(day: LocalDate?) = form.update { it.copy(pickedDay = day) }
 }

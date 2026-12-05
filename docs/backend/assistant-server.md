@@ -12,12 +12,13 @@ server/
 │   ├── api.py           the HTTP server (http.server): answers in the callable shape
 │   ├── auth.py          the check of the caller's Firebase ID token
 │   ├── interview.py     the interview and the check of what the model answers, testable without the server
+│   ├── quickadd.py      quick add: one line of text turned into checked item proposals (#93)
 │   ├── providers.py     the model it asks: Gemma 4 on Ollama, its size by configuration
 │   ├── quota.py         each user's calls a day and a month, counted in SQLite
 │   ├── net.py           JSON over HTTP
 │   ├── push.py          item changes sent to a space's FCM topic, and the OAuth token that sends them
 │   └── proposals.py     the catalogue's schemas, loaded whole for the model
-├── prompts/             the prompts, as versioned files: question.v4.md, plan.v3.md, removal.v1.md
+├── prompts/             the prompts, as versioned files: question.v4.md, plan.v3.md, removal.v1.md, quickadd.v1.md
 ├── schemas/             what the assistant may propose, as JSON Schemas, and samples/ of each (the app reads them too)
 ├── tests/               pytest, one file per module, with a fake model and a fake token check
 ├── Dockerfile           the server's image (port 8080); installs requirements.txt, hashes required
@@ -104,19 +105,45 @@ The refusals use these statuses, which the app reads (`InterviewMapper`):
 
 ### The kill switch
 
-`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview` then answers `FAILED_PRECONDITION` before the model is asked, and the app's interview says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
+`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview` and `POST /quick-add` then answer `FAILED_PRECONDITION` before the model is asked, and the app's interview says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
 
 The server reads the environment when it starts, so after changing it recreate the container (`docker compose up -d`, or redeploy the stack); a restart alone keeps the old value. It logs a warning at start while it is off.
 
 ### The quota
 
-Each signed-in call to `POST /interview` counts against the caller's quota (#67): `ASSISTANT_DAILY_QUOTA` calls a UTC day and `ASSISTANT_MONTHLY_QUOTA` a UTC month. One interview takes a call per question plus one for the plan, so at most `MAX_QUESTIONS` + 1. The server keeps the counts itself, in SQLite (`QUOTA_DB`, on the `quota` volume in compose), out of every client's reach: it cannot sign in to Firestore, and a count the app could write is no limit.
+Each signed-in call to `POST /interview` or `POST /quick-add` counts against the caller's quota (#67): `ASSISTANT_DAILY_QUOTA` calls a UTC day and `ASSISTANT_MONTHLY_QUOTA` a UTC month. One interview takes a call per question plus one for the plan, so at most `MAX_QUESTIONS` + 1. A quick add takes one. The server keeps the counts itself, in SQLite (`QUOTA_DB`, on the `quota` volume in compose), out of every client's reach: it cannot sign in to Firestore, and a count the app could write is no limit.
 
 The count is checked after the token and before the model. A caller over either limit gets `RESOURCE_EXHAUSTED` with `resetsAt`, the start of the next UTC day or month, and the refused call does not count. A call the model then fails still counts: it reached the model. A caller without a valid token is never counted. Limits per plan come with #120.
 
 ### The app's side
 
 `ServerAssistantRepository` (`shared/…/data/repository/`) posts to `ASSISTANT_SERVER_URL` with the user's ID token, through Ktor, and waits up to three minutes for a small model. It reads the space's members and item titles from the repositories for each call (the user alone for a new space), and a failed read is a network error. No connection reads as a network error, and a reply that is not the callable shape (a proxy's error page) as `UNAVAILABLE`. `ASSISTANT_SERVER_URL` is `https://orbit.biri.es`, the Cloudflare tunnel to our server.
+
+## Quick add
+
+`POST /quick-add` turns one line the user typed into items (#93): "pay the rent on the 1st every month, 650 €", "buy milk and eggs". It speaks the same callable shape as the interview, and its call brings the line and the same context as an existing space's interview, without answers:
+
+```json
+{"data": {
+  "text": "paga el alquiler el día 1 cada mes, 650 €",
+  "language": "es", "today": "2026-11-16", "space": "Piso",
+  "members": [{"name": "Ana"}, {"name": "Ben"}],
+  "items": ["Groceries"]
+}}
+```
+
+- **One call, one answer.** The model is asked once, with `prompts/quickadd.v1.md` and `schemas/quickadd.v1.json`, and the line is at most 300 characters. Members are handles as in the interview, the user `m1`.
+- **The answer** is `{"version": 1, "items": [{"item": …, "cost"?: {"amountCents", "paidBy"?}}]}`. Each `item` is an [item proposal](#the-catalogue), checked by `item_errors` like a plan's; a proposal that breaks a rule is dropped and logged, the rest go back. `cost` comes only when the line gives an amount, in cents, and `paidBy` only when it says who pays: the app splits the amount equally between the members, and without `paidBy` the user pays. A cost is quick add's alone: the interview's plans have none.
+- **Nothing to add** is an empty `items`, not an error: the app says it did not understand and offers the item form.
+- **The app** shows one item in the item form, filled in, and several on the review board. Nothing is saved until the user confirms.
+
+| Call | HTTP | Body |
+|---|---|---|
+| Signed in | 200 | `{"result": {"version": 1, "items": […]}}`; `items` may be empty |
+| `data` is not a quick add (no text, too long) | 400 | `INVALID_ARGUMENT`, before the model |
+| No token, or not a valid one | 401 | `UNAUTHENTICATED` |
+| Quota spent / switched off | 429 / 412 | as the interview's, before the model |
+| The model failed or answered something invalid | 503 | `UNAVAILABLE` |
 
 ## Pushing item changes
 
@@ -147,6 +174,7 @@ What the assistant may propose, and nothing else (#64). Each proposal is a JSON 
 | A new space | `space.v1.json`: `name`, `accent` (0 to 5, which of the six space colours) | `SpaceRepository.createSpace(name, accent)` |
 | An item | `item.v1.json`: `title`, `description`, `modules` | `ItemRepository.create(spaceId, item)` with a `NewItem`, checked by `validateItem` |
 | The plan | `plan.v1.json`: `version`, `space` (only for a new space), `items` | The review board (#75) shows each proposal, and only what the user confirms is saved (#76) |
+| A quick add | `quickadd.v1.json`: `version`, `items`, each an `item` (`item.v1.json`) and an optional `cost` (`amountCents`, `paidBy`) | One item opens in the item form, several on the review board (#93); the cost is split equally between the members |
 
 An item's modules are the ones the app has today, each at most once, in the shape the item stores them ([schema](../data/firestore-schema.md#spacesspaceiditemsitemid)) except for two things the app fills in when it saves:
 
@@ -167,8 +195,8 @@ The schemas say the shape: the fields, their types, the date and time formats, t
 
 A model can still break a schema, or follow it and propose something the app would refuse by hand. So every proposal is checked twice, and one that fails is dropped, never shown (#65):
 
-- **The server**, before it answers: `checked_plan(plan, handles)` in `proposals.py` checks each item against the item schema and then against the rules across its fields above, with `handles` the members the request names. It drops an item that fails and logs why (`Dropped proposal 2 of the plan: modules.cost is not allowed`). The runtime has no JSON Schema library, so `schema_errors` checks the part of JSON Schema that `schemas/` uses, and the pytest checks it agrees with the `jsonschema` package on every sample and every invalid plan.
-- **The app**, when it reads the reply: `planOf` (`ProposalMapper.kt`) reads each item on its own, with the strict `Json` so a field it does not know (an unknown module) makes that item unreadable. It maps each handle to its member's uid and checks the item with `validateItem`, as manual input is. `InterviewStep.PlanReady` carries only the items that pass, as `NewItem`s for the review board (#75). A dropped item is logged with Kermit.
+- **The server**, before it answers: `checked_plan(plan, handles)` in `proposals.py` checks each item against the item schema and then against the rules across its fields above, with `handles` the members the request names. It drops an item that fails and logs why (`Dropped proposal 2 of the plan: modules.cost is not allowed`). The runtime has no JSON Schema library, so `schema_errors` checks the part of JSON Schema that `schemas/` uses, and the pytest checks it agrees with the `jsonschema` package on every sample and every invalid plan. A quick add is checked the same way, proposal by proposal, by `checked_quick_add` in `quickadd.py`, which also checks that `paidBy` is in the request.
+- **The app**, when it reads the reply: `planOf` (`ProposalMapper.kt`) reads each item on its own, with the strict `Json` so a field it does not know (an unknown module) makes that item unreadable. It maps each handle to its member's uid and checks the item with `validateItem`, as manual input is. `InterviewStep.PlanReady` carries only the items that pass, as `NewItem`s for the review board (#75). A dropped item is logged with Kermit. `quickAddOf` reads a quick add's items the same way, with the cost on the item before `validateItem` checks it.
 
 A plan that is not one is not used at all, on either side: another version, no `items`, or a `space` without a name or with an accent outside the six colours. `checked_plan` raises a `ValueError`, which the interview (#66, which calls it on the model's plan) answers as `UNAVAILABLE`, and the app reads it the same way, with the manual path.
 

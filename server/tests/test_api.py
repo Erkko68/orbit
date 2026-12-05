@@ -214,3 +214,71 @@ def test_answers_a_refused_push_with_its_status():
 
     assert status == 403
     assert body["error"]["status"] == "PERMISSION_DENIED"
+
+
+QUICK_ADD = {"text": "buy milk and eggs", "language": "en", "members": [{"name": "Ana"}]}
+GROCERIES = {"item": {"title": "Groceries", "modules": {"checklist": {"entries": [{"text": "Milk"}, {"text": "Eggs"}]}}}}
+
+
+def quick_add(generate=lambda prompt, schema: {"version": 1, "items": [GROCERIES]}, **changes):
+    return ask("/quick-add", generate=generate, **{"body": json.dumps({"data": QUICK_ADD}).encode(), **changes})
+
+
+def test_quick_add_answers_with_the_items():
+    status, body = quick_add()
+
+    assert (status, body) == (200, {"result": {"version": 1, "items": [GROCERIES]}})
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [({"authorization": "Bearer forged"}, 401), ({"enabled": False}, 412), ({"body": b"{}"}, 400)],
+)
+def test_quick_add_refuses_before_the_model(changes, status):
+    calls = []
+
+    got, _ = quick_add(generate=lambda *args: calls.append(args), **changes)
+
+    assert got == status
+    assert calls == []
+
+
+def test_quick_add_with_a_model_that_fails_is_unavailable():
+    def down(prompt, schema):
+        raise OSError("connection refused")
+
+    status, body = quick_add(generate=down)
+
+    assert status == 503
+    assert body["error"]["details"] == {"reason": "unavailable"}
+
+
+def test_quick_add_counts_against_the_quota():
+    counted = []
+    body = json.dumps({"data": QUICK_ADD}).encode()
+
+    api.respond("POST", "/quick-add", "Bearer valid", verify, lambda *a: {"version": 1, "items": []}, body,
+                meter=counted.append)
+
+    assert counted == ["ana"]
+
+
+def test_quick_add_past_the_quota_never_reaches_the_model():
+    calls = []
+
+    def exhausted(uid):
+        raise api.AssistantError("RESOURCE_EXHAUSTED", "Quota used.", {"reason": "quota"})
+
+    status, body = api.respond("POST", "/quick-add", "Bearer valid", verify, lambda *a: calls.append(a),
+                               json.dumps({"data": QUICK_ADD}).encode(), meter=exhausted)
+
+    assert status == 429
+    assert body["error"]["details"] == {"reason": "quota"}
+    assert calls == []
+
+
+def test_serves_quick_add_over_http(running):
+    status, body = call(f"{running}/quick-add", "POST", "Bearer valid", {"data": QUICK_ADD})
+
+    assert status == 503  # the fixture's model answers a question, which is not a quick add
+    assert body["error"]["status"] == "UNAVAILABLE"

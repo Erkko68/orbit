@@ -117,6 +117,52 @@ class ItemViewModelTest {
         assertTrue(items.observeItems("space-1").first().isEmpty())
     }
 
+    private fun TestScope.quickAdded(plan: PlanDraft, repository: ItemRepository = items) =
+        track(ItemViewModel("space-1", "", "proposal-0", repository, spaces, auth, plan, quickAdd = true)).also { model ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        }
+
+    @Test
+    fun aQuickAddedItemOpensFilledInAndCreateWritesIt() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val rent = NewItem("Rent", modules = ItemModules(assignment = Assignment.Anyone))
+        val plan = proposed(rent)
+        val model = quickAdded(plan)
+
+        val state = model.uiState.first { it.members.isNotEmpty() }
+        assertFalse(state.proposing)
+        assertTrue(state.isNew)
+        assertEquals("Rent", state.shownTitle)
+        assertTrue(state.isAnyones)
+
+        model.create()
+
+        assertTrue(model.uiState.value.created)
+        val written = items.observeItems("space-1").first().single()
+        assertEquals("Rent", written.title)
+        assertEquals(Assignment.Anyone, written.modules.assignment)
+    }
+
+    @Test
+    fun aQuickAddedItemThatFailsToSaveKeepsTheFormAndFlagsIt() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val model = quickAdded(proposed(NewItem("Rent")), FailingItemRepository())
+
+        model.create()
+
+        assertTrue(model.uiState.value.failed)
+        assertFalse(model.uiState.value.created)
+        assertEquals("Rent", model.uiState.value.shownTitle)
+    }
+
+    @Test
+    fun aQuickAddedItemNoLongerInThePlanIsNotFound() = runTest {
+        val state = quickAdded(PlanDraft()).uiState.value
+
+        assertTrue(state.notFound)
+        assertFalse(state.canCreate)
+    }
+
     @Test
     fun deletingAProposalTakesItOutOfThePlan() = runTest {
         val plan = proposed(NewItem("Bins"))

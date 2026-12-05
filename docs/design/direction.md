@@ -65,7 +65,7 @@ Last space opened
   ├── Tasks     filters, lists, chores, bills, events, tasks
   └── Expenses  what you owe, who owes what, ledger
 
-Floating add → a menu: a new task or the assistant; an expense on Expenses
+Floating add → a menu: a new task, quick add or the assistant; an expense on Expenses
 Over the bar: item, list, expense form, interview, review board
 ```
 
@@ -75,7 +75,7 @@ Over the bar: item, list, expense form, interview, review board
 | Spaces | A panel per space led by the faces of the people in it, or its initials on a shape while it is only yours: the name, what matters ("2 for you today") |
 | New space | A page of its own: the mark, a big title, then the assistant, creating by hand and joining with a code or link, separated by "or". The assistant opens the existing interview and its consent notice; the manual paths land in the space. The empty spaces list offers the same three choices, plus "Start from a template": a page of Flat, Family, Trip and Team (#105). A template is a fixed plan in `SpaceTemplate` that opens on the plan review board and is confirmed like the assistant's. It assigns nobody by name, rotates nothing and puts no amount on a bill: a new space has only its owner, and only the user knows the amounts |
 | Calendar | Headline counts what is yours today. Two chips switch between the month and the list. The month is a panel like the date picker: days with open items are filled, today has a ring, and the day picked lists its items under it. Swiping the month, or its arrows, changes month, and a Today button next to the chips brings back the current month and day (#332). A day in the past also lists, checked, what was completed on it. A row ends in a Move button that opens the date picker in a sheet and moves only that item, or that occurrence of a recurring one, without opening it. The add button creates its task on the day picked in the month. The list goes Overdue, then each day to the end of the week. The members' faces and a settings button in the top bar open the settings |
-| Add menu | On Calendar and Tasks the add button turns into a close button with two pills above it: New task (by hand) and Plan with the assistant. A tap outside closes it. On Expenses it adds an expense straight away |
+| Add menu | On Calendar and Tasks the add button turns into a close button with three pills above it: New task (by hand), Quick add (one line the assistant turns into items, in a sheet, #93) and Plan with the assistant. A tap outside closes it. On Expenses it adds an expense straight away |
 | Empty space | The assistant is the first thing, "Add something yourself" is one tap away |
 | Tasks | Filters in one row. Your turn on top, then To do and Done (folded to its count) as one list: every item is the same row, the check, the title, a line of its description, when and how far along, and the faces at the end. The check of a list opens it |
 | Item | The same form for every item: a colour block with the title typed in place (the pencil says so), then Who and When rows, and Reminder once it has a date, the description as tall as its text, the checklist with its add row last, and the history: "Ana marked it done", "You reopened it". One button at the bottom: Create, or Mark done on an item without entries; ticking the last entry finishes a list. On scroll the title shrinks away and the row with the back arrow stays; it comes back at the top |

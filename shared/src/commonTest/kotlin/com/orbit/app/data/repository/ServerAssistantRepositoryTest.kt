@@ -193,4 +193,54 @@ class ServerAssistantRepositoryTest {
         }
         assertEquals(0, requests.size)
     }
+
+    @Test
+    fun quickAddSendsTheLineAndTheSpaceAndReadsTheItemsBack() = runTest {
+        val proposal = """{"item":{"title":"Rent","modules":{}},"cost":{"amountCents":65000,"paidBy":"m2"}}"""
+        val client = answering(HttpStatusCode.OK, """{"result":{"version":1,"items":[$proposal]}}""")
+        val auth = signedIn()
+        val items = InMemoryItemRepository(auth).apply { create("space-1", NewItem("Bins")) }
+
+        val proposed = repository(client, auth, items).quickAdd("space-1", "rent on the 1st, 650 €")
+
+        val request = requests.single()
+        assertEquals("https://assistant.test/quick-add", request.url.toString())
+        assertEquals("Bearer token-ana@orbit.app", request.headers[HttpHeaders.Authorization])
+        val data = sent().getValue("data").jsonObject
+        assertEquals("rent on the 1st, 650 €", data["text"]?.jsonPrimitive?.content)
+        assertEquals("""[{"name":"ana@orbit.app"},{"name":"ben@orbit.app"}]""", data["members"].toString())
+        assertEquals("""["Bins"]""", data["items"].toString())
+        assertEquals("Flat 4B", data["space"]?.jsonPrimitive?.content)
+        val cost = proposed.single().modules.cost
+        assertEquals("ben@orbit.app", cost?.paidBy)
+        assertEquals(65000L, cost?.total)
+    }
+
+    @Test
+    fun quickAddWithASpaceThatCannotBeReadIsANetworkErrorAndAsksNothing() = runTest {
+        val failing = object : SpaceRepository by spaces {
+            override fun observeMembers(spaceId: String) = flow<List<Member>> { error("offline") }
+        }
+        val auth = signedIn()
+        val repository = ServerAssistantRepository(answering(HttpStatusCode.OK, "{}"), auth, failing, InMemoryItemRepository(auth))
+
+        val failure = assertFailsWith<AssistantException> { repository.quickAdd("space-1", "milk") }
+
+        assertEquals(AssistantError.NETWORK, failure.error)
+        assertEquals(0, requests.size)
+    }
+
+    @Test
+    fun quickAddRefusalAndNoConnectionComeBackAsTheirErrors() = runTest {
+        val refused = answering(HttpStatusCode.PreconditionFailed, """{"error":{"status":"FAILED_PRECONDITION"}}""")
+        val auth = signedIn()
+
+        val refusal = assertFailsWith<AssistantException> { repository(refused, auth).quickAdd("space-1", "milk") }
+        val offline = assertFailsWith<AssistantException> {
+            repository(HttpClient(MockEngine { throw IOException("unreachable") }), auth).quickAdd("space-1", "milk")
+        }
+
+        assertEquals(AssistantError.DISABLED, refusal.error)
+        assertEquals(AssistantError.NETWORK, offline.error)
+    }
 }

@@ -10,6 +10,7 @@ import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.deviceMoneyLocale
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -157,6 +158,42 @@ class OrbitNavHostTest : ComposeTest() {
 
         onNodeWithText("1 of 1 accepted").assertIsDisplayed()
         assertEquals(emptyList(), runBlocking { spaces.observeSpaces().first() })
+    }
+
+    private fun ComposeUiTest.quickAddInASpace(vararg proposed: NewItem): String {
+        assistant = ScriptedAssistantRepository(emptyList(), quickAdds = listOf(proposed.toList()))
+        val spaceId = runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            auth.acceptAiConsent()
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        setContent { OrbitTheme { OrbitNavHost() } }
+        onNodeWithText("Flat 4B").performScrollTo().performClick()
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("Quick add").performClick()
+        onNodeWithText("Pay the rent on the 1st every month, 650 €").performTextInput("rent and milk")
+        onNodeWithText("Add").performScrollTo().performClick()
+        return spaceId
+    }
+
+    @Test
+    fun aQuickAddOfOneItemOpensTheFormFilledInAndCreateSavesIt() = runComposeUiTest {
+        val spaceId = quickAddInASpace(NewItem("Pay the rent"))
+
+        onNodeWithText("Pay the rent").assertIsDisplayed()
+        assertEquals(emptyList(), runBlocking { items.observeItems(spaceId).first() })
+        onNodeWithText("Create").performClick()
+
+        waitUntil { runBlocking { items.observeItems(spaceId).first() }.isNotEmpty() }
+        assertEquals(listOf("Pay the rent"), runBlocking { items.observeItems(spaceId).first() }.map { it.title })
+    }
+
+    @Test
+    fun aQuickAddOfSeveralItemsOpensTheReviewBoard() = runComposeUiTest {
+        val spaceId = quickAddInASpace(NewItem("Pay the rent"), NewItem("Groceries"))
+
+        onNodeWithText("0 of 2 accepted").assertIsDisplayed()
+        assertEquals(emptyList(), runBlocking { items.observeItems(spaceId).first() })
     }
 
     @Test
