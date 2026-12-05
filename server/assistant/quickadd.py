@@ -1,0 +1,112 @@
+"""Quick add (#93): one line of the user's text turned into item proposals, checked like a plan's (#65).
+
+Like the interview, the server keeps no state: the call brings the line and the space's context, and members reach the
+model as handles (m1, m2), the user first. The app shows what comes back for review; nothing is saved here.
+"""
+
+import logging
+from dataclasses import dataclass
+from string import Template
+
+from assistant import PROMPTS
+from assistant.interview import (
+    MAX_TEXT,
+    AssistantError,
+    Generate,
+    Interview,
+    calendar_text,
+    context_text,
+    example_dates,
+    parse_interview,
+)
+from assistant.proposals import item_errors, load, schema_errors
+
+QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v1.md").read_text(encoding="utf-8"))
+
+# The quick add schema's version this server writes. A change an older app cannot read gets a new version.
+QUICK_ADD_VERSION = 1
+QUICK_ADD_SCHEMA = load(f"quickadd.v{QUICK_ADD_VERSION}.json")
+PROPOSAL_SCHEMA = QUICK_ADD_SCHEMA["properties"]["items"]["items"]
+
+# The context fields of a call: the same as an interview's for an existing space.
+CONTEXT = ("language", "today", "members", "items", "space")
+
+
+@dataclass(frozen=True)
+class QuickAdd:
+    """What a call brings: the user's line and the space it is for."""
+
+    text: str
+    space: Interview
+
+
+def parse_quick_add(data: object) -> QuickAdd:
+    """The call's `data`. Raises ValueError when it is not the shape the app sends."""
+    if not isinstance(data, dict):
+        raise ValueError("data is not an object")
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("the text is blank")
+    if len(text) > MAX_TEXT:
+        raise ValueError(f"the text is longer than {MAX_TEXT} characters")
+    return QuickAdd(text.strip(), parse_interview({key: data[key] for key in CONTEXT if key in data}))
+
+
+def quick_add(uid: str | None, data: object, generate: Generate) -> dict:
+    """The items the signed-in caller's line asks for, checked: `{"version": 1, "items": [...]}`, which may be empty
+    when the line asks for nothing the model could turn into an item. A rejected call never reaches the AI."""
+    if uid is None:
+        raise AssistantError("UNAUTHENTICATED", "Sign in to use the assistant.")
+    try:
+        request = parse_quick_add(data)
+    except ValueError as e:
+        raise AssistantError("INVALID_ARGUMENT", f"Not a quick add: {e}.") from e
+    try:
+        answer = generate(_prompt(request), QUICK_ADD_SCHEMA)
+        return checked_quick_add(answer, {handle for handle, _ in request.space.members})
+    except Exception as e:
+        logging.exception("The assistant could not turn a quick add into items")
+        raise AssistantError("UNAVAILABLE", "The assistant could not answer.", details={"reason": "unavailable"}) from e
+
+
+def _prompt(request: QuickAdd) -> str:
+    space = request.space
+    return QUICK_ADD_PROMPT.substitute(
+        language=space.language,
+        today=f"{space.today.strftime('%A')} {space.today.isoformat()}",
+        calendar=calendar_text(space.today),
+        **example_dates(space.today),
+        context=context_text(space),
+        text=request.text,
+    )
+
+
+def checked_quick_add(answer: object, handles: set[str]) -> dict:
+    """The model's [answer] without the proposals that break the schema or the rules, each logged with why. [handles]
+    are the members the request names. Raises ValueError when the answer is not a quick add of this version."""
+    if (
+        not isinstance(answer, dict)
+        or answer.get("version") != QUICK_ADD_VERSION
+        or not isinstance(answer.get("items"), list)
+    ):
+        raise ValueError(f"not a quick add of version {QUICK_ADD_VERSION}")
+    items = []
+    for index, proposal in enumerate(answer["items"]):
+        errors = proposal_errors(proposal, handles)
+        if errors:
+            logging.warning("Dropped proposal %d of the quick add: %s", index, "; ".join(errors))
+        else:
+            items.append(proposal)
+    return {"version": QUICK_ADD_VERSION, "items": items}
+
+
+def proposal_errors(proposal: object, handles: set[str]) -> list[str]:
+    """Why [proposal] is not one the app can show: its shape, the item's own rules, then who pays."""
+    errors = schema_errors(proposal, PROPOSAL_SCHEMA)
+    if errors:
+        return errors
+    errors = item_errors(proposal["item"], handles)
+    paid_by = proposal.get("cost", {}).get("paidBy")
+    if paid_by is not None and paid_by not in handles:
+        errors.append(f"{paid_by} not in the space")
+    return errors

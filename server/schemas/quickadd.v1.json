@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Quick add, version 1",
+  "description": "The items one line of the user's text asks for (#93). The user reviews every proposal and nothing is saved until they confirm.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "enum": [1],
+      "description": "The version of this schema."
+    },
+    "items": {
+      "type": "array",
+      "description": "One entry for each item the text asks for, in the order it names them.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "item": {"$ref": "item.v1.json"},
+          "cost": {
+            "type": "object",
+            "description": "What the item costs, only when the text gives an amount. The app splits it equally between the members.",
+            "properties": {
+              "amountCents": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The amount in cents: 650 € is 65000."
+              },
+              "paidBy": {
+                "type": "string",
+                "pattern": "^m[1-9][0-9]*$",
+                "description": "The handle of the member who pays, only when the text says who. Otherwise the user pays."
+              }
+            },
+            "required": ["amountCents"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["item"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["version", "items"],
+  "additionalProperties": false
+}
