@@ -54,6 +54,7 @@ import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.calendar.SpaceCalendarViewModel
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesViewModel
 import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
+import com.orbit.app.feature.spacehome.quickadd.QuickAddViewModel
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
 import com.russhwolf.settings.Settings
@@ -114,6 +115,7 @@ val featureModule = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::ExportDataViewModel)
     viewModelOf(::InterviewViewModel)
+    viewModelOf(::QuickAddViewModel)
     viewModelOf(::PlanReviewViewModel)
     viewModelOf(::SpaceTemplateViewModel)
     viewModelOf(::DictationViewModel)

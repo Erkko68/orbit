@@ -26,6 +26,7 @@ import com.orbit.app.feature.item.ui.ItemScreen
 import com.orbit.app.feature.member.ui.MemberScreen
 import com.orbit.app.feature.newspace.ui.NewSpaceScreen
 import com.orbit.app.feature.space.ui.SpaceScreen
+import com.orbit.app.feature.spacehome.quickadd.QuickAddResult
 import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
 import com.orbit.app.feature.spacesettings.ui.SpaceSettingsScreen
 import org.koin.compose.koinInject
@@ -105,6 +106,13 @@ fun OrbitNavHost(
                     onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
                     onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
                     onNewExpense = { navController.navigate(ExpenseRoute(spaceId)) },
+                    onQuickAdded = { result ->
+                        when (result) {
+                            is QuickAddResult.One ->
+                                navController.navigate(ItemRoute(spaceId, proposalId = result.proposalId, quickAdd = true))
+                            QuickAddResult.Several -> navController.navigate(PlanReviewRoute(spaceId))
+                        }
+                    },
                 )
             }
             composable<SpaceSettingsRoute> { entry ->
@@ -142,6 +150,7 @@ fun OrbitNavHost(
                     onBack = { navController.popBackStack() },
                     proposalId = route.proposalId,
                     date = route.date,
+                    quickAdd = route.quickAdd,
                     onOpenCost = { draft ->
                         navController.navigate(ExpenseRoute(route.spaceId, itemId = route.itemId, draftCost = draft))
                     },

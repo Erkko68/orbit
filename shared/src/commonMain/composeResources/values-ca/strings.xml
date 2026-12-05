@@ -350,6 +350,20 @@
     <string name="interview_error_unavailable">No respon ara mateix. Torna-ho a provar d&apos;aquí a una estona o tanca el xat i afegeix coses a mà.</string>
     <string name="interview_error_unknown_title">Alguna cosa ha fallat</string>
     <string name="interview_error_unknown">Torna-ho a provar o tanca el xat i afegeix coses a mà.</string>
+    <!-- Quick add (#93) -->
+    <string name="quick_add">Afegir ràpid</string>
+    <string name="quick_add_body">Escriu en una línia què vols afegir. L&apos;assistent n&apos;omple els detalls i els revises abans de desar res.</string>
+    <string name="quick_add_placeholder">Pagar el lloguer el dia 1 de cada mes, 650 €</string>
+    <string name="quick_add_action">Afegir</string>
+    <string name="quick_add_sending">Llegint…</string>
+    <string name="quick_add_nothing">L&apos;assistent no ha trobat res per afegir. Digues-ho d&apos;una altra manera o afegeix-ho a mà.</string>
+    <string name="quick_add_by_hand">Afegir a mà</string>
+    <string name="quick_add_error_network">Revisa la connexió a internet i torna-ho a provar.</string>
+    <string name="quick_add_error_quota">Has fet servir l&apos;assistent tot el que pots de moment. Encara pots afegir-ho a mà.</string>
+    <string name="quick_add_error_quota_until">Podràs tornar a fer servir l&apos;assistent el %1$s. Fins llavors, afegeix-ho a mà.</string>
+    <string name="quick_add_error_disabled">Està apagat per a tothom de moment. Encara pots afegir-ho a mà.</string>
+    <string name="quick_add_error_unavailable">Ara mateix no respon. Torna-ho a provar d&apos;aquí a una estona o afegeix-ho a mà.</string>
+    <string name="quick_add_error_unknown">Torna-ho a provar o afegeix-ho a mà.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Vols treure aquests?</string>
     <string name="removal_body">L&apos;assistent proposa esborrar aquests elements. Desmarca els que vulguis conservar.</string>

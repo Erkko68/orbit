@@ -72,10 +72,7 @@ internal fun interviewStep(body: String, members: List<String>, removable: List<
     } catch (e: IllegalArgumentException) {
         throw AssistantException(AssistantError.UNAVAILABLE, e)
     }
-    reply.error?.let { error ->
-        val resetsAt = error.details?.resetsAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
-        throw AssistantException(assistantError(error.status), resetsAt = resetsAt)
-    }
+    reply.error?.let { throw refusal(it) }
     val step = reply.result ?: throw AssistantException(AssistantError.UNAVAILABLE)
     step.plan?.let { return InterviewStep.PlanReady(planOf(it, members)) }
     step.removal?.let { return InterviewStep.RemovalReady(removalsOf(it, removable)) }
@@ -96,6 +93,12 @@ private fun removalsOf(removal: RemovalDocument, removable: List<Item>): List<Re
         val index = proposed.item.removePrefix("i").toIntOrNull()?.minus(1) ?: return@mapNotNull null
         removable.getOrNull(index)?.let { Removal(it.id, it.title, proposed.reason.trim()) }
     }.distinctBy { it.itemId }
+
+/** The exception a callable error stands for, with when a spent quota resets (#67). */
+internal fun refusal(error: ErrorDocument): AssistantException {
+    val resetsAt = error.details?.resetsAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    return AssistantException(assistantError(error.status), resetsAt = resetsAt)
+}
 
 /** The callable status the server sends for a refusal (#67, #68) or a failure. */
 internal fun assistantError(status: String): AssistantError = when (status) {
