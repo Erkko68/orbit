@@ -103,7 +103,8 @@ def checked_quick_add(answer: object, handles: set[str]) -> dict:
 def proposal_errors(proposal: object, handles: set[str]) -> list[str]:
     """Why [proposal] is not one the app can show: its shape, the item's own rules, then who pays."""
     errors = schema_errors(proposal, PROPOSAL_SCHEMA)
-    if errors:
+    # The schema says it is an object; saying it again lets the type checkers see it too.
+    if errors or not isinstance(proposal, dict):
         return errors
     errors = item_errors(proposal["item"], handles)
     paid_by = proposal.get("cost", {}).get("paidBy")
