@@ -547,6 +547,19 @@
     <string name="cost_remove_body">Completar l’element ja no afegirà cap despesa. Les despeses que ja ha afegit es mantenen.</string>
     <string name="expense_source_item">Activitat d’origen</string>
     <string name="expense_open_item">Obre l’activitat que ha creat aquesta despesa</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Escaneja el tiquet</string>
+    <string name="expense_scan_receipt_hint">Omple l’import a partir d’una foto</string>
+    <string name="expense_scan_take_photo">Fes una foto</string>
+    <string name="expense_scan_take_photo_hint">Fes servir la càmera</string>
+    <string name="expense_scan_choose_photo">Tria de la galeria</string>
+    <string name="expense_scan_choose_photo_hint">Tria una foto del tiquet</string>
+    <string name="expense_scan_privacy">La foto es llegeix al teu mòbil i no en surt.</string>
+    <string name="expense_scanning">Llegint el tiquet…</string>
+    <string name="expense_scan_no_camera">No hi ha cap aplicació de càmera. Tria una foto de la galeria o escriu l’import.</string>
+    <string name="expense_scan_no_text">No s’ha trobat text a la foto. Prova-ho amb el tiquet pla i ben il·luminat, o escriu l’import.</string>
+    <string name="expense_scan_no_total">S’ha llegit la foto, però no hi surt el total. Escriu l’import.</string>
+    <string name="expense_scan_failed">No s’ha pogut llegir la foto. Torna-ho a provar o escriu l’import.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->
