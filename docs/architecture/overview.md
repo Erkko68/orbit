@@ -146,6 +146,12 @@ the saved exact shares, including former participants, so opening it never redis
 in `ExpenseUiState`; no write happens before Save. Reads expose retry, and writes expose failure and an
 in-flight flag. The ledger and form use the existing offline-capable `ExpenseRepository`.
 
+A new expense can start from a photo of its receipt (#78): a "Scan receipt" row above the amount opens a sheet with the camera and the
+gallery. The text is recognised on the phone (`ReceiptTextRecognizer`) and `findReceiptTotal` / `findReceiptMerchant` read
+the total and the merchant from its lines, in Spanish, Catalan and English. The total replaces the amount, the merchant becomes the title only
+while there is none, and nothing is saved until Save. A photo with no text, no total or no camera app says so under the
+row and the form works by hand as ever. An edit, a planned cost and a phone that cannot read text have no row.
+
 An existing item with a checklist offers "Add as expense" below its entries (#60). It opens the same expense form
 with the item's title, the signed-in payer, today's date and equal shares among all current members. The amount is
 left empty and receives focus with the decimal keyboard on opening. Opening or leaving the form writes no expense; Save creates a ledger entry with the source `itemId`,
@@ -279,5 +285,7 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Share sheet | `ACTION_SEND` chooser | `UIActivityViewController` |
 | Device language | `Locale.getDefault()` | `NSLocale.currentLocale` |
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
+| Receipt photo | The system camera (`TakePicture`) and photo picker (`PickVisualMedia`): no camera permission, because the user takes or chooses the photo. It is written to the cache through the exports `FileProvider` and deleted once read (`rememberReceiptImagePicker`) | Not yet (#334): `isAvailable()` is false and the form does not offer it |
+| Receipt text recognition | ML Kit Text Recognition with the model bundled in the app (`AndroidReceiptTextRecognizer`) | Vision, in #334 |
 
 iOS is built and tested on the simulator only; see the README for why.
