@@ -6,6 +6,7 @@ import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.notification.ReminderSync
 import com.orbit.app.core.notification.SpaceTopicSync
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.core.share.TextSharer
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.domain.repository.ActivityRepository
@@ -41,6 +42,7 @@ internal fun startTestKoin(
     sharer: TextSharer = TextSharer {},
     assistant: AssistantRepository = ScriptedAssistantRepository(emptyList()),
     dictation: Dictation = FakeDictation(),
+    receipts: ReceiptTextRecognizer = FakeReceiptTextRecognizer(),
     expenses: ExpenseRepository = InMemoryExpenseRepository(auth),
     plans: PlanRepository = InMemoryPlanRepository(spaces, items),
     connectivity: Connectivity = FakeConnectivity(),
@@ -60,6 +62,7 @@ internal fun startTestKoin(
             single { sharer }
             single { assistant }
             single { dictation }
+            single { receipts }
             single { expenses }
             single { plans }
             single { connectivity }

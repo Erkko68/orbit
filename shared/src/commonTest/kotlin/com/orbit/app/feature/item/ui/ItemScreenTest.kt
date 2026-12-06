@@ -41,6 +41,7 @@ import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.testing.ControlledItemRepository
+import com.orbit.app.testing.FakeReceiptTextRecognizer
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -105,7 +106,7 @@ class ItemScreenTest : ComposeTest() {
         val itemModel = model(id, items)
         val ledger = InMemoryExpenseRepository(auth)
         val expenseModel = ExpenseViewModel(
-            "space-1", "", "", "", ledger, spaces, auth, items, sourceItemId = id,
+            "space-1", "", "", "", ledger, spaces, auth, items, FakeReceiptTextRecognizer(), sourceItemId = id,
         )
         var expenseOpen by mutableStateOf(false)
         setContent {
