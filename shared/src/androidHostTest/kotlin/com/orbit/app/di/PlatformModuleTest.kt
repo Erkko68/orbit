@@ -6,6 +6,7 @@ import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.core.speech.Dictation
 import com.orbit.app.data.auth.ActivityProvider
 import com.orbit.app.data.auth.GoogleAuthClient
@@ -18,6 +19,7 @@ import org.robolectric.RuntimeEnvironment
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class PlatformModuleTest : ComposeTest() {
 
@@ -41,6 +43,7 @@ class PlatformModuleTest : ComposeTest() {
         assertNotNull(koin.get<NotificationAccess>())
         assertNotNull(koin.get<PushTopics>())
         assertNotNull(koin.get<Dictation>())
+        assertTrue(koin.get<ReceiptTextRecognizer>().isAvailable())
         assertNotNull(koin.get<Connectivity>())
         koinApp.close()
     }

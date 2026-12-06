@@ -56,6 +56,7 @@ kotlin {
             implementation(libs.googleid)
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.messaging)
+            implementation(libs.mlkit.textRecognition)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

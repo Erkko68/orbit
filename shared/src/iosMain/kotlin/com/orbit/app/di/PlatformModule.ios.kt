@@ -10,6 +10,8 @@ import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
 import com.orbit.app.core.share.IosTextSharer
+import com.orbit.app.core.receipt.IosReceiptTextRecognizer
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.core.share.JsonFileSharer
 import com.orbit.app.core.share.PlatformJsonFileSharer
 import com.orbit.app.core.share.TextSharer
@@ -29,6 +31,7 @@ actual val platformModule = module {
     single<NotificationAccess> { IosNotificationAccess() }
     single<PushTopics> { IosPushTopics() }
     single<Dictation> { IosDictation() }
+    single<ReceiptTextRecognizer> { IosReceiptTextRecognizer() }
     single<Connectivity> { IosConnectivity() }
 }
 
