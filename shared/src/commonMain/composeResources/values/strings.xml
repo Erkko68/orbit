@@ -155,6 +155,8 @@
     <string name="space_items_loading">Loading the items…</string>
     <string name="space_items_load_failed">Could not load the items</string>
     <string name="space_items_empty_title">No items yet</string>
+    <string name="space_items_nothing_to_do">Nothing to do</string>
+    <string name="space_items_all_completed">All tasks here are complete.</string>
     <string name="space_items_empty_body">What you add will show up here.</string>
     <string name="space_item_entry_count">%1$d of %2$d</string>
     <string name="list_add_entry">Add to the list</string>
@@ -171,7 +173,7 @@
     <string name="calendar_marked">Has items</string>
     <string name="calendar_overdue">Overdue</string>
     <string name="calendar_day_empty_title">Nothing on this day</string>
-    <string name="calendar_day_empty_body">Pick another day, or add something with +.</string>
+    <string name="calendar_day_empty_body">Tasks and events scheduled for this day appear here.</string>
     <string name="calendar_completed">Completed</string>
     <string name="calendar_move_title">Move to another day</string>
     <string name="calendar_move_named">Move %1$s to another day</string>
@@ -409,7 +411,7 @@
     <string name="activity_loading">Loading the activity…</string>
     <string name="activity_load_failed">Could not load the activity</string>
     <string name="activity_empty_title">Nothing has changed yet</string>
-    <string name="activity_empty_body">What anyone adds, edits, completes or deletes in this space shows here for 30 days.</string>
+    <string name="activity_empty_body">Orbit records additions, edits, completions and deletions automatically and shows them here for 30 days.</string>
     <string name="activity_create">%1$s added %2$s</string>
     <string name="activity_edit">%1$s edited %2$s</string>
     <string name="activity_complete">%1$s completed %2$s</string>
@@ -627,4 +629,16 @@
     <string name="items_filter_person_value">Person: %1$s</string>
     <string name="items_filter_kind_value">Type: %1$s</string>
     <string name="items_filters_done">Done</string>
+    <string name="space_add_task_row">Add a task</string>
+    <string name="items_filtered_empty">No items match these filters. Change the filters to see more.</string>
+    <string name="members_empty_title">No other members yet</string>
+    <string name="members_empty_body">People who join this space will appear here.</string>
+    <string name="tip_rotation_title">How turns work</string>
+    <string name="tip_rotation_body">For a repeating task, completing it passes the turn to the next available person.</string>
+    <string name="tip_item_cost_title">Cost on an item</string>
+    <string name="tip_item_cost_body">When someone completes the item, Orbit records its cost in Expenses using the payer and split shown here.</string>
+    <string name="tip_settlement_title">Settling up</string>
+    <string name="tip_settlement_body">Pay the other person outside Orbit. If you owe money, use Mark as paid after paying to update the balances.</string>
+    <string name="tip_dismiss">Got it</string>
+    <string name="tip_dismiss_failed">Couldn’t save this preference. Try again.</string>
 </resources>

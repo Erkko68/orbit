@@ -33,6 +33,8 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.feature.item.history.ItemHistory
@@ -262,6 +264,11 @@ private fun LazyListScope.itemBody(
                 (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
             }
             orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
+            if (state.costShown && state.cost != null && itemId.isNotEmpty()) {
+                item(key = "cost-tip") {
+                    ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
+                }
+            }
             gap("description")
             item(key = "description") {
                 OrbitDetailsField(

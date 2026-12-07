@@ -7,7 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
+import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitGroup
@@ -25,8 +28,13 @@ import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.show
 import orbit.shared.generated.resources.space_items_done
+import orbit.shared.generated.resources.space_items_nothing_to_do
+import orbit.shared.generated.resources.space_items_all_completed
 import orbit.shared.generated.resources.space_items_empty_body
 import orbit.shared.generated.resources.space_items_empty_title
+import orbit.shared.generated.resources.ic_add
+import orbit.shared.generated.resources.items_filtered_empty
+import orbit.shared.generated.resources.space_add_task_row
 import orbit.shared.generated.resources.space_items_load_failed
 import orbit.shared.generated.resources.space_items_loading
 import orbit.shared.generated.resources.space_items_open
@@ -49,6 +57,7 @@ internal fun SpaceItemsTab(
     onOpenItem: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpaceItemsViewModel = koinViewModel(key = "items-$spaceId") { parametersOf(spaceId) },
+    onNewItem: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
@@ -68,16 +77,32 @@ internal fun SpaceItemsTab(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            state.isEmpty -> OrbitEmptyState(
-                title = stringResource(Res.string.space_items_empty_title),
-                body = stringResource(Res.string.space_items_empty_body),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            state.isEmpty -> {
+                OrbitEmptyState(
+                    title = stringResource(Res.string.space_items_empty_title),
+                    body = stringResource(
+                        if (state.filters.activeCount == 0) Res.string.space_items_empty_body
+                        else Res.string.items_filtered_empty,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.filters.activeCount == 0 && onNewItem != null) {
+                    OrbitActionRow(
+                        stringResource(Res.string.space_add_task_row), Res.drawable.ic_add, onNewItem,
+                        Modifier.fillMaxWidth(), wrapText = true,
+                    )
+                }
+            }
         }
         if (state.failed) {
             OrbitErrorText(stringResource(Res.string.item_action_failed))
         }
-        state.turn?.let { turn -> TurnCard(turn, state, viewModel::finishTurn, onOpen = { onOpenItem(turn.id) }) }
+        state.turn?.let { turn ->
+            TurnCard(turn, state, viewModel::finishTurn, onOpen = { onOpenItem(turn.id) })
+            if (turn.rotating && !turn.done && !state.loading && !state.loadFailed) {
+                ContextualTipCard(ContextualTip.ROTATION)
+            }
+        }
         if (state.todo.isNotEmpty()) {
             OrbitSectionHeader(
                 title = stringResource(Res.string.space_items_todo),
@@ -85,6 +110,13 @@ internal fun SpaceItemsTab(
                 count = pluralStringResource(Res.plurals.space_items_open, state.todo.size, state.todo.size),
             )
             Rows(state.todo, state, viewModel, onOpenItem)
+        }
+        if (state.showNothingToDo) {
+            OrbitEmptyState(
+                title = stringResource(Res.string.space_items_nothing_to_do),
+                body = stringResource(Res.string.space_items_all_completed),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         if (state.done.isNotEmpty()) {
             OrbitSectionHeader(
