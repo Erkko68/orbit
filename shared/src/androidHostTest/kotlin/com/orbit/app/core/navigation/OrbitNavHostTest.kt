@@ -325,7 +325,7 @@ class OrbitNavHostTest : ComposeTest() {
         onNodeWithContentDescription("Back to space").performClick()
         onNodeWithContentDescription("Add").assertIsDisplayed()
         onNodeWithText("Show").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntilAtLeastOneExists(hasText("Book plumber"))
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Book plumber").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Book plumber").performScrollTo().assertIsDisplayed()
     }
 
