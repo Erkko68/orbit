@@ -19,9 +19,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.semantics.SemanticsActions
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.speech.Dictation
@@ -322,7 +324,8 @@ class OrbitNavHostTest : ComposeTest() {
         onNodeWithText("Reopen").assertIsDisplayed()
         onNodeWithContentDescription("Back to space").performClick()
         onNodeWithContentDescription("Add").assertIsDisplayed()
-        onNodeWithText("Show").performScrollTo().performClick()
+        onNodeWithText("Show").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntilAtLeastOneExists(hasText("Book plumber"))
         onNodeWithText("Book plumber").performScrollTo().assertIsDisplayed()
     }
 
