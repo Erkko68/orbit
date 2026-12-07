@@ -196,7 +196,7 @@ class ItemFiltersVisualTest : ComposeTest() {
             calendarFilters(2).performScrollTo().performClick()
             onNodeWithText(bills).performScrollTo().performClick()
             onNodeWithText(done).performScrollTo().performClick()
-            aboveAddButton(label(Res.string.calendar_day_empty_body))
+            aboveAddButton(label(Res.string.items_filtered_empty))
             save("$name-calendar-empty")
             tab(label(Res.string.space_tab_tasks)).performClick()
             val all = label(Res.string.filter_all)

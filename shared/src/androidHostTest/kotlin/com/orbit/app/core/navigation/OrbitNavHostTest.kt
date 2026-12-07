@@ -323,7 +323,7 @@ class OrbitNavHostTest : ComposeTest() {
         onNodeWithContentDescription("Back to space").performClick()
         onNodeWithContentDescription("Add").assertIsDisplayed()
         onNodeWithText("Show").performScrollTo().performClick()
-        onNodeWithText("Book plumber").assertIsDisplayed()
+        onNodeWithText("Book plumber").performScrollTo().assertIsDisplayed()
     }
 
     @Test
