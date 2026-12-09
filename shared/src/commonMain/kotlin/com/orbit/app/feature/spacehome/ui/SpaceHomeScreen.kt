@@ -136,7 +136,6 @@ fun SpaceHomeScreen(
                     onOpenItem,
                     viewModel::pickDay,
                     Modifier.fillMaxWidth(),
-                    onNewItem = onNewItem
                 )
             }
 

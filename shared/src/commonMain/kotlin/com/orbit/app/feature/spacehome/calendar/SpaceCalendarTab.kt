@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAgendaRow
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorState
@@ -35,14 +34,12 @@ import orbit.shared.generated.resources.calendar_marked
 import orbit.shared.generated.resources.calendar_next_month
 import orbit.shared.generated.resources.calendar_overdue
 import orbit.shared.generated.resources.calendar_previous_month
-import orbit.shared.generated.resources.ic_add
 import orbit.shared.generated.resources.item_due_today
 import orbit.shared.generated.resources.items_filtered_empty
 import orbit.shared.generated.resources.items_filters
 import orbit.shared.generated.resources.items_filters_active
 import orbit.shared.generated.resources.load_failed_body
 import orbit.shared.generated.resources.retry
-import orbit.shared.generated.resources.space_add_task_row
 import orbit.shared.generated.resources.space_agenda_empty_body
 import orbit.shared.generated.resources.space_agenda_empty_title
 import orbit.shared.generated.resources.space_item_entry_count
@@ -67,7 +64,6 @@ internal fun SpaceCalendarTab(
     onDayPicked: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpaceCalendarViewModel = koinViewModel(key = "calendar-$spaceId") { parametersOf(spaceId) },
-    onNewItem: ((LocalDate) -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // The add button of the screen creates its task on the day picked in the month, and on none from the list.
@@ -103,7 +99,7 @@ internal fun SpaceCalendarTab(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            state.view == CalendarView.MONTH -> Month(state, viewModel, onOpenItem, onNewItem)
+            state.view == CalendarView.MONTH -> Month(state, viewModel, onOpenItem)
             else -> Agenda(state, onOpenItem)
         }
     }
@@ -115,7 +111,6 @@ private fun Month(
     state: SpaceCalendarUiState,
     viewModel: SpaceCalendarViewModel,
     onOpen: (String) -> Unit,
-    onNewItem: ((LocalDate) -> Unit)?,
 ) {
     val month = state.month ?: return
     val selected = state.selected ?: return
@@ -148,15 +143,6 @@ private fun Month(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (state.filters.activeCount == 0 && onNewItem != null) {
-            OrbitActionRow(
-                title = stringResource(Res.string.space_add_task_row),
-                icon = Res.drawable.ic_add,
-                onClick = { onNewItem(selected) },
-                modifier = Modifier.fillMaxWidth(),
-                wrapText = true,
-            )
-        }
     }
 }
 

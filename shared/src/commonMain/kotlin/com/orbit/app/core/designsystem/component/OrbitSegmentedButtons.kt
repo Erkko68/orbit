@@ -1,7 +1,6 @@
 package com.orbit.app.core.designsystem.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -34,9 +33,7 @@ fun OrbitSegmentedButtons(
         modifier
             .clip(MaterialTheme.shapes.large)
             .background(scheme.surfaceBright)
-            .padding(OrbitSpacing.xs)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
@@ -44,7 +41,7 @@ fun OrbitSegmentedButtons(
                 Modifier
                     .weight(1f)
                     .heightIn(min = ControlHeight - OrbitSpacing.sm)
-                    .clip(MaterialTheme.shapes.medium)
+                    // The picked one fills its whole part, edge to edge: the panel's clip rounds the outer corners.
                     .background(if (selected) scheme.primary else Color.Transparent)
                     .selectable(selected, role = Role.RadioButton, onClick = { onSelect(index) }),
                 contentAlignment = Alignment.Center,

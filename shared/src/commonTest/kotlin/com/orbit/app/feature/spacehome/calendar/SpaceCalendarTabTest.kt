@@ -37,7 +37,7 @@ import kotlin.time.Clock
 @OptIn(ExperimentalTestApi::class)
 class SpaceCalendarTabTest : ComposeTest() {
     @Test
-    fun emptyDayAddRowPassesTheSelectedDate() = runComposeUiTest {
+    fun anEmptyDayHandsItsDateToTheAddButtonWithoutARowOfItsOwn() = runComposeUiTest {
         val auth = InMemoryAuthRepository()
         val spaces = InMemorySpaceRepository(auth)
         val items = InMemoryItemRepository(auth)
@@ -50,7 +50,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         setContent {
             OrbitTheme {
                 OrbitScreen(scrollable = true) {
-                    SpaceCalendarTab(spaceId, {}, {}, viewModel = viewModel, onNewItem = { date = it })
+                    SpaceCalendarTab(spaceId, {}, { date = it }, viewModel = viewModel)
                 }
             }
         }
@@ -59,8 +59,9 @@ class SpaceCalendarTabTest : ComposeTest() {
             if (selected.month != viewModel.uiState.value.selected?.month) viewModel.nextMonth()
             viewModel.selectDay(selected)
         }
-        onNodeWithText("Add a task").performScrollTo().performClick()
-        assertEquals(selected, date)
+        onNodeWithText("Nothing on this day").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Add a task").assertDoesNotExist()
+        runOnIdle { assertEquals(selected, date) }
     }
 
     @Test
