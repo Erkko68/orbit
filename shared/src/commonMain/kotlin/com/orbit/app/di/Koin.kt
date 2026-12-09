@@ -17,9 +17,11 @@ import com.orbit.app.data.repository.FirestoreSpaceRepository
 import com.orbit.app.data.repository.ItemChangePush
 import com.orbit.app.data.repository.ServerAssistantRepository
 import com.orbit.app.data.repository.SettingsLastSpaceRepository
+import com.orbit.app.data.repository.SettingsContextualTipRepository
 import com.orbit.app.domain.repository.ActivityRepository
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.AuthRepository
+import com.orbit.app.domain.repository.ContextualTipRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.ItemRepository
@@ -53,6 +55,7 @@ import com.orbit.app.feature.space.card.SpaceCardViewModel
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.calendar.SpaceCalendarViewModel
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesViewModel
+import com.orbit.app.feature.contextualtip.ContextualTipViewModel
 import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
 import com.orbit.app.feature.spacehome.quickadd.QuickAddViewModel
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
@@ -100,6 +103,7 @@ val dataModule = module {
         ServerAssistantRepository(client, get(), get(), get())
     }
     single { Settings() }
+    singleOf(::SettingsContextualTipRepository) bind ContextualTipRepository::class
     singleOf(::SettingsLastSpaceRepository) bind LastSpaceRepository::class
     singleOf(::ReminderSync)
     single { ItemChangePush(HttpClient(), get()) }
@@ -108,6 +112,7 @@ val dataModule = module {
 }
 
 val featureModule = module {
+    viewModelOf(::ContextualTipViewModel)
     viewModelOf(::ExpenseViewModel)
     viewModelOf(::SpaceExpensesViewModel)
     single { PendingInvitation() }

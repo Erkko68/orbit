@@ -47,12 +47,18 @@ class SpaceSettingsScreenTest : ComposeTest() {
     private val opened = mutableListOf<String>()
 
     /** Ana owns Flat 4B. Ben is an admin of it and Cy a plain member. */
-    private fun ComposeUiTest.showSettingsAs(email: String, repository: SpaceRepository = spaces) {
+    private fun ComposeUiTest.showSettingsAs(
+        email: String,
+        repository: SpaceRepository = spaces,
+        otherMembers: Boolean = true,
+    ) {
         runBlocking {
             auth.signIn("ana@orbit.app", "secret")
             spaces.createSpace("Flat 4B", accent = 1)
-            spaces.addMember("space-1", Member("ben@orbit.app", "Ben", photoUrl = null, role = Role.ADMIN))
-            spaces.addMember("space-1", Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+            if (otherMembers) {
+                spaces.addMember("space-1", Member("ben@orbit.app", "Ben", photoUrl = null, role = Role.ADMIN))
+                spaces.addMember("space-1", Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+            }
             auth.signOut()
             auth.signIn(email, "secret")
         }
@@ -75,6 +81,15 @@ class SpaceSettingsScreenTest : ComposeTest() {
     }
 
     private fun spaceNow() = runBlocking { spaces.observeSpaces().first().single() }
+
+    @Test
+    fun anOwnerAloneInTheSpaceCanInviteFromTheMembersSection() = runComposeUiTest {
+        showSettingsAs("ana@orbit.app", otherMembers = false)
+
+        onNodeWithText("No other members yet").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Invite people").performScrollTo().performClick()
+        onNodeWithText("Share").performScrollTo().assertIsDisplayed()
+    }
 
     @Test
     fun membersShowTheMeasuredShareAgainstTheEqualShare() = runComposeUiTest {

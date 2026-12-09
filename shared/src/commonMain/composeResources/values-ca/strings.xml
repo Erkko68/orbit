@@ -155,6 +155,8 @@
     <string name="space_items_loading">S&apos;estan carregant els elements…</string>
     <string name="space_items_load_failed">No s&apos;han pogut carregar els elements</string>
     <string name="space_items_empty_title">Encara no hi ha elements</string>
+    <string name="space_items_nothing_to_do">Res per fer</string>
+    <string name="space_items_all_completed">Totes les tasques d’aquí estan completades.</string>
     <string name="space_items_empty_body">El que afegeixis apareixerà aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Afegeix a la llista</string>
@@ -171,7 +173,7 @@
     <string name="calendar_marked">Té elements</string>
     <string name="calendar_overdue">Endarrerides</string>
     <string name="calendar_day_empty_title">Res aquest dia</string>
-    <string name="calendar_day_empty_body">Tria un altre dia, o afegeix-hi alguna cosa amb +.</string>
+    <string name="calendar_day_empty_body">Aquí apareixen les tasques i els esdeveniments programats per a aquest dia.</string>
     <string name="calendar_completed">Completades</string>
     <string name="calendar_move_title">Mou a un altre dia</string>
     <string name="calendar_move_named">Mou %1$s a un altre dia</string>
@@ -429,7 +431,7 @@
     <string name="activity_loading">S&apos;està carregant l&apos;activitat…</string>
     <string name="activity_load_failed">No s&apos;ha pogut carregar l&apos;activitat</string>
     <string name="activity_empty_title">Encara no ha canviat res</string>
-    <string name="activity_empty_body">El que qualsevol afegeixi, editi, completi o elimini en aquest espai apareix aquí durant 30 dies.</string>
+    <string name="activity_empty_body">Orbit registra automàticament les altes, els canvis, les finalitzacions i les supressions i els mostra aquí durant 30 dies.</string>
     <string name="activity_create">%1$s ha afegit %2$s</string>
     <string name="activity_edit">%1$s ha editat %2$s</string>
     <string name="activity_complete">%1$s ha completat %2$s</string>
@@ -660,4 +662,16 @@
     <string name="items_filter_person_value">Persona: %1$s</string>
     <string name="items_filter_kind_value">Tipus: %1$s</string>
     <string name="items_filters_done">Fet</string>
+    <string name="space_add_task_row">Afegeix una tasca</string>
+    <string name="items_filtered_empty">Cap element coincideix amb aquests filtres. Canvia’ls per veure més resultats.</string>
+    <string name="members_empty_title">Encara no hi ha altres membres</string>
+    <string name="members_empty_body">Aquí veuràs les persones que s’uneixin a aquest espai.</string>
+    <string name="tip_rotation_title">Com funcionen els torns</string>
+    <string name="tip_rotation_body">Quan completes una tasca recurrent, el torn passa a la persona disponible següent.</string>
+    <string name="tip_item_cost_title">Cost d’una tasca</string>
+    <string name="tip_item_cost_body">Quan algú completa la tasca, Orbit registra el cost a Despeses amb la persona que paga i el repartiment indicats aquí.</string>
+    <string name="tip_settlement_title">Com saldar comptes</string>
+    <string name="tip_settlement_body">Paga a l’altra persona fora d’Orbit. Si deus diners, fes servir Marca com a pagat després de pagar per actualitzar els saldos.</string>
+    <string name="tip_dismiss">Entesos</string>
+    <string name="tip_dismiss_failed">No s’ha pogut desar aquesta preferència. Torna-ho a provar.</string>
 </resources>

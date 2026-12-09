@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.dateLabel
 import com.orbit.app.core.designsystem.component.OrbitActionRow
+import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
 import com.orbit.app.core.designsystem.component.OrbitDialog
@@ -74,6 +75,8 @@ import orbit.shared.generated.resources.member_you
 import orbit.shared.generated.resources.permissions_failed
 import orbit.shared.generated.resources.permissions_note
 import orbit.shared.generated.resources.permissions_title
+import orbit.shared.generated.resources.members_empty_body
+import orbit.shared.generated.resources.members_empty_title
 import orbit.shared.generated.resources.members_members
 import orbit.shared.generated.resources.space_currency
 import orbit.shared.generated.resources.space_settings
@@ -117,6 +120,7 @@ fun SpaceSettingsScreen(
     LaunchedEffect(state.gone) {
         if (state.gone) onGone()
     }
+    val noOtherMembers = members.hasNoOtherMembers
     OrbitScreen(
         topBar = {
             OrbitTopBar(
@@ -149,7 +153,7 @@ fun SpaceSettingsScreen(
                     icon = Res.drawable.ic_person_add,
                     shape = OrbitShape.Clover,
                     onClick = inviteViewModel::open,
-                ).takeIf { invite.canInvite },
+                ).takeIf { invite.canInvite && !noOtherMembers },
                 SpaceAction(
                     title = stringResource(Res.string.activity_title),
                     supporting = stringResource(Res.string.activity_settings_body),
@@ -167,6 +171,19 @@ fun SpaceSettingsScreen(
             )
             OrbitGroup(members.byRole.flatMap { it.members }, key = { it.id }, modifier = Modifier.fillMaxWidth()) {
                 MemberRow(it, onOpenMember, fairness.share(it.id)?.takeIf { fairness.hasPoints })
+            }
+        }
+        if (noOtherMembers) {
+            OrbitEmptyState(
+                stringResource(Res.string.members_empty_title),
+                stringResource(Res.string.members_empty_body),
+                Modifier.fillMaxWidth(),
+            )
+            if (invite.canInvite) {
+                OrbitActionRow(
+                    stringResource(Res.string.invite_title), Res.drawable.ic_person_add, inviteViewModel::open,
+                    Modifier.fillMaxWidth(), wrapText = true,
+                )
             }
         }
         Text(stringResource(Res.string.fairness_period), style = MaterialTheme.typography.bodySmall)

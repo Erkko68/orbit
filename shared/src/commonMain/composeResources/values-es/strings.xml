@@ -155,6 +155,8 @@
     <string name="space_items_loading">Cargando los elementos…</string>
     <string name="space_items_load_failed">No se han podido cargar los elementos</string>
     <string name="space_items_empty_title">Todavía no hay elementos</string>
+    <string name="space_items_nothing_to_do">Nada por hacer</string>
+    <string name="space_items_all_completed">Todas las tareas de aquí están completadas.</string>
     <string name="space_items_empty_body">Lo que añadas aparecerá aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Añadir a la lista</string>
@@ -171,7 +173,7 @@
     <string name="calendar_marked">Tiene elementos</string>
     <string name="calendar_overdue">Vencidas</string>
     <string name="calendar_day_empty_title">Nada este día</string>
-    <string name="calendar_day_empty_body">Elige otro día, o añade algo con +.</string>
+    <string name="calendar_day_empty_body">Aquí aparecen las tareas y los eventos programados para este día.</string>
     <string name="calendar_completed">Completadas</string>
     <string name="calendar_move_title">Mover a otro día</string>
     <string name="calendar_move_named">Mover %1$s a otro día</string>
@@ -429,7 +431,7 @@
     <string name="activity_loading">Cargando la actividad…</string>
     <string name="activity_load_failed">No se ha podido cargar la actividad</string>
     <string name="activity_empty_title">Todavía no ha cambiado nada</string>
-    <string name="activity_empty_body">Lo que cualquiera añada, edite, complete o elimine en este espacio aparece aquí durante 30 días.</string>
+    <string name="activity_empty_body">Orbit registra automáticamente las altas, cambios, finalizaciones y eliminaciones y los muestra aquí durante 30 días.</string>
     <string name="activity_create">%1$s añadió %2$s</string>
     <string name="activity_edit">%1$s editó %2$s</string>
     <string name="activity_complete">%1$s completó %2$s</string>
@@ -660,4 +662,16 @@
     <string name="items_filter_person_value">Persona: %1$s</string>
     <string name="items_filter_kind_value">Tipo: %1$s</string>
     <string name="items_filters_done">Listo</string>
+    <string name="space_add_task_row">Añadir una tarea</string>
+    <string name="items_filtered_empty">Ningún elemento coincide con estos filtros. Cámbialos para ver más resultados.</string>
+    <string name="members_empty_title">Aún no hay otros miembros</string>
+    <string name="members_empty_body">Aquí verás a las personas que se unan a este espacio.</string>
+    <string name="tip_rotation_title">Cómo funcionan los turnos</string>
+    <string name="tip_rotation_body">Cuando completas una tarea recurrente, el turno pasa a la siguiente persona disponible.</string>
+    <string name="tip_item_cost_title">Coste de una tarea</string>
+    <string name="tip_item_cost_body">Cuando alguien completa la tarea, Orbit registra el coste en Gastos con la persona que paga y el reparto indicados aquí.</string>
+    <string name="tip_settlement_title">Cómo saldar cuentas</string>
+    <string name="tip_settlement_body">Paga a la otra persona fuera de Orbit. Si tienes una deuda, usa Marcar como pagado después de pagar para actualizar los saldos.</string>
+    <string name="tip_dismiss">Entendido</string>
+    <string name="tip_dismiss_failed">No se ha podido guardar esta preferencia. Inténtalo de nuevo.</string>
 </resources>

@@ -147,12 +147,25 @@ fun SpaceHomeScreen(
                     datum = state.today?.let { dateLabel(it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SpaceCalendarTab(spaceId, onOpenItem, viewModel::pickDay, Modifier.fillMaxWidth())
+                SpaceCalendarTab(
+                    spaceId,
+                    onOpenItem,
+                    viewModel::pickDay,
+                    Modifier.fillMaxWidth(),
+                    onNewItem = onNewItem
+                )
             }
 
-            SpaceHomeTab.TASKS -> SpaceItemsTab(spaceId, onOpenItem, Modifier.fillMaxWidth())
+            SpaceHomeTab.TASKS -> SpaceItemsTab(
+                spaceId, onOpenItem, Modifier.fillMaxWidth(), onNewItem = { onNewItem(null) },
+            )
 
-            SpaceHomeTab.EXPENSES -> SpaceExpensesTab(spaceId, onOpenExpense, Modifier.fillMaxWidth())
+            SpaceHomeTab.EXPENSES -> SpaceExpensesTab(
+                spaceId,
+                onOpenExpense,
+                Modifier.fillMaxWidth(),
+                onNewExpense = onNewExpense.takeIf { state.canAddExpense },
+            )
         }
     }
     if (state.quickAddOpen) {

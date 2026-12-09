@@ -17,6 +17,7 @@ import com.orbit.app.core.designsystem.component.OrbitAmountRow
 import com.orbit.app.core.designsystem.component.OrbitAmountSign
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
+import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
@@ -39,6 +40,8 @@ import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -56,6 +59,7 @@ internal fun SpaceExpensesTab(
     onOpenExpense: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SpaceExpensesViewModel = koinViewModel(key = "expenses-$spaceId") { parametersOf(spaceId) },
+    onNewExpense: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
@@ -69,7 +73,7 @@ internal fun SpaceExpensesTab(
             else -> {
                 Balances(state)
                 SettleUp(state, viewModel::requestSettlement)
-                Ledger(state, viewModel, onOpenExpense)
+                Ledger(state, viewModel, onOpenExpense, onNewExpense)
             }
         }
     }
@@ -143,6 +147,7 @@ private fun SettleUp(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) 
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
+        ContextualTipCard(ContextualTip.SETTLEMENT)
         OrbitGroup(state.myPayments, key = { it }, Modifier.fillMaxWidth()) { payment ->
             val faces = listOfNotNull(state.faces[payment.paidBy], state.faces[payment.paidTo]).map { it.face() }
             if (payment.paidBy == state.me) {
@@ -172,7 +177,12 @@ private fun SettleUp(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) 
 }
 
 @Composable
-private fun Ledger(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel, onOpenExpense: (String) -> Unit) {
+private fun Ledger(
+    state: SpaceExpensesUiState,
+    viewModel: SpaceExpensesViewModel,
+    onOpenExpense: (String) -> Unit,
+    onNewExpense: (() -> Unit)?,
+) {
     OrbitSectionHeader(stringResource(Res.string.expenses_ledger), Modifier.fillMaxWidth())
     OrbitMonthSelector(
         title = formatMonth(state.month, Locale.current.toLanguageTag()),
@@ -217,6 +227,12 @@ private fun Ledger(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMode
             stringResource(Res.string.expenses_empty_body),
             Modifier.fillMaxWidth(),
         )
+        if (onNewExpense != null) {
+            OrbitActionRow(
+                stringResource(Res.string.expense_add), Res.drawable.ic_add, onNewExpense,
+                Modifier.fillMaxWidth(), wrapText = true,
+            )
+        }
         return
     }
     if (state.shownEntries.isEmpty()) {

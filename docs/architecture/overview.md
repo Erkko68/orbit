@@ -123,6 +123,8 @@ before completing it. Projections show current item fields, without predicting f
 | `item` | One item: its modules as cards, "Add detail", and the schedule editor |
 | `expense` | A full-screen create/edit form: payer, date, equal or exact shares, explicit Save, and role-checked deletion |
 
+Empty Calendar days and the Tasks and Expenses destinations offer the existing create flow when it is available. The member list uses the existing invitation flow for someone allowed to invite. Space activity explains what Orbit records automatically. Contextual tips for rotations, item costs, and settling up can be dismissed independently. `SettingsContextualTipRepository` stores each dismissal in local `Settings` by account and tip, so it applies to the account's spaces on that device.
+
 `spacehome/expenses/` owns the space's Expenses destination, laid out as Tricount does: every member's balance, the
 user's own first and the only vivid one, under a line that says what a balance is; the payments that settle up the ones
 the signed-in user is in (`myPayments`; only who pays can record one, as the rules require); then the ledger, latest
