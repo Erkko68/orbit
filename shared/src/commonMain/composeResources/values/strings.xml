@@ -356,6 +356,20 @@
     <string name="interview_error_unavailable">It is not answering right now. Try again in a moment, or close the chat and add things by hand.</string>
     <string name="interview_error_unknown_title">Something went wrong</string>
     <string name="interview_error_unknown">Try again, or close the chat and add things by hand.</string>
+    <!-- Quick add (#93) -->
+    <string name="quick_add">Quick add</string>
+    <string name="quick_add_body">Write what to add in one line. The assistant fills in the details, and you check them before anything is saved.</string>
+    <string name="quick_add_placeholder">Pay the rent on the 1st every month, 650 €</string>
+    <string name="quick_add_action">Add</string>
+    <string name="quick_add_sending">Reading…</string>
+    <string name="quick_add_nothing">The assistant found nothing to add in that. Say it another way, or add it by hand.</string>
+    <string name="quick_add_by_hand">Add by hand</string>
+    <string name="quick_add_error_network">Check your internet and try again.</string>
+    <string name="quick_add_error_quota">You have used the assistant all you can for now. You can still add it by hand.</string>
+    <string name="quick_add_error_quota_until">You can use the assistant again on %1$s. Until then, add it by hand.</string>
+    <string name="quick_add_error_disabled">It is off for everyone for now. You can still add it by hand.</string>
+    <string name="quick_add_error_unavailable">It is not answering right now. Try again in a moment, or add it by hand.</string>
+    <string name="quick_add_error_unknown">Try again, or add it by hand.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Remove these?</string>
     <string name="removal_body">The assistant proposes deleting these items. Untick any you want to keep.</string>

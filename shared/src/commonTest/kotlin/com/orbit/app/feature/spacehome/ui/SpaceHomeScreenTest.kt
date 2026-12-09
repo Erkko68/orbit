@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -42,6 +43,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -323,7 +326,8 @@ class SpaceHomeScreenTest : ComposeTest() {
         }
         onNodeWithContentDescription("Add").performClick()
         onNodeWithText("Plan with the assistant").assertIsNotEnabled().performClick()
-        onNodeWithText("The assistant needs a connection. You can still add items by hand.").assertIsDisplayed()
+        // Quick add and the assistant each say why they are off.
+        onAllNodesWithText("The assistant needs a connection. You can still add items by hand.").assertCountEquals(2)
         assertEquals(0, assistantOpened)
 
         onNodeWithText("New task").assertIsEnabled().performClick()
@@ -331,9 +335,50 @@ class SpaceHomeScreenTest : ComposeTest() {
 
         connectivity.setOnline(true)
         onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("The assistant needs a connection. You can still add items by hand.").assertDoesNotExist()
+        onAllNodesWithText("The assistant needs a connection. You can still add items by hand.").assertCountEquals(0)
         onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
         assertEquals(1, assistantOpened)
+    }
+
+    @Test
+    fun theAddMenuOffersQuickAddAndDisablesItOffline() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            auth.acceptAiConsent()
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        connectivity.setOnline(false)
+        setContent {
+            OrbitTheme {
+                SpaceHomeScreen(
+                    "space-1",
+                    onBack = {},
+                    onOpenAccount = {},
+                    onOpenItem = {},
+                    onNewItem = {},
+                    onOpenAssistant = {},
+                    onOpenSettings = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        onNodeWithContentDescription("Add").performClick()
+        onNodeWithText("New task").assertIsEnabled()
+        onNodeWithText("Quick add").assertIsNotEnabled().performClick()
+        assertFalse(viewModel.uiState.value.quickAddOpen, "A disabled quick add opens nothing")
+        onNodeWithContentDescription("Close").performClick()
+
+        connectivity.setOnline(true)
+        onNodeWithContentDescription("Add").performClick()
+        // The menu fans out upwards: the first way to add sits lowest, next to the button.
+        val task = onNodeWithText("New task").getUnclippedBoundsInRoot().top
+        val quick = onNodeWithText("Quick add").getUnclippedBoundsInRoot().top
+        val assistant = onNodeWithText("Plan with the assistant").getUnclippedBoundsInRoot().top
+        assertTrue(task > quick && quick > assistant, "New task sits lowest, then Quick add, then the assistant")
+        onNodeWithText("Quick add").assertIsEnabled().performClick()
+
+        onNodeWithText("Pay the rent on the 1st every month, 650 €").assertIsDisplayed()
+        assertTrue(viewModel.uiState.value.quickAddOpen, "Quick add opens once online")
     }
 
     @Test
@@ -361,7 +406,7 @@ class SpaceHomeScreenTest : ComposeTest() {
         }
         onNodeWithContentDescription("Add").performClick()
         onNodeWithText("Plan with the assistant").assertIsNotEnabled().performClick()
-        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertIsDisplayed()
+        onAllNodesWithText("The assistant is turned off in your account. You can still add items by hand.").assertCountEquals(2)
         assertEquals(0, assistantOpened)
 
         onNodeWithText("New task").assertIsEnabled().performClick()
@@ -369,7 +414,7 @@ class SpaceHomeScreenTest : ComposeTest() {
 
         runBlocking { auth.setAssistantEnabled(true) }
         onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("The assistant is turned off in your account. You can still add items by hand.").assertDoesNotExist()
+        onAllNodesWithText("The assistant is turned off in your account. You can still add items by hand.").assertCountEquals(0)
         onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
         assertEquals(1, assistantOpened)
     }

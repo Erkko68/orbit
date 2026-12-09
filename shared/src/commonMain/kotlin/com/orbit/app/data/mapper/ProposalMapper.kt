@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemModules
@@ -16,6 +17,7 @@ import com.orbit.app.domain.model.SPACE_ACCENT_COUNT
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.SpaceProposal
 import com.orbit.app.domain.model.validateItem
+import com.orbit.app.domain.usecase.splitEqually
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -50,16 +52,48 @@ internal fun planOf(plan: JsonObject, members: List<String>): Plan {
     return Plan(space, items.mapIndexedNotNull { index, element -> itemOf(index, element, members) })
 }
 
-private fun itemOf(index: Int, element: JsonElement, members: List<String>): NewItem? {
+/**
+ * The items a quick add proposes (#93), read and checked like a plan's. A cost is split equally between [members], and
+ * paid by the member it names or else by the user, the first of [members]. An answer in a version this app does not
+ * read is not used.
+ */
+internal fun quickAddOf(answer: JsonObject, members: List<String>): List<NewItem> {
+    val version = (answer["version"] as? JsonPrimitive)?.intOrNull
+    val items = answer["items"] as? JsonArray
+    if (version != QUICK_ADD_VERSION || items == null) throw AssistantException(AssistantError.UNAVAILABLE)
+    return items.mapIndexedNotNull { index, element ->
+        val proposal = decoded(QuickAddProposalDocument.serializer(), element)
+        if (proposal == null) {
+            Logger.w { "Dropped proposal $index of the quick add: not one of version $QUICK_ADD_VERSION" }
+            return@mapIndexedNotNull null
+        }
+        val cost = proposal.cost
+        if (cost != null && cost.amountCents <= 0) {
+            Logger.w { "Dropped proposal $index of the quick add: a cost of nothing" }
+            return@mapIndexedNotNull null
+        }
+        // A handle the request did not name stays as it is, so validateItem finds it is not a member.
+        val payer = cost?.paidBy?.let { memberOf(it, members) ?: it } ?: members.first()
+        itemOf(index, proposal.item, members, cost?.let { Cost(payer, splitEqually(it.amountCents, members)) }, "quick add")
+    }
+}
+
+private fun itemOf(
+    index: Int,
+    element: JsonElement,
+    members: List<String>,
+    cost: Cost? = null,
+    source: String = "plan",
+): NewItem? {
     val document = decoded(ItemProposalDocument.serializer(), element)
-    val modules = document?.let { modulesOf(it.modules, members) }
+    val modules = document?.let { modulesOf(it.modules, members) }?.copy(cost = cost)
     if (document == null || modules == null) {
-        Logger.w { "Dropped proposal $index of the plan: not an item of version $PLAN_VERSION" }
+        Logger.w { "Dropped proposal $index of the $source: not an item of version $PLAN_VERSION" }
         return null
     }
     val errors = validateItem(document.title, modules, members)
     if (errors.isNotEmpty()) {
-        Logger.w { "Dropped proposal $index of the plan: $errors" }
+        Logger.w { "Dropped proposal $index of the $source: $errors" }
         return null
     }
     return NewItem(document.title.trim(), document.description?.trim()?.ifEmpty { null }, modules)

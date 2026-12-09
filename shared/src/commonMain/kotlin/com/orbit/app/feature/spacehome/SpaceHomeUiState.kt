@@ -29,8 +29,10 @@ data class SpaceHomeUiState(
     val today: LocalDate? = null,
     /** What Calendar opens with. Null until the items load, or if they could not. */
     val headline: SpaceHeadline? = null,
-    /** The add button's menu, new task or the assistant, is open. */
+    /** The add button's menu, new task, quick add or the assistant, is open. */
     val addMenuOpen: Boolean = false,
+    /** The quick add sheet is open (#93). */
+    val quickAddOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
     /** The assistant is turned on in the user's account (#112). */

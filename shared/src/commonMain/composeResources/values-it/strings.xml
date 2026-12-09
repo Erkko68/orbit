@@ -356,6 +356,20 @@
     <string name="interview_error_unavailable">Non risponde in questo momento. Riprova tra poco, oppure chiudi la chat e aggiungi cose a mano.</string>
     <string name="interview_error_unknown_title">Qualcosa è andato storto</string>
     <string name="interview_error_unknown">Riprova, oppure chiudi la chat e aggiungi cose a mano.</string>
+    <!-- Quick add (#93) -->
+    <string name="quick_add">Aggiunta rapida</string>
+    <string name="quick_add_body">Scrivi in una riga cosa aggiungere. L&apos;assistente compila i dettagli e li controlli prima di salvare qualcosa.</string>
+    <string name="quick_add_placeholder">Pagare l&apos;affitto il primo di ogni mese, 650 €</string>
+    <string name="quick_add_action">Aggiungi</string>
+    <string name="quick_add_sending">Sto leggendo…</string>
+    <string name="quick_add_nothing">L&apos;assistente non ha trovato niente da aggiungere. Dillo in un altro modo o aggiungilo a mano.</string>
+    <string name="quick_add_by_hand">Aggiungi a mano</string>
+    <string name="quick_add_error_network">Controlla la connessione a internet e riprova.</string>
+    <string name="quick_add_error_quota">Hai usato l&apos;assistente quanto potevi per ora. Puoi comunque aggiungerlo a mano.</string>
+    <string name="quick_add_error_quota_until">Potrai usare di nuovo l&apos;assistente il %1$s. Fino ad allora, aggiungilo a mano.</string>
+    <string name="quick_add_error_disabled">Per ora è spento per tutti. Puoi comunque aggiungerlo a mano.</string>
+    <string name="quick_add_error_unavailable">Al momento non risponde. Riprova tra poco o aggiungilo a mano.</string>
+    <string name="quick_add_error_unknown">Riprova o aggiungilo a mano.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Rimuovere questi?</string>
     <string name="removal_body">L&apos;assistente propone di eliminare questi elementi. Togli la spunta a quelli che vuoi tenere.</string>
