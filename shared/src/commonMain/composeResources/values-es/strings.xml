@@ -584,6 +584,18 @@
     <string name="expense_scan_no_text">No se ha encontrado texto en la foto. Prueba con el ticket plano y bien iluminado, o escribe el importe.</string>
     <string name="expense_scan_no_total">Se ha leído la foto, pero no aparece el total. Escribe el importe.</string>
     <string name="expense_scan_failed">No se ha podido leer la foto. Inténtalo de nuevo o escribe el importe.</string>
+    <string name="expense_receipt_lines">En el tique</string>
+    <string name="expense_receipt_lines_total">Las líneas suman %1$s</string>
+    <string name="expense_receipt_line_quantity">Cantidad: %1$d</string>
+    <string name="expense_receipt_add_line">Añadir una línea</string>
+    <string name="expense_receipt_add_line_hint">Algo que la foto no ha leído</string>
+    <string name="expense_receipt_to_check">Por revisar</string>
+    <string name="expense_receipt_missing">No está en las líneas. Revísalas con el tique.</string>
+    <string name="expense_receipt_over">Las líneas superan el importe. Revísalas con el tique.</string>
+    <string name="expense_receipt_line">Línea</string>
+    <string name="expense_receipt_line_name">Qué se ha comprado</string>
+    <string name="expense_receipt_line_remove">Quitar la línea</string>
+    <string name="expense_receipt_line_done">Hecho</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->

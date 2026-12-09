@@ -584,6 +584,18 @@
     <string name="expense_scan_no_text">No s’ha trobat text a la foto. Prova-ho amb el tiquet pla i ben il·luminat, o escriu l’import.</string>
     <string name="expense_scan_no_total">S’ha llegit la foto, però no hi surt el total. Escriu l’import.</string>
     <string name="expense_scan_failed">No s’ha pogut llegir la foto. Torna-ho a provar o escriu l’import.</string>
+    <string name="expense_receipt_lines">Al tiquet</string>
+    <string name="expense_receipt_lines_total">Les línies sumen %1$s</string>
+    <string name="expense_receipt_line_quantity">Quantitat: %1$d</string>
+    <string name="expense_receipt_add_line">Afegeix una línia</string>
+    <string name="expense_receipt_add_line_hint">Alguna cosa que la foto no ha llegit</string>
+    <string name="expense_receipt_to_check">Per revisar</string>
+    <string name="expense_receipt_missing">No és a les línies. Revisa-les amb el tiquet.</string>
+    <string name="expense_receipt_over">Les línies superen l’import. Revisa-les amb el tiquet.</string>
+    <string name="expense_receipt_line">Línia</string>
+    <string name="expense_receipt_line_name">Què s’ha comprat</string>
+    <string name="expense_receipt_line_remove">Treu la línia</string>
+    <string name="expense_receipt_line_done">Fet</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->

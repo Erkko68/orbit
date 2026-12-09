@@ -348,6 +348,47 @@ class ExpenseScreenTest : ComposeTest() {
     }
 
     @Test
+    fun theReceiptsLinesAreListedAndADifferenceShowsAsALineToCheck() = runComposeUiTest {
+        val (vm, _) = scanForm(FakeReceiptTextRecognizer(lines = listOf("BAR PEPE", "2 CAFE 2,80", "TOTAL 4,00")))
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+
+        onNodeWithText("On the receipt").performScrollTo().assertIsDisplayed()
+        onNodeWithText("CAFE").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Quantity: 2").assertExists()
+        onNodeWithText("To check").performScrollTo().assertIsDisplayed()
+        onNodeWithText(formatMoney(120, vm.uiState.value.currency)).assertExists()
+
+        onNodeWithText("Add a line").performScrollTo().performClick()
+        onNode(hasSetTextAction() and hasText("What was bought")).performTextInput("PASTA")
+        onNode(hasSetTextAction() and hasContentDescription("Amount") and hasAnyAncestor(isDialog()))
+            .performTextInput(moneyInput(120, deviceMoneyLocale()))
+        onNodeWithText("Done").performClick()
+        waitForIdle()
+
+        onNodeWithText("PASTA").performScrollTo().assertIsDisplayed()
+        onNodeWithText("To check").assertDoesNotExist()
+    }
+
+    @Test
+    fun aLineOpensInItsSheetToBeRemoved() = runComposeUiTest {
+        val (vm, _) = scanForm(FakeReceiptTextRecognizer(lines = listOf("BAR PEPE", "CAFE 1,40", "TOTAL 1,40")))
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+
+        onNodeWithText("CAFE").performScrollTo().performClick()
+        onNodeWithText("Line").assertIsDisplayed()
+        onNodeWithText("Remove line").performClick()
+        waitForIdle()
+
+        onNodeWithText("CAFE").assertDoesNotExist()
+        onNodeWithText("On the receipt").assertDoesNotExist()
+        assertEquals(140L, vm.uiState.value.cents)
+    }
+
+    @Test
     fun theGalleryIsAnotherWayInAndOffersTheSameResult() = runComposeUiTest {
         val (vm, picker) = scanForm(FakeReceiptTextRecognizer(lines = receipt))
         onNodeWithText("Scan receipt").performScrollTo().performClick()

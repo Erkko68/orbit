@@ -584,6 +584,18 @@
     <string name="expense_scan_no_text">No text found in the photo. Try again with the receipt flat and well lit, or type the amount.</string>
     <string name="expense_scan_no_total">The photo was read, but there is no total in it. Type the amount.</string>
     <string name="expense_scan_failed">Could not read the photo. Try again or type the amount.</string>
+    <string name="expense_receipt_lines">On the receipt</string>
+    <string name="expense_receipt_lines_total">The lines add up to %1$s</string>
+    <string name="expense_receipt_line_quantity">Quantity: %1$d</string>
+    <string name="expense_receipt_add_line">Add a line</string>
+    <string name="expense_receipt_add_line_hint">Something the photo missed</string>
+    <string name="expense_receipt_to_check">To check</string>
+    <string name="expense_receipt_missing">Not in the lines. Check them against the receipt.</string>
+    <string name="expense_receipt_over">The lines go over the amount. Check them against the receipt.</string>
+    <string name="expense_receipt_line">Line</string>
+    <string name="expense_receipt_line_name">What was bought</string>
+    <string name="expense_receipt_line_remove">Remove line</string>
+    <string name="expense_receipt_line_done">Done</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Add as expense</string>
     <!-- Plan review board (#75) -->

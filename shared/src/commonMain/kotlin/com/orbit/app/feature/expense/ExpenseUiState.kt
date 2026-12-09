@@ -23,21 +23,6 @@ import kotlinx.datetime.LocalDate
 
 enum class ExpenseSplit { EQUAL, EXACT, PERCENTAGES, WEIGHTS }
 
-/** Why scanning a receipt filled nothing in, in terms the form can explain. Typing the expense by hand still works. */
-enum class ReceiptScanFailure {
-    /** There is no camera app on the phone. */
-    NO_CAMERA,
-
-    /** The photo holds no text the phone could read. */
-    NO_TEXT,
-
-    /** There is text, but nothing in it says what the total is. */
-    NO_TOTAL,
-
-    /** The phone could not read the photo. */
-    FAILED,
-}
-
 /** A preview of the user's exact shares. These amounts are never persisted separately. */
 data class ExpenseSplitProgress(val total: Long, val assigned: Long) {
     val remaining: Long? get() = (total - assigned).takeIf { it > 0 }
@@ -96,6 +81,10 @@ data class ExpenseUiState(
     /** A photo is being read. */
     val scanning: Boolean = false,
     val scanFailure: ReceiptScanFailure? = null,
+    /** What the scanned receipt was read as (#98), for review. Never saved: it checks the amount, and #99 splits by it. */
+    val receiptLines: List<ReceiptLine> = emptyList(),
+    /** The line open in its sheet, being added or changed. */
+    val lineDraft: ReceiptLineDraft? = null,
 ) {
     val editing: Boolean get() = original != null
 
@@ -238,6 +227,20 @@ data class ExpenseUiState(
     val canScan: Boolean
         get() = scanAvailable && canWrite && !editing && !planning && !scanning && !loading && !loadFailed &&
                 !missing && !submitting && !closed
+
+    /** What the receipt's lines add up to. */
+    val receiptLinesTotal: Long get() = receiptLines.sumOf { it.amount }
+
+    /**
+     * How far the lines are from the amount: what they leave out (positive) or go over by (negative). Null when they
+     * match or there is nothing to compare: it is a line to check, never a reason not to save.
+     */
+    val receiptDifference: Long?
+        get() = cents?.takeIf { receiptLines.isNotEmpty() }?.let { it - receiptLinesTotal }?.takeIf { it != 0L }
+
+    /** The amount typed in the line sheet, in minor units. */
+    val lineDraftCents: Long? get() = lineDraft?.let { parseMoney(it.amount, locale, decimals) }?.takeIf { it > 0 }
+    val canSaveLine: Boolean get() = lineDraft?.name?.isNotBlank() == true && lineDraftCents != null
 
     /** A planned cost is the item's, which every member edits; an entry is its creator's or a manager's to delete. */
     val canDelete: Boolean

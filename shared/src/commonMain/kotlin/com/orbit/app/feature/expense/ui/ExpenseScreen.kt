@@ -24,7 +24,6 @@ import com.orbit.app.core.receipt.rememberReceiptImagePicker
 import com.orbit.app.feature.expense.ExpenseSplit
 import com.orbit.app.feature.expense.ExpenseUiState
 import com.orbit.app.feature.expense.ExpenseViewModel
-import com.orbit.app.feature.expense.ReceiptScanFailure
 import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*
@@ -38,8 +37,9 @@ import org.koin.core.parameter.parametersOf
  * as an amount, a percentage or a weight. Save at the bottom is the only write. With an [itemId] it plans that item's
  * cost (#300): the same form without a title or a date, which come from the item and the day it is done. With a
  * [draftCost] the item is not created yet: Save gives the cost to [onCostPlanned] instead of writing it. A new
- * expense can start from a photo of its receipt (#78); [picker] is the system's camera and gallery, made only while
- * the sheet that offers them is open, and tests, which have no system to ask, replace it.
+ * expense can start from a photo of its receipt (#78), whose lines are listed under the amount for review (#98, see
+ * `ExpenseReceipt.kt`); [picker] is the system's camera and gallery, made only while the sheet that offers them is
+ * open, and tests, which have no system to ask, replace it.
  */
 @Composable
 fun ExpenseScreen(
@@ -114,6 +114,7 @@ fun ExpenseScreen(
         }
     }
     if (state.choosingReceipt) ReceiptSheet(picker(), viewModel)
+    ReceiptLineSheet(state, viewModel)
     if (state.pickingPayer) PayerSheet(state, viewModel)
     if (state.pickingSplit) SplitSheet(state, viewModel)
     if (state.pickingDate) {
@@ -194,20 +195,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             )
         }
     }
-    if (state.scanning) {
-        OrbitLoadingState(stringResource(Res.string.expense_scanning), Modifier.fillMaxWidth())
-    } else if (state.canScan) {
-        OrbitGroup(listOf("scan"), key = { it }, modifier = Modifier.fillMaxWidth()) {
-            OrbitActionRow(
-                title = stringResource(Res.string.expense_scan_receipt),
-                supporting = stringResource(Res.string.expense_scan_receipt_hint),
-                icon = Res.drawable.ic_wallet,
-                onClick = viewModel::scanReceipt,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-    state.scanFailure?.let { OrbitErrorText(stringResource(it.message)) }
+    ReceiptScan(state, viewModel)
     OrbitMoneyField(
         value = state.amount,
         onValueChange = viewModel::onAmountChange,
@@ -221,6 +209,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         suffix = state.currencySuffix,
         focusOnStart = state.focusAmount,
     )
+    ReceiptLines(state, viewModel)
     val rows = ExpenseRow.entries.filter { it != ExpenseRow.DATE || !state.planning }
     OrbitGroup(rows, key = { it.name }, Modifier.fillMaxWidth()) { row ->
         when (row) {
@@ -388,51 +377,6 @@ private fun SplitErrors(state: ExpenseUiState) {
     }
     progress.remaining?.let { OrbitErrorText(stringResource(Res.string.expense_remaining, format(it))) }
     progress.excess?.let { OrbitErrorText(stringResource(Res.string.expense_excess, format(it))) }
-}
-
-private val ReceiptScanFailure.message
-    get() = when (this) {
-        ReceiptScanFailure.NO_CAMERA -> Res.string.expense_scan_no_camera
-        ReceiptScanFailure.NO_TEXT -> Res.string.expense_scan_no_text
-        ReceiptScanFailure.NO_TOTAL -> Res.string.expense_scan_no_total
-        ReceiptScanFailure.FAILED -> Res.string.expense_scan_failed
-    }
-
-/** Where the photo of a receipt comes from. */
-private enum class ReceiptSource { CAMERA, GALLERY }
-
-/**
- * Take the photo or choose one: each is a row, and the system's own camera or picker answers. The sheet says the photo
- * is read on the phone, because that is what someone about to photograph a receipt wants to know.
- */
-@Composable
-private fun ReceiptSheet(picker: ReceiptImagePicker, viewModel: ExpenseViewModel) {
-    OrbitSheet(
-        title = stringResource(Res.string.expense_scan_receipt),
-        closeDescription = stringResource(Res.string.close),
-        onDismiss = viewModel::dismissScan,
-    ) {
-        OrbitGroup(ReceiptSource.entries, key = { it.name }, Modifier.fillMaxWidth()) { source ->
-            val take = source == ReceiptSource.CAMERA
-            OrbitGroupRow(
-                Modifier.fillMaxWidth(),
-                onClick = { if (take) picker.takePhoto() else picker.chooseFromGallery() },
-            ) {
-                OrbitHeading(
-                    stringResource(if (take) Res.string.expense_scan_take_photo else Res.string.expense_scan_choose_photo),
-                    stringResource(
-                        if (take) Res.string.expense_scan_take_photo_hint else Res.string.expense_scan_choose_photo_hint,
-                    ),
-                    Modifier.weight(1f),
-                )
-            }
-        }
-        Text(
-            stringResource(Res.string.expense_scan_privacy),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 /** How to split: every mode is a row with what it means, and tapping one picks it and closes the sheet. */

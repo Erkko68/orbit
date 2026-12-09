@@ -1059,4 +1059,118 @@ class ExpenseViewModelTest {
         assertTrue(vm.uiState.value.canSave)
         assertEquals(1240L, vm.uiState.value.cents)
     }
+
+    private val itemisedReceipt = listOf("MERCADONA S.A.", "2 LECHE 1,98", "PAN 0,60", "DTO PAN -0,10", "TOTAL 2,48")
+
+    @Test
+    fun aScannedReceiptListsItsLinesForReviewAndTheyAddUpToTheAmount() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        val state = vm.uiState.value
+        assertEquals(
+            listOf(ReceiptLine(1, "LECHE", 2, 198), ReceiptLine(2, "PAN", 1, 60), ReceiptLine(3, "DTO PAN", 1, -10)),
+            state.receiptLines,
+        )
+        assertEquals(248L, state.receiptLinesTotal)
+        assertNull(state.receiptDifference)
+    }
+
+    @Test
+    fun aLineChangedInItsSheetKeepsItsQuantityAndTheDifferenceShows() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        vm.openReceiptLine(1)
+        assertEquals(ReceiptLineDraft(1, "LECHE", moneyInput(198, locale)), vm.uiState.value.lineDraft)
+        vm.onLineNameChange("LECHE ENTERA")
+        vm.onLineAmountChange("abc")
+        assertEquals(moneyInput(198, locale), vm.uiState.value.lineDraft?.amount)
+        vm.onLineAmountChange(moneyInput(148, locale))
+        vm.saveReceiptLine()
+
+        val state = vm.uiState.value
+        assertNull(state.lineDraft)
+        assertEquals(ReceiptLine(1, "LECHE ENTERA", 2, 148), state.receiptLines.first())
+        assertEquals(50L, state.receiptDifference)
+        // A difference is a line to check, never a reason not to save.
+        vm.pickDate(LocalDate(2026, 11, 4))
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun aDiscountStaysADiscountWhenItsAmountIsChanged() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        vm.openReceiptLine(3)
+        assertEquals(moneyInput(10, locale), vm.uiState.value.lineDraft?.amount)
+        vm.onLineAmountChange(moneyInput(20, locale))
+        vm.saveReceiptLine()
+        assertEquals(-20L, vm.uiState.value.receiptLines.last().amount)
+        assertEquals(10L, vm.uiState.value.receiptDifference)
+    }
+
+    @Test
+    fun aLineIsAddedByHandAndRemovedFromItsSheet() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        vm.addReceiptLine()
+        assertFalse(vm.uiState.value.canSaveLine)
+        vm.onLineNameChange("  BOLSA ")
+        assertFalse(vm.uiState.value.canSaveLine)
+        vm.onLineAmountChange(moneyInput(15, locale))
+        assertTrue(vm.uiState.value.canSaveLine)
+        vm.saveReceiptLine()
+        assertEquals(ReceiptLine(4, "BOLSA", 1, 15), vm.uiState.value.receiptLines.last())
+        assertEquals(-15L, vm.uiState.value.receiptDifference)
+
+        vm.openReceiptLine(4)
+        vm.removeReceiptLine()
+        assertEquals(3, vm.uiState.value.receiptLines.size)
+        assertNull(vm.uiState.value.lineDraft)
+    }
+
+    @Test
+    fun closingTheLineSheetKeepsTheLinesAsTheyWere() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        vm.openReceiptLine(2)
+        vm.onLineNameChange("PAN INTEGRAL")
+        vm.dismissReceiptLine()
+        assertNull(vm.uiState.value.lineDraft)
+        assertEquals("PAN", vm.uiState.value.receiptLines[1].name)
+        vm.openReceiptLine(99)
+        assertNull(vm.uiState.value.lineDraft)
+    }
+
+    @Test
+    fun aNewScanReplacesTheLinesAndAFailedOneKeepsThem() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt)
+        val vm = open(receipts = receipts)
+        vm.scan()
+        receipts.failure = IllegalStateException("No model")
+        vm.scan()
+        assertEquals(3, vm.uiState.value.receiptLines.size)
+        receipts.failure = null
+        receipts.lines = receiptLines
+        vm.scan()
+        assertEquals(listOf(ReceiptLine(1, "PAN", 1, 120)), vm.uiState.value.receiptLines)
+        assertEquals(1120L, vm.uiState.value.receiptDifference)
+    }
+
+    @Test
+    fun theLinesAreNeverSaved() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
+        vm.scan()
+        vm.pickDate(LocalDate(2026, 11, 4))
+        vm.save()
+        val saved = ledger.observeExpenses("space-1").first().single()
+        assertEquals(248L, saved.total)
+        assertEquals("MERCADONA S.A.", saved.title)
+    }
 }
