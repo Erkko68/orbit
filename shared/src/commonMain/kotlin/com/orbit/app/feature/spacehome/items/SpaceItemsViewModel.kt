@@ -95,6 +95,7 @@ class SpaceItemsViewModel(
                     row(item).copy(
                         done = true,
                         completionId = completion.id,
+                        doneAt = completion.completedAt,
                         completedOn = completion.completedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
                         dueDate = null,
                         dueTime = null,
@@ -210,6 +211,7 @@ internal fun toSpaceItem(item: Item, members: List<Member>): SpaceItem {
         title = item.title,
         summary = item.description?.lineSequence()?.firstOrNull { it.isNotBlank() },
         done = item.status is ItemStatus.Done,
+        doneAt = (item.status as? ItemStatus.Done)?.at,
         rotating = assignment is Assignment.Rotation,
         faces = if (assignment == Assignment.Anyone) faces else faces.filter { it.id in assigneeIds },
         dueDate = item.modules.schedule?.deadline,

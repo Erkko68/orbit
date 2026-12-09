@@ -4,6 +4,7 @@ import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlin.time.Instant
 import com.orbit.app.domain.model.endOfWeek
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_overdue
@@ -43,7 +44,8 @@ data class SpaceItemsUiState(
                 .groupBy { it.dueWhen(today) }
             return DueWhen.entries.mapNotNull { due -> byWhen[due]?.let { TodoGroup(due, it) } }
         }
-    val done: List<SpaceItem> get() = items.filter { it.done }
+    /** What was finished, the most recent first. */
+    val done: List<SpaceItem> get() = items.filter { it.done }.sortedByDescending { it.doneAt }
 
     val showNothingToDo: Boolean
         get() = !loading && !loadFailed && filters.activeCount == 0 && !isEmpty &&
@@ -64,6 +66,8 @@ data class SpaceItem(
     val dueTime: LocalTime? = null,
     val checklist: SpaceItemChecklist? = null,
     val completionId: String? = null,
+    /** When it was finished: what orders Done, newest first. */
+    val doneAt: Instant? = null,
     val completedOn: LocalDate? = null,
     /** The user may complete or reopen it: it is theirs or no one's, or they plan it (ADR 0022). */
     val canDo: Boolean = true,

@@ -3,6 +3,7 @@ package com.orbit.app.feature.spacehome.items
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
+import kotlin.time.Instant
 import kotlin.test.assertEquals
 
 class SpaceItemsUiStateTest {
@@ -44,5 +45,15 @@ class SpaceItemsUiStateTest {
         val state = SpaceItemsUiState(today = today, items = listOf(item("a", null), item("b", null)))
 
         assertEquals(listOf(DueWhen.NO_DATE), state.todoGroups.map { it.due })
+    }
+
+    @Test
+    fun doneListsTheMostRecentlyFinishedFirst() {
+        fun finished(id: String, at: Long) = SpaceItem(id, id, done = true, doneAt = Instant.fromEpochSeconds(at))
+        val state = SpaceItemsUiState(
+            items = listOf(finished("monday", 100), finished("wednesday", 300), finished("tuesday", 200)),
+        )
+
+        assertEquals(listOf("wednesday", "tuesday", "monday"), state.done.map { it.id })
     }
 }
