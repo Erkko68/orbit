@@ -31,7 +31,7 @@ fun OrbitSegmentedButtons(
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier
-            .clip(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.medium)
             .background(scheme.surfaceBright)
             .selectableGroup(),
     ) {
