@@ -14,7 +14,6 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
-import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ITEM_TITLE_MAX_LENGTH
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
@@ -28,6 +27,11 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.assignment.anyones
+import com.orbit.app.feature.item.assignment.moved
+import com.orbit.app.feature.item.assignment.rotated
+import com.orbit.app.feature.item.assignment.toggled
+import com.orbit.app.feature.item.assignment.withTurn
 import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.checklist.added
 import com.orbit.app.feature.item.checklist.edited
@@ -331,57 +335,34 @@ class ItemViewModel(
 
     /** Gives the item to a member too, or takes it off them. Only space members can be picked. */
     fun toggleAssignee(memberId: String) {
-        val current = uiState.value
-        if (memberId !in current.memberNames) return
-        if (!current.assignsOthers && memberId != current.currentUserId) return
-        current.rotation?.let { return addToRotation(it, memberId) }
-        val picked = current.assigneeIds
-        val next = if (memberId in picked) picked - memberId else picked + memberId
-        setAssignment(if (next.isEmpty()) null else Assignment.ToMembers(next))
+        val state = uiState.value
+        if (memberId !in state.memberNames) return
+        if (!state.assignsOthers && memberId != state.currentUserId) return
+        state.assignment.toggled(memberId)?.let { setAssignment(it.assignment) }
     }
 
-    /**
-     * Makes the members take turns, or has them stop: the one whose turn it is keeps the item. A rotation starts on the
-     * members who have it, or on everyone when fewer than two do, with the first of them having the turn.
-     */
+    /** Makes the members take turns, or has them stop. */
     fun toggleRotation() {
         val state = uiState.value
         if (!state.assignsOthers) return
-        val rotating = state.rotation
-        if (rotating != null) {
-            setAssignment(Assignment.ToMembers(rotating.assigneeIds))
-            return
-        }
-        val everyone = state.memberFaces.map { it.id }
-        val picked = everyone.filter { it in state.assigneeIds }
-        val order = if (picked.size >= 2) picked else listOfNotNull(picked.firstOrNull()) + everyone.filter { it !in picked }
-        if (order.size < 2) return
-        setAssignment(Assignment.Rotation(order, order.first()))
+        state.assignment.rotated(state.memberFaces.map { it.id })?.let { setAssignment(it.assignment) }
     }
 
     /** Gives [memberId], who is in the rotation, the turn now. */
     fun giveTurn(memberId: String) {
         val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
-        if (memberId in rotation.order && memberId != rotation.current) setAssignment(rotation.copy(current = memberId))
+        rotation.withTurn(memberId)?.let { setAssignment(it.assignment) }
     }
 
     /** Moves [memberId] one place earlier in the order, or one later when [later]. */
     fun moveInRotation(memberId: String, later: Boolean) {
         val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
-        val from = rotation.order.indexOf(memberId)
-        val to = if (later) from + 1 else from - 1
-        if (from < 0 || to !in rotation.order.indices) return
-        val order = rotation.order.toMutableList().also { it[from] = it[to]; it[to] = memberId }
-        setAssignment(rotation.copy(order = order))
-    }
-
-    private fun addToRotation(rotation: Assignment.Rotation, memberId: String) {
-        if (memberId !in rotation.order) setAssignment(rotation.copy(order = rotation.order + memberId))
+        rotation.moved(memberId, later)?.let { setAssignment(it.assignment) }
     }
 
     /** Makes the item anyone's, or nobody's if it already was. */
     fun toggleAnyone() {
-        if (uiState.value.assignsOthers) setAssignment(if (uiState.value.isAnyones) null else Assignment.Anyone)
+        if (uiState.value.assignsOthers) setAssignment(uiState.value.assignment.anyones().assignment)
     }
 
     private fun setAssignment(assignment: Assignment?) = edit(
