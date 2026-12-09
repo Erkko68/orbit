@@ -11,6 +11,10 @@ data class ItemPushChange(
     val turn: Boolean = false,
 )
 
+/**
+ * The push change for an item written with [after] when it held [before] (null for a new item): who is newly assigned,
+ * and whether it is a rotation, whose turn may have moved. [completed] marks the write that completes it.
+ */
 internal fun assignmentPushChange(
     itemId: String,
     before: Assignment?,
