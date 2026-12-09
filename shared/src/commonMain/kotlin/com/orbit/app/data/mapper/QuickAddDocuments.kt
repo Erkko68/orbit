@@ -2,7 +2,6 @@ package com.orbit.app.data.mapper
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 
 /* Quick add (#93) on the assistant server, in the callable shape the interview speaks too. */
 
@@ -25,9 +24,6 @@ internal data class QuickAddRequestData(
     val members: List<InterviewMemberDocument>,
     val items: List<String>,
 )
-
-@Serializable
-internal data class QuickAddReply(val result: JsonObject? = null, val error: ErrorDocument? = null)
 
 /** One entry of `quickadd.v1.json`: an `item.v1.json` proposal, read like a plan's, and what it costs. */
 @Serializable

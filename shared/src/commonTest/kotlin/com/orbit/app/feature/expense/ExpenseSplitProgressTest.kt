@@ -1,5 +1,6 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.core.MoneyLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -41,6 +41,7 @@ This file holds the rules. The background to them (architecture, schema, roles, 
   - Keyed `koinViewModel`, not `rememberViewModelStoreOwner`: the ViewModel then lives as long as the screen's navigation entry, so a tab keeps its filter when the user switches tabs and comes back.
   - It follows every rule above: one `uiState`, repository interfaces only, failures become state.
   - Add one when the component does its own repository work. A part that only shows fields its parent already has stays a plain composable, and purely visual components (avatar, chip, button, list row) never get one: they take values and callbacks.
+- A form that edits one entity through several editors (the item screen) keeps one screen ViewModel: each editor's state and transitions are a plain immutable draft in `feature/<name>/<editor>/`, tested on its own, never a ViewModel per editor. See [A form with several editors](docs/architecture/state-and-viewmodels.md#a-form-with-several-editors).
 - Tests: every ViewModel has its own unit test, including the failure path of each read and each write. See [Testing](docs/process/testing.md).
   - A screen test whose components resolve their ViewModels calls `startTestKoin(…)`, and `stopKoin()` after.
   - Test doubles (the `InMemory…Repository` fakes, `FakeSpaceRepository`, `FlakySpaceRepository`, `FailingAuthRepository`, `startTestKoin`) live in `commonTest/…/testing/`, not next to the first test that needed them, and never in `commonMain`.

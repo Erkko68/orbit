@@ -72,11 +72,8 @@ class FirestoreUndoRepository(
             } else null
             undoAssignmentPushChange(entry.targetId, before, entry.action, entry.changes)
         }
-        if (changes.isEmpty()) writeLocally(what) { batch.commit() } else push.writePushed(
-            what,
-            spaceId,
-            changes
-        ) { batch.commit() }
+        if (changes.isEmpty()) writeLocally(what) { batch.commit() }
+        else push.writePushed(what, spaceId, changes) { batch.commit() }
     }
 
     /** Refuses an entry when a later one is about the same target: it is no longer as the entry left it. */

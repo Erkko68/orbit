@@ -9,7 +9,7 @@ import com.orbit.app.core.designsystem.component.OrbitCard
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitHeading
 import com.orbit.app.core.designsystem.component.OrbitTextButton
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.tip_dismiss
 import orbit.shared.generated.resources.tip_dismiss_failed
@@ -23,6 +23,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+/** The card that explains [tip] once, with a button that dismisses it for good. It shows nothing once dismissed. */
 @Composable
 internal fun ContextualTipCard(
     tip: ContextualTip,

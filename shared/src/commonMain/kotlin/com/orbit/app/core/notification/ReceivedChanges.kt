@@ -38,9 +38,9 @@ class ReceivedChanges(
         val spaceId = data["spaceId"] ?: return
         val itemId = data["itemId"] ?: return
         val actor = data["actor"] ?: return
-        if (data["event"] !in setOf("changed", "completed")) return
+        if (data["event"] !in EVENTS) return
         try {
-            withTimeoutOrNull(4.seconds) {
+            withTimeoutOrNull(NOTICE_BUDGET) {
                 noticeMutex.withLock { notifyChange(spaceId, itemId, actor, data) }
             }
         } catch (e: CancellationException) {
@@ -79,7 +79,7 @@ class ReceivedChanges(
             title,
             space.name,
         )
-        if (changeId != null) settings.putString(SHOWN, Json.encodeToString((shown + key).takeLast(128)))
+        if (changeId != null) settings.putString(SHOWN, Json.encodeToString((shown + key).takeLast(REMEMBERED_CHANGES)))
     }
 
     private suspend fun noticeItem(spaceId: String, itemId: String, me: String, assignment: Boolean): Item? {
@@ -91,7 +91,16 @@ class ReceivedChanges(
     }
 
     private companion object {
+        /** The events the server sends for an item. */
+        val EVENTS = setOf("changed", "completed")
+
+        /** How long a notice may take to read the item, so a slow phone never holds the push past the system's limit. */
+        val NOTICE_BUDGET = 4.seconds
+
         val SYNC_WINDOW = 8.seconds
+
+        /** How many shown changes are kept to skip a push delivered twice: a few days of activity, not a growing list. */
+        const val REMEMBERED_CHANGES = 128
         const val SHOWN = "shown_item_changes"
     }
 }

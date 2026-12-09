@@ -2,6 +2,10 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.core.PlanDraft
 import androidx.lifecycle.ViewModelStore
+import com.orbit.app.feature.item.reminder.CustomDuration
+import com.orbit.app.feature.item.reminder.DurationUnit
+import com.orbit.app.feature.item.schedule.RepeatUnit
+import com.orbit.app.feature.item.schedule.ScheduleDate
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -83,7 +87,7 @@ class ItemViewModelTest {
         model.removeReminderOffset(10.minutes)
         model.addReminderOffset(60.minutes)
         assertEquals(original, items.observeItems("space-1").first().single().modules.reminder)
-        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminderDraft)
+        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminderDraft?.reminder)
         model.saveReminder()
         assertFalse(model.uiState.value.editingReminder)
         assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminder)
@@ -106,7 +110,7 @@ class ItemViewModelTest {
         model.removeReminderOffset(10.minutes)
         model.dismissReminder()
         model.openReminder()
-        assertEquals(original, model.uiState.value.reminderDraft)
+        assertEquals(original, model.uiState.value.reminderDraft?.reminder)
         assertTrue(controlled.writes.isEmpty())
         assertFalse(model.uiState.value.askNotifications)
     }
@@ -542,7 +546,7 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
 
         model.editSchedule()
-        assertEquals(LocalDate(2026, 10, 26), model.uiState.value.scheduleEditor?.date)
+        assertEquals(LocalDate(2026, 10, 26), model.uiState.value.scheduleDraft?.date)
         model.pickScheduleDate(ScheduleDate.START)
         model.onScheduleDatePicked(LocalDate(2026, 10, 27))
         model.onScheduleTimePicked(18, 30)
@@ -552,7 +556,7 @@ class ItemViewModelTest {
 
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules.schedule
         assertEquals(Schedule(LocalDate(2026, 10, 27), time = LocalTime(18, 30), duration = 105.minutes), saved)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
     }
 
     @Test
@@ -609,7 +613,7 @@ class ItemViewModelTest {
         val failed = model.uiState.value
         assertTrue(failed.failed)
         assertFalse(failed.submitting)
-        assertEquals("08:00", failed.scheduleEditor?.time)
+        assertEquals("08:00", failed.scheduleDraft?.time)
 
         model.onScheduleTimePicked(8, 15)
         assertFalse(model.uiState.value.failed)
@@ -627,7 +631,7 @@ class ItemViewModelTest {
         model.onScheduleTimePicked(8, 0)
         model.dismissScheduleEditor()
 
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
         assertTrue(controlled.writes.isEmpty())
     }
 
@@ -845,7 +849,7 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Rolls")
         model.onChecklistQuantityChange("2")
         model.saveChecklistEntry()
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
         val changed = model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
         assertEquals(ChecklistEntry(added.id, "Rolls", quantity = 2, order = 1), changed.last())
         assertEquals(ChecklistEntry("first", "Milk"), changed.first())
@@ -869,7 +873,7 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Milk")
         for (quantity in listOf("0", "-2", "abc", "999999999999")) {
             model.onChecklistQuantityChange(quantity)
-            assertTrue(model.uiState.value.checklistEditor?.quantityInvalid == true)
+            assertTrue(model.uiState.value.checklistDraft.editing?.quantityInvalid == true)
             model.saveChecklistEntry()
         }
         assertTrue(controlled.writes.isEmpty())
@@ -889,11 +893,11 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Oat milk")
         model.saveChecklistEntry()
         assertTrue(model.uiState.value.failed)
-        assertEquals("Oat milk", model.uiState.value.checklistEditor?.text)
+        assertEquals("Oat milk", model.uiState.value.checklistDraft.editing?.text)
 
         model.removeChecklistEntry()
         assertTrue(model.uiState.value.failed)
-        assertEquals("first", model.uiState.value.checklistEditor?.entryId)
+        assertEquals("first", model.uiState.value.checklistDraft.editing?.entryId)
         assertEquals(listOf("updateEntry", "removeEntry"), controlled.writes)
         assertEquals(listOf(ChecklistEntry("first", "Milk")), model.uiState.value.modules.filterIsInstance<Checklist>().single().entries)
     }
@@ -1046,7 +1050,7 @@ class ItemViewModelTest {
         model.onChecklistQuantityChange("2")
         model.saveChecklistEntry()
         assertEquals(ChecklistEntry(id, "Oat milk", quantity = 2, order = 0), model.uiState.value.shownEntries.single())
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
 
         model.editChecklistEntry(id)
         model.removeChecklistEntry()
@@ -1168,7 +1172,7 @@ class ItemViewModelTest {
         model.editSchedule()
         model.openRepeat()
         model.openCustomRepeat()
-        assertEquals(RepeatUnit.WEEKS, model.uiState.value.scheduleEditor?.repeat)
+        assertEquals(RepeatUnit.WEEKS, model.uiState.value.scheduleDraft?.repeat)
         model.onRepeatEveryChange(2)
         model.toggleRepeatWeekday(DayOfWeek.FRIDAY)
         model.pickScheduleDate(ScheduleDate.UNTIL)
@@ -1187,12 +1191,12 @@ class ItemViewModelTest {
         val model = loadedModel(id)
 
         model.editSchedule()
-        val editor = model.uiState.value.scheduleEditor!!
+        val editor = model.uiState.value.scheduleDraft!!
         assertEquals(RepeatUnit.MONTHS, editor.repeat)
         assertEquals(3, editor.repeatEvery)
         model.openRepeat()
         model.pickRepeat(null)
-        assertFalse(model.uiState.value.scheduleEditor!!.editingRepeat)
+        assertFalse(model.uiState.value.scheduleDraft!!.editingRepeat)
         model.saveSchedule()
 
         assertNull(items.observeItems("space-1").first().single { it.id == id }.modules.recurrence)
@@ -1235,7 +1239,7 @@ class ItemViewModelTest {
         model.saveSchedule()
 
         val state = model.uiState.first { it.failed }
-        assertEquals(RepeatUnit.DAYS, state.scheduleEditor?.repeat)
+        assertEquals(RepeatUnit.DAYS, state.scheduleDraft?.repeat)
         assertNull(items.observeItems("space-1").first().single { it.id == id }.modules.recurrence)
     }
 
@@ -1253,7 +1257,7 @@ class ItemViewModelTest {
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules.recurrence
         assertEquals(Recurrence.Months(12, 7), saved)
         model.editSchedule()
-        val editor = model.uiState.value.scheduleEditor!!
+        val editor = model.uiState.value.scheduleDraft!!
         assertEquals(RepeatUnit.YEARS, editor.repeat)
         assertFalse(editor.isCustomRepeat)
     }
@@ -1402,7 +1406,7 @@ class ItemViewModelTest {
         val stored = items.observeItems("space-1").first().single { it.id == id }
         assertEquals("Test item", stored.title)
         assertEquals(Assignment.ToMembers(setOf("ana@orbit.app")), stored.modules.assignment)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
         assertTrue(stored.status is ItemStatus.Open)
     }
 
@@ -1421,7 +1425,7 @@ class ItemViewModelTest {
         model.onNewEntryChange("Eggs")
         model.addNewEntry()
         model.editChecklistEntry("bread")
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
 
         val entries = model.uiState.first { it.entryCount == 3 }.shownEntries
         assertTrue(entries.single { it.text == "Milk" }.checked)
@@ -1467,15 +1471,15 @@ class ItemViewModelTest {
         model.editSchedule()
 
         model.pickScheduleTime()
-        assertTrue(model.uiState.value.scheduleEditor!!.pickingTime)
-        assertEquals(LocalTime(9, 0), model.uiState.value.scheduleEditor!!.pickerTime)
+        assertTrue(model.uiState.value.scheduleDraft!!.pickingTime)
+        assertEquals(LocalTime(9, 0), model.uiState.value.scheduleDraft!!.pickerTime)
 
         model.onScheduleTimePicked(7, 5)
-        assertFalse(model.uiState.value.scheduleEditor!!.pickingTime)
-        assertEquals("07:05", model.uiState.value.scheduleEditor!!.time)
+        assertFalse(model.uiState.value.scheduleDraft!!.pickingTime)
+        assertEquals("07:05", model.uiState.value.scheduleDraft!!.time)
 
         model.clearScheduleTime()
-        assertEquals("", model.uiState.value.scheduleEditor!!.time)
+        assertEquals("", model.uiState.value.scheduleDraft!!.time)
     }
 
     @Test
@@ -1486,8 +1490,8 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
         model.editSchedule()
 
-        assertEquals(0, model.uiState.value.scheduleEditor?.durationHours)
-        assertEquals(45, model.uiState.value.scheduleEditor?.durationMinutes)
+        assertEquals(0, model.uiState.value.scheduleDraft?.durationHours)
+        assertEquals(45, model.uiState.value.scheduleDraft?.durationMinutes)
 
         model.onDurationMinutesChange(0)
         model.saveSchedule()
@@ -1507,7 +1511,7 @@ class ItemViewModelTest {
         assertTrue(model.uiState.value.canAddEntry)
         model.addNewEntry()
 
-        assertEquals("", model.uiState.value.newEntry)
+        assertEquals("", model.uiState.value.checklistDraft.newEntry)
         assertEquals(listOf("Milk"), model.uiState.value.shownEntries.map { it.text })
     }
 
@@ -1530,7 +1534,7 @@ class ItemViewModelTest {
         model.addNewEntry()
 
         assertTrue(model.uiState.value.failed)
-        assertEquals("Milk", model.uiState.value.newEntry)
+        assertEquals("Milk", model.uiState.value.checklistDraft.newEntry)
 
         model.onNewEntryChange("Milk!")
         assertFalse(model.uiState.value.failed)
@@ -1685,7 +1689,7 @@ class ItemViewModelTest {
 
         assertFalse(model.uiState.value.showsReminder)
         assertFalse(model.uiState.value.editingReminder)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
     }
 
     @Test
@@ -1712,10 +1716,10 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
 
         model.editSchedule()
-        assertTrue(model.uiState.value.scheduleEditor != null)
+        assertTrue(model.uiState.value.scheduleDraft != null)
         model.saveSchedule()
 
-        assertTrue(model.uiState.first { it.schedule != null }.scheduleEditor == null)
+        assertTrue(model.uiState.first { it.schedule != null }.scheduleDraft == null)
     }
 
     @Test
@@ -1729,7 +1733,7 @@ class ItemViewModelTest {
         model.removeSchedule()
 
         val state = model.uiState.first { it.schedule == null }
-        assertNull(state.scheduleEditor)
+        assertNull(state.scheduleDraft)
     }
 
     private suspend fun storedStatus(id: String) = items.observeItems("space-1").first().single { it.id == id }.status

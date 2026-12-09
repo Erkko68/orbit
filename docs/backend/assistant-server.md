@@ -93,7 +93,14 @@ The server keeps no state between calls (#64), so each call brings everything th
 | The assistant is switched off ([the kill switch](#the-kill-switch)) | 412 | `{"error": {"status": "FAILED_PRECONDITION", …, "details": {"reason": "disabled"}}}`, before the model, whoever calls |
 | The model failed or answered something invalid | 503 | `{"error": {"status": "UNAVAILABLE", …, "details": {"reason": "unavailable"}}}` |
 
-`GET /health` answers `{"ok": true}`.
+`GET /health` answers `{"ok": true}`, with no token. Any other path answers 404 `NOT_FOUND`. Every answer carries the security headers above.
+
+| Endpoint | Auth | Quota | Kill switch | Model |
+|---|---|---|---|---|
+| `GET /health` | None | No | Still answers | No |
+| `POST /interview` | ID token | Counts | `FAILED_PRECONDITION` | Yes |
+| `POST /quick-add` | ID token | Counts | `FAILED_PRECONDITION` | Yes |
+| `POST /changes` | ID token, and membership of the space | No | Not affected | No |
 
 The refusals use these statuses, which the app reads (`InterviewMapper`):
 

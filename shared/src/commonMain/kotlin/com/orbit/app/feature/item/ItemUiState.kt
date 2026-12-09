@@ -16,13 +16,11 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.checklist.ChecklistDraft
+import com.orbit.app.feature.item.effort.EffortDraft
+import com.orbit.app.feature.item.reminder.ReminderDraft
+import com.orbit.app.feature.item.schedule.ScheduleDraft
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-
-/** The usual moments to be reminded. */
-private val ReminderPresets = listOf(Duration.ZERO, 10.minutes, 1.hours, 1.days)
 
 /** Someone who can have the item, with their place in the space, which gives them a colour and a shape. */
 data class ItemFace(val id: String, val name: String, val index: Int, val photoUrl: String?)
@@ -44,16 +42,10 @@ data class ItemUiState(
     /** The title as typed, until it is saved. */
     val titleDraft: String? = null,
     val createdBy: String? = null,
-    /** The sheet that lists the reminders is showing. */
-    val editingReminder: Boolean = false,
-    val reminderDraft: Reminder = Reminder(emptyList()),
-    val editingEffort: Boolean = false,
-    val effortDraft: Int = 1,
-    val removingEffort: Boolean = false,
-    /** That sheet is on its page that adds one. */
-    val addingReminder: Boolean = false,
-    /** The moment on that page's wheels. */
-    val customReminder: CustomDuration = CustomDuration(),
+    /** The reminders being edited in the sheet, while it is open. */
+    val reminderDraft: ReminderDraft? = null,
+    /** The effort being edited in the sheet, while it is open. */
+    val effortDraft: EffortDraft? = null,
     /** The sheet that confirms deleting the item is showing. */
     val confirmingDelete: Boolean = false,
     /** The item is gone, so the screen closes. */
@@ -79,16 +71,13 @@ data class ItemUiState(
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
     val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
-    val scheduleEditor: ScheduleEditor? = null,
-    val checklistEditor: ChecklistEditor? = null,
+    val scheduleDraft: ScheduleDraft? = null,
     /** A reminder was just added, so notifications get allowed. */
     val askNotifications: Boolean = false,
     /** Whether the sheet that picks who has the item is open. */
     val pickingMember: Boolean = false,
-    /** What is typed in the field that adds to the checklist. */
-    val newEntry: String = "",
-    /** Entries just ticked, by the state they had: they stay put a moment, so the tick is seen before the row moves. */
-    val settling: Map<String, Boolean> = emptyMap(),
+    /** What the checklist keeps on the screen: the entry being typed or edited and the ones just ticked. */
+    val checklistDraft: ChecklistDraft = ChecklistDraft(),
 ) {
     val isDone: Boolean get() = status is ItemStatus.Done
 
@@ -114,12 +103,13 @@ data class ItemUiState(
 
     /** Mark done shows on a written item without entries: a checklist finishes by itself (ADR 0008). */
     val showsDone: Boolean get() = !isNew && loaded && !hasEntries
-    val canSaveSchedule: Boolean get() = canSubmit && scheduleEditor?.schedule != null
-    val canSaveChecklist: Boolean get() = canSubmit && checklistEditor?.canSave == true
+    val canSaveSchedule: Boolean get() = canSubmit && scheduleDraft?.schedule != null
+    val canSaveChecklist: Boolean get() = canSubmit && checklistDraft.canSaveEntry
 
     val cost: Cost? get() = modules.filterIsInstance<Cost>().firstOrNull()
     val effort: Effort? get() = modules.filterIsInstance<Effort>().firstOrNull()
-    val canSaveEffort: Boolean get() = canSubmit && (removingEffort || effortDraft in Effort.POINTS)
+    val editingEffort: Boolean get() = effortDraft != null
+    val canSaveEffort: Boolean get() = canSubmit && effortDraft?.canSave == true
 
     /** The cost would charge someone who left: it is fixed on its screen before the item can be done. */
     val costInvalid: Boolean
@@ -139,15 +129,22 @@ data class ItemUiState(
     val schedule: Schedule? get() = modules.filterIsInstance<Schedule>().firstOrNull()
     val recurrence: Recurrence? get() = modules.filterIsInstance<Recurrence>().firstOrNull()
     val reminder: Reminder? get() = modules.filterIsInstance<Reminder>().firstOrNull()
-    val editedReminder: Reminder? get() = if (editingReminder) reminderDraft else reminder
+    val editedReminder: Reminder? get() = reminderDraft?.reminder ?: reminder
     val reminderOffsets: List<Duration> get() = editedReminder?.offsets.orEmpty()
     val reminderRepeat: ReminderRepeat? get() = editedReminder?.repeat
-    val canSaveReminder: Boolean get() = canSubmit && editingReminder && showsReminder
-    val canAddCustomReminder: Boolean
-        get() = canSubmit && customReminder.length != null && customReminder.length !in reminderOffsets
+
+    /** The sheet that lists the reminders is showing. */
+    val editingReminder: Boolean get() = reminderDraft != null
+
+    /** That sheet is on its page that adds one. */
+    val addingReminder: Boolean get() = reminderDraft?.adding == true
+
+    /** The reminder sheet is open on something that can be changed. */
+    val canEditReminder: Boolean get() = canSubmit && reminderDraft != null && showsReminder
+    val canAddCustomReminder: Boolean get() = canSubmit && reminderDraft?.canAddCustom == true
 
     /** The usual moments the reminder does not have yet. */
-    val reminderChoices: List<Duration> get() = ReminderPresets - reminderOffsets.toSet()
+    val reminderChoices: List<Duration> get() = ReminderDraft.of(editedReminder).choices
 
     /** A reminder counts back from a date, so its row shows once the item has one. */
     val showsReminder: Boolean get() = schedule != null
@@ -211,10 +208,10 @@ data class ItemUiState(
     val canAddExpense: Boolean get() = !isNew && loaded && !submitting && checklist != null && may.expenses
 
     /** One list, what is left first. An entry just ticked keeps its place for a moment. */
-    val shownEntries: List<ChecklistEntry> get() = entries.sortedBy { settling[it.id] ?: it.checked }
+    val shownEntries: List<ChecklistEntry> get() = checklistDraft.shown(entries)
 
     val checkedCount: Int get() = entries.count { it.checked }
     val entryCount: Int get() = entries.size
 
-    val canAddEntry: Boolean get() = loaded && does && newEntry.isNotBlank()
+    val canAddEntry: Boolean get() = loaded && does && checklistDraft.newEntry.isNotBlank()
 }

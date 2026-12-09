@@ -40,7 +40,7 @@ import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.SuggestedPayment
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*

@@ -14,7 +14,6 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
-import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ITEM_TITLE_MAX_LENGTH
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
@@ -23,11 +22,28 @@ import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
-import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.assignment.anyones
+import com.orbit.app.feature.item.assignment.moved
+import com.orbit.app.feature.item.assignment.rotated
+import com.orbit.app.feature.item.assignment.toggled
+import com.orbit.app.feature.item.assignment.withTurn
+import com.orbit.app.feature.item.checklist.ChecklistDraft
+import com.orbit.app.feature.item.checklist.added
+import com.orbit.app.feature.item.checklist.edited
+import com.orbit.app.feature.item.checklist.nextOrder
+import com.orbit.app.feature.item.checklist.withChecked
+import com.orbit.app.feature.item.checklist.withEntries
+import com.orbit.app.feature.item.checklist.without
+import com.orbit.app.feature.item.effort.EffortDraft
+import com.orbit.app.feature.item.reminder.DurationUnit
+import com.orbit.app.feature.item.reminder.ReminderDraft
+import com.orbit.app.feature.item.schedule.RepeatUnit
+import com.orbit.app.feature.item.schedule.ScheduleDate
+import com.orbit.app.feature.item.schedule.ScheduleDraft
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.channels.Channel
@@ -173,45 +189,29 @@ class ItemViewModel(
     }
 
     fun openEffort() {
-        if (!uiState.value.canSubmit) return
-        form.update {
-            it.copy(
-                editingEffort = true,
-                effortDraft = uiState.value.effort?.points ?: 1,
-                removingEffort = false,
-                failed = false
-            )
+        if (uiState.value.canSubmit) {
+            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort), failed = false) }
         }
     }
 
-    fun dismissEffort() = form.update { it.copy(editingEffort = false) }
+    fun dismissEffort() = form.update { it.copy(effortDraft = null) }
 
-    fun selectEffort(points: Int) {
-        if (points in Effort.POINTS && !form.value.submitting) form.update {
-            it.copy(
-                effortDraft = points,
-                removingEffort = false,
-                failed = false
-            )
-        }
-    }
+    fun selectEffort(points: Int) = updateEffort { it.select(points) }
 
-    fun clearEffort() {
-        if (!form.value.submitting) form.update { it.copy(removingEffort = true, failed = false) }
-    }
+    fun clearEffort() = updateEffort { it.remove() }
 
     fun saveEffort() {
         val state = uiState.value
-        if (!state.editingEffort || !state.canSaveEffort) return
-        val effort = Effort(state.effortDraft)
+        val effort = state.effortDraft?.takeIf { state.canSaveEffort } ?: return
+        val saved = effort.toEffort()
         if (isNew) {
-            draft.update { if (state.removingEffort) it.without(ModuleType.EFFORT) else it.with(effort) }
-            form.update { it.copy(editingEffort = false) }
+            draft.update { if (saved == null) it.without(ModuleType.EFFORT) else it.with(saved) }
+            form.update { it.copy(effortDraft = null) }
             return
         }
-        submit(onSuccess = { form.update { it.copy(editingEffort = false) } }) {
-            if (state.removingEffort) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
-            else items.setModule(spaceId, itemId, effort)
+        submit(onSuccess = { form.update { it.copy(effortDraft = null) } }) {
+            if (saved == null) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
+            else items.setModule(spaceId, itemId, saved)
         }
     }
 
@@ -275,84 +275,40 @@ class ItemViewModel(
 
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
-        if (uiState.value.canSubmit && uiState.value.showsReminder) {
-            val reminder = uiState.value.reminder ?: Reminder(emptyList())
-            form.update {
-                it.copy(
-                    editingReminder = true,
-                    reminderDraft = reminder,
-                    addingReminder = false,
-                    failed = false
-                )
-            }
+        val state = uiState.value
+        if (state.canSubmit && state.showsReminder) {
+            form.update { it.copy(reminderDraft = ReminderDraft.of(state.reminder), failed = false) }
         }
     }
 
-    fun dismissReminder() {
-        form.update {
-            it.copy(
-                editingReminder = false,
-                reminderDraft = Reminder(emptyList()),
-                addingReminder = false,
-                customReminder = CustomDuration()
-            )
-        }
-    }
+    fun dismissReminder() = form.update { it.copy(reminderDraft = null) }
 
-    fun openAddReminder() = form.update { it.copy(addingReminder = true, customReminder = CustomDuration(), failed = false) }
+    fun openAddReminder() = updateReminder { it.startAdding() }
 
-    fun closeAddReminder() = form.update { it.copy(addingReminder = false) }
+    fun closeAddReminder() = form.update { it.copy(reminderDraft = it.reminderDraft?.stopAdding()) }
 
     /** Adds the moment to the list, which the sheet then shows again. */
-    fun addReminderOffset(offset: Duration) {
-        if (!uiState.value.canSaveReminder) return
-        form.update { it.copy(addingReminder = false) }
-        setReminderOffsets(uiState.value.reminderOffsets + offset)
-    }
+    fun addReminderOffset(offset: Duration) = updateReminder { it.withOffset(offset) }
 
     /** Takes a moment off the draft list; Save confirms its removal. */
-    fun removeReminderOffset(offset: Duration) = setReminderOffsets(uiState.value.reminderOffsets - offset)
+    fun removeReminderOffset(offset: Duration) = updateReminder { it.withoutOffset(offset) }
 
-    fun onCustomReminderAmountChange(amount: Int) = updateCustomReminder { it.copy(amount = amount) }
+    fun onCustomReminderAmountChange(amount: Int) = updateReminder { it.withCustomAmount(amount) }
 
-    fun selectCustomReminderUnit(unit: DurationUnit) = updateCustomReminder { it.copy(unit = unit) }
+    fun selectCustomReminderUnit(unit: DurationUnit) = updateReminder { it.withCustomUnit(unit) }
 
     /** Adds the moment on the wheels. */
-    fun addCustomReminder() = form.value.customReminder.length?.let(::addReminderOffset)
+    fun addCustomReminder() = form.value.reminderDraft?.custom?.length?.let(::addReminderOffset)
 
-    /** Changes only the sheet's draft. */
-    private fun setReminderOffsets(offsets: List<Duration>) {
-        if (!uiState.value.canSaveReminder) return
-        form.update {
-            it.copy(
-                reminderDraft = it.reminderDraft.copy(offsets = offsets.distinct().sorted()),
-                failed = false
-            )
-        }
-    }
-
-    fun selectReminderRepeat(repeat: ReminderRepeat?) {
-        if (!uiState.value.canSaveReminder) return
-        form.update { it.copy(reminderDraft = it.reminderDraft.copy(repeat = repeat), failed = false) }
-    }
+    fun selectReminderRepeat(repeat: ReminderRepeat?) = updateReminder { it.withRepeat(repeat) }
 
     fun saveReminder() {
-        if (!uiState.value.canSaveReminder) return
-        val value = form.value.reminderDraft
-        val reminder = value.takeIf { it.offsets.isNotEmpty() || it.repeat != null }
-        val previous = uiState.value.reminder
-        val hadReminders = previous != null && (previous.offsets.isNotEmpty() || previous.repeat != null)
-        val first = !hadReminders && reminder != null
+        val state = uiState.value
+        if (!state.canEditReminder) return
+        val reminder = form.value.reminderDraft?.toReminder()
+        val first = state.reminder?.isSet != true && reminder != null
         val success = {
-            form.update {
-                it.copy(
-                    editingReminder = false,
-                    addingReminder = false,
-                    reminderDraft = Reminder(emptyList()),
-                    customReminder = CustomDuration(),
-                    askNotifications = it.askNotifications || first
-                )
-            }; Unit
+            form.update { it.copy(reminderDraft = null, askNotifications = it.askNotifications || first) }
         }
         if (isNew) {
             edit(
@@ -378,57 +334,34 @@ class ItemViewModel(
 
     /** Gives the item to a member too, or takes it off them. Only space members can be picked. */
     fun toggleAssignee(memberId: String) {
-        val current = uiState.value
-        if (memberId !in current.memberNames) return
-        if (!current.assignsOthers && memberId != current.currentUserId) return
-        current.rotation?.let { return addToRotation(it, memberId) }
-        val picked = current.assigneeIds
-        val next = if (memberId in picked) picked - memberId else picked + memberId
-        setAssignment(if (next.isEmpty()) null else Assignment.ToMembers(next))
+        val state = uiState.value
+        if (memberId !in state.memberNames) return
+        if (!state.assignsOthers && memberId != state.currentUserId) return
+        state.assignment.toggled(memberId)?.let { setAssignment(it.assignment) }
     }
 
-    /**
-     * Makes the members take turns, or has them stop: the one whose turn it is keeps the item. A rotation starts on the
-     * members who have it, or on everyone when fewer than two do, with the first of them having the turn.
-     */
+    /** Makes the members take turns, or has them stop. */
     fun toggleRotation() {
         val state = uiState.value
         if (!state.assignsOthers) return
-        val rotating = state.rotation
-        if (rotating != null) {
-            setAssignment(Assignment.ToMembers(rotating.assigneeIds))
-            return
-        }
-        val everyone = state.memberFaces.map { it.id }
-        val picked = everyone.filter { it in state.assigneeIds }
-        val order = if (picked.size >= 2) picked else listOfNotNull(picked.firstOrNull()) + everyone.filter { it !in picked }
-        if (order.size < 2) return
-        setAssignment(Assignment.Rotation(order, order.first()))
+        state.assignment.rotated(state.memberFaces.map { it.id })?.let { setAssignment(it.assignment) }
     }
 
     /** Gives [memberId], who is in the rotation, the turn now. */
     fun giveTurn(memberId: String) {
         val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
-        if (memberId in rotation.order && memberId != rotation.current) setAssignment(rotation.copy(current = memberId))
+        rotation.withTurn(memberId)?.let { setAssignment(it.assignment) }
     }
 
     /** Moves [memberId] one place earlier in the order, or one later when [later]. */
     fun moveInRotation(memberId: String, later: Boolean) {
         val rotation = uiState.value.rotation?.takeIf { uiState.value.assignsOthers } ?: return
-        val from = rotation.order.indexOf(memberId)
-        val to = if (later) from + 1 else from - 1
-        if (from < 0 || to !in rotation.order.indices) return
-        val order = rotation.order.toMutableList().also { it[from] = it[to]; it[to] = memberId }
-        setAssignment(rotation.copy(order = order))
-    }
-
-    private fun addToRotation(rotation: Assignment.Rotation, memberId: String) {
-        if (memberId !in rotation.order) setAssignment(rotation.copy(order = rotation.order + memberId))
+        rotation.moved(memberId, later)?.let { setAssignment(it.assignment) }
     }
 
     /** Makes the item anyone's, or nobody's if it already was. */
     fun toggleAnyone() {
-        if (uiState.value.assignsOthers) setAssignment(if (uiState.value.isAnyones) null else Assignment.Anyone)
+        if (uiState.value.assignsOthers) setAssignment(uiState.value.assignment.anyones().assignment)
     }
 
     private fun setAssignment(assignment: Assignment?) = edit(
@@ -447,14 +380,14 @@ class ItemViewModel(
         val today = today()
         val state = uiState.value
         val schedule = state.schedule ?: Schedule(date = today)
-        form.update { it.copy(scheduleEditor = ScheduleEditor.of(schedule, state.recurrence, today), failed = false) }
+        form.update { it.copy(scheduleDraft = ScheduleDraft.of(schedule, state.recurrence, today), failed = false) }
     }
 
     /** Takes the date off the item, and with it the reminder and the repeat that need one. */
     fun removeSchedule() {
         val hasReminder = uiState.value.reminder != null
         val hasRecurrence = uiState.value.recurrence != null
-        form.update { it.copy(scheduleEditor = null) }
+        form.update { it.copy(scheduleDraft = null) }
         edit(local = { it.without(ModuleType.REMINDER).without(ModuleType.RECURRENCE).without(ModuleType.SCHEDULE) }) {
             if (hasReminder) items.removeModule(spaceId, itemId, ModuleType.REMINDER)
             if (hasRecurrence) items.removeModule(spaceId, itemId, ModuleType.RECURRENCE)
@@ -462,59 +395,52 @@ class ItemViewModel(
         }
     }
 
-    fun dismissScheduleEditor() = form.update { it.copy(scheduleEditor = null) }
+    fun dismissScheduleEditor() = form.update { it.copy(scheduleDraft = null) }
 
-    fun setScheduleWindow(window: Boolean) = updateEditor { it.copy(window = window) }
+    fun setScheduleWindow(window: Boolean) = updateSchedule { it.withWindow(window) }
 
-    fun pickScheduleDate(which: ScheduleDate) = updateEditor { it.copy(picking = which) }
+    fun pickScheduleDate(which: ScheduleDate) = updateSchedule { it.pickingDate(which) }
 
-    fun dismissScheduleDatePicker() = updateEditor { it.copy(picking = null) }
+    fun dismissScheduleDatePicker() = updateSchedule { it.closeDatePicker() }
 
-    fun pickScheduleTime() = updateEditor { it.copy(pickingTime = true) }
+    fun pickScheduleTime() = updateSchedule { it.openTimePicker() }
 
-    fun dismissScheduleTimePicker() = updateEditor { it.copy(pickingTime = false) }
+    fun dismissScheduleTimePicker() = updateSchedule { it.closeTimePicker() }
 
-    fun onScheduleTimePicked(hour: Int, minute: Int) = updateEditor {
-        it.copy(time = "${hour.twoDigits()}:${minute.twoDigits()}", pickingTime = false)
-    }
+    fun onScheduleTimePicked(hour: Int, minute: Int) = updateSchedule { it.withTime(hour, minute) }
 
-    /** Leaves the item without a time, so it is due at any point of its day. */
-    fun clearScheduleTime() = updateEditor { it.copy(time = "", pickingTime = false) }
+    fun clearScheduleTime() = updateSchedule { it.withoutTime() }
 
-    fun openRepeat() = updateEditor { it.copy(editingRepeat = true) }
+    fun openRepeat() = updateSchedule { it.openRepeat() }
 
-    fun closeRepeat() = updateEditor { it.copy(editingRepeat = false) }
+    fun closeRepeat() = updateSchedule { it.closeRepeat() }
 
-    /** Repeats in one of the usual ways, or not at all, and goes back to the schedule. */
-    fun pickRepeat(recurrence: Recurrence?) = updateEditor { it.withRecurrence(recurrence).copy(editingRepeat = false) }
+    fun pickRepeat(recurrence: Recurrence?) = updateSchedule { it.pickedRepeat(recurrence) }
 
-    /** Opens the wheels, on weeks when it does not repeat yet. */
-    fun openCustomRepeat() = updateEditor { it.copy(customRepeat = true, repeat = it.repeat ?: RepeatUnit.WEEKS) }
+    fun openCustomRepeat() = updateSchedule { it.openCustomRepeat() }
 
-    fun closeCustomRepeat() = updateEditor { it.copy(customRepeat = false) }
+    fun closeCustomRepeat() = updateSchedule { it.closeCustomRepeat() }
 
-    /** Keeps the repeat on the wheels and goes back to the schedule. */
-    fun finishCustomRepeat() = updateEditor { it.copy(customRepeat = false, editingRepeat = false) }
+    fun finishCustomRepeat() = updateSchedule { it.finishCustomRepeat() }
 
-    fun selectRepeatUnit(unit: RepeatUnit) = updateEditor { it.copy(repeat = unit) }
+    fun selectRepeatUnit(unit: RepeatUnit) = updateSchedule { it.withRepeatUnit(unit) }
 
-    fun onRepeatEveryChange(every: Int) = updateEditor { it.copy(repeatEvery = every.coerceAtLeast(1)) }
+    fun onRepeatEveryChange(every: Int) = updateSchedule { it.withRepeatEvery(every) }
 
-    fun toggleRepeatWeekday(day: DayOfWeek) = updateEditor { it.withWeekdayToggled(day) }
+    fun toggleRepeatWeekday(day: DayOfWeek) = updateSchedule { it.withWeekdayToggled(day) }
 
-    /** Repeats for good, with no last day, and leaves the calendar. */
-    fun clearRepeatUntil() = updateEditor { it.copy(repeatUntil = null, picking = null) }
+    fun clearRepeatUntil() = updateSchedule { it.withoutRepeatUntil() }
 
-    fun onDurationHoursChange(hours: Int) = updateEditor { it.copy(durationHours = hours) }
+    fun onDurationHoursChange(hours: Int) = updateSchedule { it.withDurationHours(hours) }
 
-    fun onDurationMinutesChange(minutes: Int) = updateEditor { it.copy(durationMinutes = minutes) }
+    fun onDurationMinutesChange(minutes: Int) = updateSchedule { it.withDurationMinutes(minutes) }
 
-    fun onScheduleDatePicked(day: LocalDate) = updateEditor { it.withPicked(day) }
+    fun onScheduleDatePicked(day: LocalDate) = updateSchedule { it.withPicked(day) }
 
     /** Keeps the edited schedule and its repeat and closes the editor; a failure keeps it open with what was typed. */
     fun saveSchedule() {
         if (!uiState.value.canSaveSchedule) return
-        val editor = form.value.scheduleEditor ?: return
+        val editor = form.value.scheduleDraft ?: return
         val schedule = editor.schedule ?: return
         val recurrence = editor.recurrence
         val hadRecurrence = uiState.value.recurrence != null
@@ -522,7 +448,7 @@ class ItemViewModel(
             local = { modules ->
                 modules.with(schedule).let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
             },
-            onSuccess = { form.update { it.copy(scheduleEditor = null) } },
+            onSuccess = { form.update { it.copy(scheduleDraft = null) } },
         ) {
             items.setModule(spaceId, itemId, schedule)
             if (recurrence != null) {
@@ -536,42 +462,37 @@ class ItemViewModel(
     fun editChecklistEntry(entryId: String) {
         if (!uiState.value.canEdit) return
         val entry = entries().firstOrNull { it.id == entryId } ?: return
-        form.update { it.copy(checklistEditor = ChecklistEditor.of(entry), failed = false) }
+        form.update { it.copy(checklistDraft = it.checklistDraft.edit(entry), failed = false) }
     }
 
-    fun dismissChecklistEditor() = form.update { it.copy(checklistEditor = null) }
+    fun dismissChecklistEditor() = updateChecklist(clearsFailure = false) { it.closeEntry() }
 
-    fun onChecklistTextChange(text: String) = updateChecklistEditor { it.copy(text = text) }
+    fun onChecklistTextChange(text: String) = updateChecklist { it.withText(text) }
 
-    fun onChecklistQuantityChange(quantity: String) = updateChecklistEditor { it.copy(quantity = quantity) }
+    fun onChecklistQuantityChange(quantity: String) = updateChecklist { it.withQuantity(quantity) }
 
     fun saveChecklistEntry() {
         if (!uiState.value.canSaveChecklist) return
-        val editor = form.value.checklistEditor ?: return
-        if (entries().none { it.id == editor.entryId }) return
-        val text = editor.text.trim()
+        val editing = form.value.checklistDraft.editing ?: return
+        if (entries().none { it.id == editing.entryId }) return
         edit(
-            local = { modules ->
-                modules.withEntries { all ->
-                    all.map { if (it.id == editor.entryId) it.copy(text = text, quantity = editor.quantityValue) else it }
-                }
-            },
-            onSuccess = { form.update { it.copy(checklistEditor = null) } },
-        ) { items.updateEntry(spaceId, itemId, editor.entryId, text, editor.quantityValue) }
+            local = { modules -> modules.withEntries { it.edited(editing) } },
+            onSuccess = { updateChecklist(clearsFailure = false) { it.closeEntry() } },
+        ) { items.updateEntry(spaceId, itemId, editing.entryId, editing.text.trim(), editing.quantityValue) }
     }
 
-    fun onNewEntryChange(text: String) = form.update { it.copy(newEntry = text, failed = false) }
+    fun onNewEntryChange(text: String) = updateChecklist { it.withNewEntry(text) }
 
     /** Adds what was typed and clears the field at once, ready for the next one. A failure puts the text back. */
     fun addNewEntry() {
         if (!uiState.value.canAddEntry) return
-        val text = form.value.newEntry.trim()
+        val text = form.value.checklistDraft.newEntry.trim()
         val order = entries().nextOrder()
-        form.update { it.copy(newEntry = "") }
+        updateChecklist(clearsFailure = false) { it.withoutNewEntry() }
         edit(
             allowed = uiState.value.does,
-            local = { modules -> modules.withEntries { it + ChecklistEntry("entry-$order", text, order = order) } },
-            onFailure = { form.update { it.copy(newEntry = it.newEntry.ifEmpty { text }) } },
+            local = { modules -> modules.withEntries { it.added(text, order) } },
+            onFailure = { updateChecklist(clearsFailure = false) { it.restoringNewEntry(text) } },
         ) {
             items.addEntry(spaceId, itemId, text, null, order)
             if (uiState.value.isDone) items.reopen(spaceId, itemId)
@@ -579,14 +500,14 @@ class ItemViewModel(
     }
 
     fun removeChecklistEntry() {
-        val entryId = form.value.checklistEditor?.entryId ?: return
+        val entryId = form.value.checklistDraft.editing?.entryId ?: return
         if (entries().none { it.id == entryId }) return
         edit(
-            local = { modules -> modules.withEntries { all -> all.filterNot { it.id == entryId } } },
-            onSuccess = { form.update { it.copy(checklistEditor = null) } },
+            local = { modules -> modules.withEntries { it.without(entryId) } },
+            onSuccess = { updateChecklist(clearsFailure = false) { it.closeEntry() } },
         ) {
             items.removeEntry(spaceId, itemId, entryId)
-            settleStatus(entries().filterNot { it.id == entryId })
+            settleStatus(entries().without(entryId))
         }
     }
 
@@ -594,17 +515,14 @@ class ItemViewModel(
     fun toggleChecklistEntry(entryId: String) {
         if (!uiState.value.does) return
         val entry = entries().firstOrNull { it.id == entryId } ?: return
-        form.update { it.copy(settling = it.settling + (entryId to entry.checked)) }
+        updateChecklist(clearsFailure = false) { it.ticked(entryId, entry.checked) }
         viewModelScope.launch {
             delay(ENTRY_SETTLE)
-            form.update { it.copy(settling = it.settling - entryId) }
+            updateChecklist(clearsFailure = false) { it.settled(entryId) }
         }
-        val toggled: (List<ChecklistEntry>) -> List<ChecklistEntry> = { all ->
-            all.map { if (it.id == entryId) it.copy(checked = !entry.checked) else it }
-        }
-        edit(local = { it.withEntries(toggled) }, allowed = uiState.value.does) {
+        edit(local = { it.withEntries { all -> all.withChecked(entryId, !entry.checked) } }, allowed = uiState.value.does) {
             items.setEntryChecked(spaceId, itemId, entryId, !entry.checked)
-            settleStatus(toggled(entries()))
+            settleStatus(entries().withChecked(entryId, !entry.checked))
         }
     }
 
@@ -624,24 +542,23 @@ class ItemViewModel(
     private fun entries(): List<ChecklistEntry> =
         uiState.value.modules.filterIsInstance<Checklist>().firstOrNull()?.entries.orEmpty()
 
-    private fun ItemModules.withEntries(change: (List<ChecklistEntry>) -> List<ChecklistEntry>): ItemModules =
-        with(Checklist(change(checklist?.entries.orEmpty())))
-
-    private fun Int.twoDigits(): String = toString().padStart(2, '0')
-
-    private fun List<ChecklistEntry>.nextOrder(): Int =
-        mapIndexed { index, entry -> entry.order ?: index }.maxOrNull()?.plus(1) ?: 0
-
-    private fun updateCustomReminder(change: (CustomDuration) -> CustomDuration) = form.update {
-        it.copy(customReminder = change(it.customReminder), failed = false)
+    private fun updateEffort(change: (EffortDraft) -> EffortDraft) {
+        if (form.value.submitting) return
+        form.update { it.copy(effortDraft = it.effortDraft?.let(change), failed = false) }
     }
 
-    private fun updateChecklistEditor(change: (ChecklistEditor) -> ChecklistEditor) = form.update {
-        it.copy(checklistEditor = it.checklistEditor?.let(change), failed = false)
+    /** Changes only the sheet's draft, once it is open on something that can be changed. */
+    private fun updateReminder(change: (ReminderDraft) -> ReminderDraft) {
+        if (!uiState.value.canEditReminder) return
+        form.update { it.copy(reminderDraft = it.reminderDraft?.let(change), failed = false) }
     }
 
-    private fun updateEditor(change: (ScheduleEditor) -> ScheduleEditor) = form.update {
-        it.copy(scheduleEditor = it.scheduleEditor?.let(change), failed = false)
+    /** Typing in the checklist clears a failure, the bookkeeping of the entries ([clearsFailure] off) does not. */
+    private fun updateChecklist(clearsFailure: Boolean = true, change: (ChecklistDraft) -> ChecklistDraft) =
+        form.update { it.copy(checklistDraft = change(it.checklistDraft), failed = it.failed && !clearsFailure) }
+
+    private fun updateSchedule(change: (ScheduleDraft) -> ScheduleDraft) = form.update {
+        it.copy(scheduleDraft = it.scheduleDraft?.let(change), failed = false)
     }
 
     /**

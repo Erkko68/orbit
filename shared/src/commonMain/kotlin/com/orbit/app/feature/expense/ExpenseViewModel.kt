@@ -1,5 +1,6 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.domain.usecase.ExpenseSplit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
@@ -28,8 +29,7 @@ import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
-import com.orbit.app.domain.usecase.findReceiptMerchant
-import com.orbit.app.domain.usecase.findReceiptTotal
+import com.orbit.app.domain.usecase.readReceipt
 import com.orbit.app.domain.usecase.splitByWeights
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import kotlin.math.absoluteValue
 import kotlin.time.Clock
 
 /**
@@ -184,9 +185,10 @@ class ExpenseViewModel(
     fun dismissScan() = edit { it.copy(choosingReceipt = false) }
 
     /**
-     * The camera or the gallery answered. A photo is read on the phone, and what is found only fills in the form:
-     * the total always replaces the amount, the merchant becomes the title only while there is none, and nothing
-     * is saved until Save. Whatever goes wrong is said, and the form stays as it was to fill in by hand.
+     * The camera or the gallery answered. A photo is read on the phone (ADR 0024), and what is found only fills in the
+     * form: the total always replaces the amount, the lines replace the last scan's for review, the merchant becomes
+     * the title only while there is none, and nothing is saved until Save. Whatever goes wrong is said, and the form
+     * stays as it was to fill in by hand.
      */
     fun onReceiptPick(pick: ReceiptPick) {
         when (pick) {
@@ -205,25 +207,68 @@ class ExpenseViewModel(
         edit { it.copy(choosingReceipt = false, scanning = true, scanFailure = null) }
         viewModelScope.launch {
             val lines = attempt("Reading a receipt for $spaceId") { receipts.recognise(image) }
-            // What was typed while it read stays; the scan only replaces the amount and fills in an empty title.
+            // What was typed while it read stays; the scan only replaces the amount and the lines, and fills in an
+            // empty title.
             form.value = requireNotNull(form.value).let { current ->
                 val decimals = currencyDecimals(current.currency)
-                val total = lines.getOrNull()?.let { findReceiptTotal(it, decimals) }
-                val merchant = lines.getOrNull()?.let { findReceiptMerchant(it) }
+                val reading = lines.getOrNull()?.let { readReceipt(it, decimals) }
                 current.copy(
                     scanning = false,
                     scanFailure = when {
-                        lines.isFailure -> ReceiptScanFailure.FAILED
+                        reading == null -> ReceiptScanFailure.FAILED
                         lines.getOrThrow().isEmpty() -> ReceiptScanFailure.NO_TEXT
-                        total == null -> ReceiptScanFailure.NO_TOTAL
+                        reading.total == null -> ReceiptScanFailure.NO_TOTAL
                         else -> null
                     },
-                    title = if (current.title.isBlank() && merchant != null) merchant else current.title,
-                    amount = total?.let { moneyInput(it, current.locale, decimals) } ?: current.amount,
-                    allocationChanged = current.allocationChanged || total != null,
+                    title = reading?.merchant?.takeIf { current.title.isBlank() } ?: current.title,
+                    amount = reading?.total?.let { moneyInput(it, current.locale, decimals) } ?: current.amount,
+                    allocationChanged = current.allocationChanged || reading?.total != null,
+                    receiptLines = reading?.items?.mapIndexed { index, item ->
+                        ReceiptLine(index + 1, item.name, item.quantity, item.amount)
+                    } ?: current.receiptLines,
+                    lineDraft = null,
                 )
             }
         }
+    }
+
+    /** A line of the receipt opens in its sheet, to change or remove it. A discount shows what it takes off. */
+    fun openReceiptLine(id: Int) = edit { state ->
+        val line = state.receiptLines.firstOrNull { it.id == id } ?: return@edit state
+        val amount = moneyInput(line.amount.absoluteValue, state.locale, currencyDecimals(state.currency))
+        state.copy(lineDraft = ReceiptLineDraft(id, line.name, amount))
+    }
+
+    /** A line the scan missed, added by hand. */
+    fun addReceiptLine() = edit { it.copy(lineDraft = ReceiptLineDraft()) }
+    fun onLineNameChange(value: String) = edit { it.copy(lineDraft = it.lineDraft?.copy(name = value)) }
+    fun onLineAmountChange(value: String) = edit {
+        if (isMoneyInput(value)) it.copy(lineDraft = it.lineDraft?.copy(amount = value)) else it
+    }
+
+    fun dismissReceiptLine() = edit { it.copy(lineDraft = null) }
+
+    /**
+     * The sheet's line replaces the one it opened, keeping its quantity and whether it is a discount, or joins the end
+     * as one of one.
+     */
+    fun saveReceiptLine() = edit { state ->
+        val draft = state.lineDraft
+        val amount = state.lineDraftCents
+        if (draft == null || amount == null || !state.canSaveLine) return@edit state
+        val name = draft.name.trim()
+        val lines = if (draft.id == null) {
+            state.receiptLines + ReceiptLine((state.receiptLines.maxOfOrNull { it.id } ?: 0) + 1, name, 1, amount)
+        } else {
+            state.receiptLines.map {
+                if (it.id == draft.id) it.copy(name = name, amount = if (it.amount < 0) -amount else amount) else it
+            }
+        }
+        state.copy(receiptLines = lines, lineDraft = null)
+    }
+
+    fun removeReceiptLine() = edit { state ->
+        state.copy(receiptLines = state.receiptLines.filterNot { it.id == state.lineDraft?.id }, lineDraft = null)
     }
 
     /**

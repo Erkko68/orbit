@@ -45,9 +45,6 @@ internal data class AnswerDocument(
 @Serializable
 internal data class InterviewMemberDocument(val name: String)
 
-@Serializable
-internal data class InterviewReply(val result: StepDocument? = null, val error: ErrorDocument? = null)
-
 /** A question, or a plan once the server has one (#66), read proposal by proposal (`planOf`). */
 @Serializable
 internal data class StepDocument(

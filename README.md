@@ -14,7 +14,7 @@ Orbit organises a group that shares responsibilities (flatmates, a family, a tri
 - **Items.** One form for every task, chore or list: who has it, when (with a time, a window or a repeat), a reminder, a description, a checklist and its history. Ticking it finishes it for everyone; a repeating one moves to its next date.
 - **Tasks and Calendar.** "Your turn" shows what is yours next; overdue items stand out; the calendar shows the month and a list by day.
 - **Expenses.** Who paid, split equally, by percentage, by weight or by amount; balances work out who owes whom and how to settle up in the fewest payments.
-- **Assistant.** A short interview, typed or dictated, proposes a plan for the space. Nothing it proposes is saved until a member confirms it, and everything it does can also be done by hand.
+- **Assistant.** A short interview, typed or dictated, or one line of quick add, proposes a plan for the space. Nothing it proposes is saved until a member confirms it, and everything it does can also be done by hand.
 - **Account.** Email or Google sign-in, either way into the same account, a forgotten password reset by email, and account deletion.
 
 ## Getting started
@@ -28,9 +28,11 @@ You need **JDK 17+**, **Android Studio** or **IntelliJ IDEA** with the Kotlin Mu
 | Run the app's tests | `./gradlew :shared:testAndroidHostTest :shared:iosSimulatorArm64Test` |
 | Check what CI checks | `./gradlew :androidApp:assembleDebug :shared:compileKotlinIosSimulatorArm64` |
 | Test the Firestore rules | From `firebase/`: `npm ci`, then `npx firebase emulators:exec --only firestore "npm test"` |
-| Test the assistant server | From `server/`: `pip install -r requirements-dev.txt`, then `pytest` |
+| Test the assistant server | From `server/`: `python3 -m venv .venv && source .venv/bin/activate`, `pip install --require-hashes -r requirements.txt`, `pip install -r requirements-dev.txt`, then `pytest --cov` |
 
 **The assistant** needs its own server ([ADR 0007](docs/adr/0007-assistant-on-our-own-server.md)). From `server/`, put `FIREBASE_API_KEY=…` in a `.env` file, run `docker compose up -d --build`, then once `docker compose exec ollama ollama pull gemma4:e4b`, and put HTTPS in front of port 8080. The app calls `ASSISTANT_SERVER_URL` in `ServerAssistantRepository.kt`, set to `https://orbit.biri.es` (the Cloudflare tunnel to our server); change it there if the address moves. Without it, everything but the assistant works, and its manual path always does.
+
+Pushes to other members' phones need `FCM_SERVICE_ACCOUNT` in the same `.env` ([Assistant server](docs/backend/assistant-server.md#configuration)); without it reminders still work locally.
 
 **Google sign-in on Android** needs your debug key's SHA-1 added to the Firebase Android app; without it, the sign-in fails with `NoCredentialException`.
 
@@ -59,8 +61,9 @@ A change usually goes UI → `ViewModel` → repository interface in `domain/` �
 ## Documentation
 
 - [Product overview](docs/product/overview.md): what Orbit does, its principles, the scope by sprint and a glossary.
-- [Architecture](docs/architecture/overview.md), then [State and ViewModels](docs/architecture/state-and-viewmodels.md), [Offline and sync](docs/architecture/offline-and-sync.md), [Authentication](docs/architecture/authentication.md) and the [Design system](docs/architecture/design-system.md).
+- [Architecture](docs/architecture/overview.md), [How the features work](docs/architecture/features.md), then [State and ViewModels](docs/architecture/state-and-viewmodels.md), [Offline and sync](docs/architecture/offline-and-sync.md), [Authentication](docs/architecture/authentication.md) and the [Design system](docs/architecture/design-system.md).
 - [Firestore schema](docs/data/firestore-schema.md) and [Security rules and roles](docs/data/security-rules.md).
+- [Assistant server](docs/backend/assistant-server.md): its endpoints, quota, kill switch and push.
 - [Decision records](docs/adr/README.md): why things are the way they are.
 - [Workflow](docs/process/workflow.md), [Testing](docs/process/testing.md) and [Builds and deployment](docs/process/builds-and-deployment.md).
 

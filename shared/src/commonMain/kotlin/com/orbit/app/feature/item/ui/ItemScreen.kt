@@ -33,7 +33,7 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
@@ -150,8 +150,8 @@ fun ItemScreen(
         collapsingTopBar = true,
         list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense) },
     )
-    state.scheduleEditor?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
-    state.checklistEditor?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
+    state.scheduleDraft?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
+    state.checklistDraft.editing?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
     if (state.pickingMember) AssigneeSheet(state, viewModel)
     if (state.editingReminder) ReminderSheet(state, viewModel)
     if (state.editingEffort) EffortSheet(state, viewModel)
@@ -384,7 +384,7 @@ private fun LazyListScope.checklist(state: ItemUiState, viewModel: ItemViewModel
             EntryRow(row, viewModel)
         } else {
             OrbitAddRow(
-                value = state.newEntry,
+                value = state.checklistDraft.newEntry,
                 onValueChange = viewModel::onNewEntryChange,
                 placeholder = stringResource(Res.string.list_add_entry),
                 onAdd = viewModel::addNewEntry,

@@ -23,7 +23,8 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.feature.item.DurationUnit
+import com.orbit.app.feature.item.reminder.CustomDuration
+import com.orbit.app.feature.item.reminder.DurationUnit
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import orbit.shared.generated.resources.Res
@@ -40,9 +41,6 @@ import orbit.shared.generated.resources.item_add_reminder
 import orbit.shared.generated.resources.reminder_add
 import orbit.shared.generated.resources.reminder_remove
 import orbit.shared.generated.resources.reminder_repeat
-import orbit.shared.generated.resources.reminder_repeat_none
-import orbit.shared.generated.resources.reminder_repeat_hourly
-import orbit.shared.generated.resources.reminder_repeat_daily
 import orbit.shared.generated.resources.reminder_repeat_help
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -64,7 +62,7 @@ internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
         onBack = if (state.addingReminder) viewModel::closeAddReminder else null,
         confirmText = if (state.addingReminder) null else stringResource(Res.string.schedule_save),
         onConfirm = viewModel::saveReminder,
-        confirmEnabled = state.canSaveReminder,
+        confirmEnabled = state.canEditReminder,
     ) {
         OrbitSheetPages(state.addingReminder) { adding ->
             if (adding) AddReminderPage(state, viewModel) else ReminderList(state, viewModel)
@@ -110,13 +108,7 @@ private fun ReminderList(state: ItemUiState, viewModel: ItemViewModel) {
         modifier = Modifier.fillMaxWidth()
     ) { repeat ->
         OrbitChoiceRow(
-            title = stringResource(
-                when (repeat) {
-                    null -> Res.string.reminder_repeat_none
-                    ReminderRepeat.HOURLY -> Res.string.reminder_repeat_hourly
-                    ReminderRepeat.DAILY -> Res.string.reminder_repeat_daily
-                }
-            ),
+            title = reminderRepeatLabel(repeat),
             checked = state.reminderRepeat == repeat,
             onClick = { viewModel.selectReminderRepeat(repeat) },
             enabled = state.canSubmit,
@@ -139,7 +131,7 @@ private fun AddReminderPage(state: ItemUiState, viewModel: ItemViewModel) {
             )
         }
     }
-    val custom = state.customReminder
+    val custom = state.reminderDraft?.custom ?: CustomDuration()
     OrbitSectionHeader(stringResource(Res.string.duration_custom))
     OrbitGroup(listOf(ADD), key = { it }, modifier = Modifier.fillMaxWidth()) {
         OrbitGroupRow(Modifier.fillMaxWidth()) {

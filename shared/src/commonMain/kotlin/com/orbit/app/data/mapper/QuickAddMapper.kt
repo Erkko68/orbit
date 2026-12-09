@@ -1,9 +1,7 @@
 package com.orbit.app.data.mapper
 
-import com.orbit.app.domain.model.AssistantError
-import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.NewItem
-import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.Json
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -28,14 +26,5 @@ internal fun quickAddRequest(text: String, context: InterviewContext): String = 
  * means the server is not answering. [members] are the uids the request names, in the order of their handles (`m1`,
  * the user, first).
  */
-internal fun quickAddItems(body: String, members: List<String>): List<NewItem> {
-    val reply = try {
-        json.decodeFromString(QuickAddReply.serializer(), body)
-    } catch (e: SerializationException) {
-        throw AssistantException(AssistantError.UNAVAILABLE, e)
-    } catch (e: IllegalArgumentException) {
-        throw AssistantException(AssistantError.UNAVAILABLE, e)
-    }
-    reply.error?.let { throw refusal(it) }
-    return quickAddOf(reply.result ?: throw AssistantException(AssistantError.UNAVAILABLE), members)
-}
+internal fun quickAddItems(body: String, members: List<String>): List<NewItem> =
+    quickAddOf(callableResult(body, JsonObject.serializer()), members)

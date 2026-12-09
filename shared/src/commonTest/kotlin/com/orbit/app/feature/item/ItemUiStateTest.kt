@@ -1,6 +1,7 @@
 package com.orbit.app.feature.item
 
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.ChecklistEntry
@@ -80,7 +81,7 @@ class ItemUiStateTest {
     @Test
     fun anEntryJustTickedKeepsItsPlaceButCountsAsTicked() {
         val entries = listOf(ChecklistEntry("a", "Milk", checked = true), ChecklistEntry("b", "Bread"))
-        val state = ItemUiState(modules = listOf(Checklist(entries)), settling = mapOf("a" to false))
+        val state = ItemUiState(modules = listOf(Checklist(entries)), checklistDraft = ChecklistDraft(settling = mapOf("a" to false)))
 
         assertEquals(listOf("a", "b"), state.shownEntries.map { it.id })
         assertEquals(1, state.checkedCount)

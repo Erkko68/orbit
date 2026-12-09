@@ -584,6 +584,18 @@
     <string name="expense_scan_no_text">Nessun testo trovato nella foto. Riprova con lo scontrino piatto e ben illuminato, oppure scrivi l’importo.</string>
     <string name="expense_scan_no_total">La foto è stata letta, ma non c’è il totale. Scrivi l’importo.</string>
     <string name="expense_scan_failed">Impossibile leggere la foto. Riprova o scrivi l’importo.</string>
+    <string name="expense_receipt_lines">Sullo scontrino</string>
+    <string name="expense_receipt_lines_total">Le righe sommano %1$s</string>
+    <string name="expense_receipt_line_quantity">Quantità: %1$d</string>
+    <string name="expense_receipt_add_line">Aggiungi una riga</string>
+    <string name="expense_receipt_add_line_hint">Qualcosa che la foto non ha letto</string>
+    <string name="expense_receipt_to_check">Da controllare</string>
+    <string name="expense_receipt_missing">Non è nelle righe. Controllale con lo scontrino.</string>
+    <string name="expense_receipt_over">Le righe superano l’importo. Controllale con lo scontrino.</string>
+    <string name="expense_receipt_line">Riga</string>
+    <string name="expense_receipt_line_name">Cosa è stato comprato</string>
+    <string name="expense_receipt_line_remove">Rimuovi la riga</string>
+    <string name="expense_receipt_line_done">Fatto</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Aggiungi come spesa</string>
     <!-- Plan review board (#75) -->

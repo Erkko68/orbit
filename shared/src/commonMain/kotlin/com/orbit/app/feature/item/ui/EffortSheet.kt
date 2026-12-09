@@ -41,7 +41,7 @@ internal fun EffortSheet(state: ItemUiState, viewModel: ItemViewModel) {
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectEffort(points) }) {
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 OrbitCheck(
-                    !state.removingEffort && state.effortDraft == points,
+                    state.effortDraft?.let { !it.removing && it.points == points } == true,
                     { viewModel.selectEffort(points) }, label, compact = true,
                 )
             }
@@ -49,7 +49,7 @@ internal fun EffortSheet(state: ItemUiState, viewModel: ItemViewModel) {
         if (state.effort != null) {
             OrbitTonalButton(
                 stringResource(Res.string.effort_remove), viewModel::clearEffort,
-                Modifier.fillMaxWidth(), enabled = state.canSubmit && !state.removingEffort,
+                Modifier.fillMaxWidth(), enabled = state.canSubmit && state.effortDraft?.removing == false,
             )
         }
         if (state.failed) OrbitErrorText(stringResource(Res.string.item_action_failed))

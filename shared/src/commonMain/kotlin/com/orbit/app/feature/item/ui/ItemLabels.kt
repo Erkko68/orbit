@@ -6,6 +6,7 @@ import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import orbit.shared.generated.resources.reminder_repeat_hourly
+import orbit.shared.generated.resources.reminder_repeat_none
 import orbit.shared.generated.resources.reminder_repeat_daily
 import orbit.shared.generated.resources.reminder_summary
 import com.orbit.app.domain.model.Schedule
@@ -104,26 +105,30 @@ internal fun itemReminderLabel(offset: Duration): String =
         stringResource(Res.string.module_reminder_before, itemDurationLabel(offset))
     }
 
-/** What the header says about a reminder: when, how many moments it has, or nothing without one, where the bell is crossed out. */
+/** What a reminder repeats as, or that it does not ([repeat] is null). */
+@Composable
+internal fun reminderRepeatLabel(repeat: ReminderRepeat?): String = stringResource(
+    when (repeat) {
+        null -> Res.string.reminder_repeat_none
+        ReminderRepeat.HOURLY -> Res.string.reminder_repeat_hourly
+        ReminderRepeat.DAILY -> Res.string.reminder_repeat_daily
+    },
+)
+
+/** What the header says about a reminder: when, how many moments it has, and its repeat, or nothing without one, where the bell is crossed out. */
 @Composable
 internal fun itemReminderSummary(reminder: Reminder?): String? {
     val offsets = reminder?.offsets.orEmpty()
-    val repeating = reminder?.repeat?.let {
-        stringResource(if (it == ReminderRepeat.HOURLY) Res.string.reminder_repeat_hourly else Res.string.reminder_repeat_daily)
-    }
-    if (repeating != null) return if (offsets.isEmpty()) repeating
-    else stringResource(
-        Res.string.reminder_summary,
-        if (offsets.size == 1) itemReminderLabel(offsets.single()) else stringResource(
-            Res.string.item_reminders_count,
-            offsets.size
-        ),
-        repeating,
-    )
-    return when (offsets.size) {
+    val moments = when (offsets.size) {
         0 -> null
         1 -> itemReminderLabel(offsets.single())
         else -> stringResource(Res.string.item_reminders_count, offsets.size)
+    }
+    val repeating = reminder?.repeat?.let { reminderRepeatLabel(it) }
+    return when {
+        moments == null -> repeating
+        repeating == null -> moments
+        else -> stringResource(Res.string.reminder_summary, moments, repeating)
     }
 }
 

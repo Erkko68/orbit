@@ -99,11 +99,8 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.CREATE, ActivityTarget.ITEM, document.id, item.title),
         )
-        push.writePushed(
-            "Item ${document.id}",
-            spaceId,
-            listOf(assignmentPushChange(document.id, null, item.modules.assignment))
-        ) { batch.commit() }
+        val change = assignmentPushChange(document.id, null, item.modules.assignment)
+        push.writePushed("Item ${document.id}", spaceId, listOf(change)) { batch.commit() }
         return document.id
     }
 
@@ -136,10 +133,8 @@ class FirestoreItemRepository(
                 ),
             )
         }
-        push.writePushed(
-            "Deleting ${itemIds.size} items the assistant proposed",
-            spaceId,
-            itemIds.distinct().map { ItemPushChange(it) }) { batch.commit() }
+        val changes = itemIds.distinct().map { ItemPushChange(it) }
+        push.writePushed("Deleting ${itemIds.size} items the assistant proposed", spaceId, changes) { batch.commit() }
     }
 
     override suspend fun rename(spaceId: String, itemId: String, title: String) =
@@ -385,11 +380,8 @@ class FirestoreItemRepository(
         )
         val what = "A change to item $itemId"
         val change = assignmentPushChange(itemId, toItem(before)?.modules?.assignment, assignment)
-        if (pushed) push.writePushed(
-            what,
-            spaceId,
-            listOf(change)
-        ) { batch.commit() } else writeLocally(what) { batch.commit() }
+        if (pushed) push.writePushed(what, spaceId, listOf(change)) { batch.commit() }
+        else writeLocally(what) { batch.commit() }
     }
 
     private fun titleOf(document: DocumentSnapshot): String = document.field<String>("title").orEmpty()

@@ -11,6 +11,7 @@ import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewStep
+import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.deletableBy
@@ -54,22 +55,8 @@ class ServerAssistantRepository(
         val members = membersUserFirst(spaceId, me)
         val all = if (spaceId.isEmpty()) emptyList() else orNetworkError { items.observeItems(spaceId).first() }
         val removable = all.filter { it.deletableBy(me, members) }
-        val space = if (spaceId.isEmpty()) null else orNetworkError { spaces.observeSpaces().first().find { it.id == spaceId } }
-        val context = InterviewContext(
-            language = Locale.current.language,
-            today = Clock.System.todayIn(TimeZone.currentSystemDefault()),
-            newSpace = spaceId.isEmpty(),
-            spaceName = space?.name.orEmpty(),
-            memberNames = members.map { it.displayName },
-            itemTitles = all.map { it.title },
-            removable = removable,
-        )
-        val body = orNetworkError {
-            client.post("${baseUrl.trimEnd('/')}/interview") {
-                bearerAuth(token)
-                setBody(TextContent(interviewRequest(answers, context), ContentType.Application.Json))
-            }.bodyAsText()
-        }
+        val context = contextOf(spaceId, members, all, removable)
+        val body = post("interview", token, interviewRequest(answers, context))
         // The server named the members m1, m2… and the removable items i1, i2… in these orders.
         return interviewStep(body, members = members.map { it.userId }, removable = removable)
     }
@@ -78,22 +65,35 @@ class ServerAssistantRepository(
         val token = auth.idToken()
         val members = membersUserFirst(spaceId, orNetworkError { auth.session.first()?.id })
         val all = orNetworkError { items.observeItems(spaceId).first() }
-        val space = orNetworkError { spaces.observeSpaces().first().find { it.id == spaceId } }
-        val context = InterviewContext(
+        val body = post("quick-add", token, quickAddRequest(text, contextOf(spaceId, members, all)))
+        return quickAddItems(body, members = members.map { it.userId })
+    }
+
+    /** What both requests say about the space: a new one has no id, so no name. */
+    private suspend fun contextOf(
+        spaceId: String,
+        members: List<Member>,
+        all: List<Item>,
+        removable: List<Item> = emptyList(),
+    ): InterviewContext {
+        val space = if (spaceId.isEmpty()) null else orNetworkError { spaces.observeSpaces().first().find { it.id == spaceId } }
+        return InterviewContext(
             language = Locale.current.language,
             today = Clock.System.todayIn(TimeZone.currentSystemDefault()),
-            newSpace = false,
+            newSpace = spaceId.isEmpty(),
             spaceName = space?.name.orEmpty(),
             memberNames = members.map { it.displayName },
             itemTitles = all.map { it.title },
+            removable = removable,
         )
-        val body = orNetworkError {
-            client.post("${baseUrl.trimEnd('/')}/quick-add") {
-                bearerAuth(token)
-                setBody(TextContent(quickAddRequest(text, context), ContentType.Application.Json))
-            }.bodyAsText()
-        }
-        return quickAddItems(body, members = members.map { it.userId })
+    }
+
+    /** The server's reply to [json] sent to [path] as the user with [token]. */
+    private suspend fun post(path: String, token: String, json: String): String = orNetworkError {
+        client.post("${baseUrl.trimEnd('/')}/$path") {
+            bearerAuth(token)
+            setBody(TextContent(json, ContentType.Application.Json))
+        }.bodyAsText()
     }
 
     /** Stable: the others keep their order. The proposals' handles (m1, m2…) map back through this same list. */

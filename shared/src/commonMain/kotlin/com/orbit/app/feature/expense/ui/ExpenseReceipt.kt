@@ -1,0 +1,198 @@
+package com.orbit.app.feature.expense.ui
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.orbit.app.core.designsystem.component.OrbitActionRow
+import com.orbit.app.core.designsystem.component.OrbitAmountRow
+import com.orbit.app.core.designsystem.component.OrbitErrorText
+import com.orbit.app.core.designsystem.component.OrbitGroup
+import com.orbit.app.core.designsystem.component.OrbitGroupRow
+import com.orbit.app.core.designsystem.component.OrbitHeading
+import com.orbit.app.core.designsystem.component.OrbitLoadingState
+import com.orbit.app.core.designsystem.component.OrbitMoneyField
+import com.orbit.app.core.designsystem.component.OrbitSectionHeader
+import com.orbit.app.core.designsystem.component.OrbitSheet
+import com.orbit.app.core.designsystem.component.OrbitTextButton
+import com.orbit.app.core.designsystem.component.OrbitTextField
+import com.orbit.app.core.formatMoney
+import com.orbit.app.core.receipt.ReceiptImagePicker
+import com.orbit.app.feature.expense.ExpenseUiState
+import com.orbit.app.feature.expense.ExpenseViewModel
+import com.orbit.app.feature.expense.ReceiptLine
+import com.orbit.app.feature.expense.ReceiptScanFailure
+import orbit.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.absoluteValue
+
+/*
+ * The receipt part of the expense form (#78, #98): the row that scans, what went wrong, the lines read for review and
+ * the sheets that pick the photo and change a line. Everything is read on the phone (ADR 0024).
+ */
+
+/** "Scan receipt" while the form can start from a photo, the wait while it is read, and why it filled nothing in. */
+@Composable
+internal fun ReceiptScan(state: ExpenseUiState, viewModel: ExpenseViewModel) {
+    if (state.scanning) {
+        OrbitLoadingState(stringResource(Res.string.expense_scanning), Modifier.fillMaxWidth())
+    } else if (state.canScan) {
+        OrbitGroup(listOf("scan"), key = { it }, modifier = Modifier.fillMaxWidth()) {
+            OrbitActionRow(
+                title = stringResource(Res.string.expense_scan_receipt),
+                supporting = stringResource(Res.string.expense_scan_receipt_hint),
+                icon = Res.drawable.ic_wallet,
+                onClick = viewModel::scanReceipt,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    state.scanFailure?.let { OrbitErrorText(stringResource(it.message)) }
+}
+
+private val ReceiptScanFailure.message
+    get() = when (this) {
+        ReceiptScanFailure.NO_CAMERA -> Res.string.expense_scan_no_camera
+        ReceiptScanFailure.NO_TEXT -> Res.string.expense_scan_no_text
+        ReceiptScanFailure.NO_TOTAL -> Res.string.expense_scan_no_total
+        ReceiptScanFailure.FAILED -> Res.string.expense_scan_failed
+    }
+
+/** A row of the receipt's group: a line, the difference to check, or the row that adds one. */
+private sealed interface ReceiptRow {
+    data class Line(val line: ReceiptLine) : ReceiptRow
+    data class ToCheck(val difference: Long) : ReceiptRow
+    data object Add : ReceiptRow
+}
+
+/**
+ * The lines the scan read, under what they add up to: tapping one opens its sheet. A difference from the amount is a
+ * row of its own, to check against the paper; it never stops Save. Nothing shows before a scan finds a line.
+ */
+@Composable
+internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
+    if (state.receiptLines.isEmpty()) return
+    OrbitSectionHeader(
+        title = stringResource(Res.string.expense_receipt_lines),
+        modifier = Modifier.fillMaxWidth(),
+        count = stringResource(
+            Res.string.expense_receipt_lines_total, formatMoney(state.receiptLinesTotal, state.currency),
+        ),
+    )
+    val rows = state.receiptLines.map { ReceiptRow.Line(it) } +
+            listOfNotNull(state.receiptDifference?.let { ReceiptRow.ToCheck(it) }) + ReceiptRow.Add
+    val key = { row: ReceiptRow ->
+        when (row) {
+            is ReceiptRow.Line -> "line-${row.line.id}"
+            is ReceiptRow.ToCheck -> "to-check"
+            ReceiptRow.Add -> "add"
+        }
+    }
+    OrbitGroup(rows, key = key, modifier = Modifier.fillMaxWidth()) { row ->
+        when (row) {
+            is ReceiptRow.Line -> OrbitAmountRow(
+                title = row.line.name,
+                supporting = stringResource(Res.string.expense_receipt_line_quantity, row.line.quantity),
+                amount = formatMoney(row.line.amount, state.currency),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { viewModel.openReceiptLine(row.line.id) },
+            )
+
+            is ReceiptRow.ToCheck -> OrbitAmountRow(
+                title = stringResource(Res.string.expense_receipt_to_check),
+                supporting = stringResource(
+                    if (row.difference > 0) Res.string.expense_receipt_missing else Res.string.expense_receipt_over,
+                ),
+                amount = formatMoney(row.difference.absoluteValue, state.currency),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            ReceiptRow.Add -> OrbitActionRow(
+                title = stringResource(Res.string.expense_receipt_add_line),
+                supporting = stringResource(Res.string.expense_receipt_add_line_hint),
+                icon = Res.drawable.ic_add,
+                onClick = viewModel::addReceiptLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** One line to add or change: what was bought and its amount, Done to keep it, and Remove for one already there. */
+@Composable
+internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
+    val draft = state.lineDraft ?: return
+    OrbitSheet(
+        title = stringResource(
+            if (draft.id == null) Res.string.expense_receipt_add_line else Res.string.expense_receipt_line,
+        ),
+        closeDescription = stringResource(Res.string.close),
+        onDismiss = viewModel::dismissReceiptLine,
+        confirmText = stringResource(Res.string.expense_receipt_line_done),
+        onConfirm = viewModel::saveReceiptLine,
+        confirmEnabled = state.canSaveLine,
+    ) {
+        OrbitTextField(
+            value = draft.name,
+            onValueChange = viewModel::onLineNameChange,
+            placeholder = stringResource(Res.string.expense_receipt_line_name),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OrbitMoneyField(
+            value = draft.amount,
+            onValueChange = viewModel::onLineAmountChange,
+            label = stringResource(Res.string.expense_amount),
+            placeholder = state.amountPlaceholder,
+            modifier = Modifier.fillMaxWidth(),
+            isError = draft.amount.isNotEmpty() && state.lineDraftCents == null,
+            errorText = stringResource(Res.string.expense_amount_invalid),
+            prefix = state.currencyPrefix,
+            suffix = state.currencySuffix,
+        )
+        if (draft.id != null) {
+            OrbitTextButton(
+                stringResource(Res.string.expense_receipt_line_remove),
+                viewModel::removeReceiptLine,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Where the photo of a receipt comes from. */
+private enum class ReceiptSource { CAMERA, GALLERY }
+
+/**
+ * Take the photo or choose one: each is a row, and the system's own camera or picker answers. The sheet says the photo
+ * is read on the phone, because that is what someone about to photograph a receipt wants to know.
+ */
+@Composable
+internal fun ReceiptSheet(picker: ReceiptImagePicker, viewModel: ExpenseViewModel) {
+    OrbitSheet(
+        title = stringResource(Res.string.expense_scan_receipt),
+        closeDescription = stringResource(Res.string.close),
+        onDismiss = viewModel::dismissScan,
+    ) {
+        OrbitGroup(ReceiptSource.entries, key = { it.name }, Modifier.fillMaxWidth()) { source ->
+            val take = source == ReceiptSource.CAMERA
+            OrbitGroupRow(
+                Modifier.fillMaxWidth(),
+                onClick = { if (take) picker.takePhoto() else picker.chooseFromGallery() },
+            ) {
+                OrbitHeading(
+                    stringResource(if (take) Res.string.expense_scan_take_photo else Res.string.expense_scan_choose_photo),
+                    stringResource(
+                        if (take) Res.string.expense_scan_take_photo_hint else Res.string.expense_scan_choose_photo_hint,
+                    ),
+                    Modifier.weight(1f),
+                )
+            }
+        }
+        Text(
+            stringResource(Res.string.expense_scan_privacy),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
