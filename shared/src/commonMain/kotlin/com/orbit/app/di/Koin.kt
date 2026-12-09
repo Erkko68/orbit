@@ -85,6 +85,9 @@ fun initKoin(config: KoinAppDeclaration? = null) {
 /** Platform-only implementations (camera, notifications, text recognition, file paths, Google sign-in). */
 expect val platformModule: Module
 
+/** How long the app waits for the assistant's answer, in total and without data. */
+private const val ASSISTANT_TIMEOUT_MS = 180_000L
+
 val dataModule = module {
     single { Firebase.auth }
     single { Firebase.firestore }
@@ -98,8 +101,14 @@ val dataModule = module {
     singleOf(::FirestoreActivityRepository) bind ActivityRepository::class
     singleOf(::FirestoreUndoRepository) bind UndoRepository::class
     single<AssistantRepository> {
-        // A small model on a CPU can take a while to answer a question.
-        val client = HttpClient { install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
+        // A small model on a CPU can take a while to answer a question, and the server sends nothing until it has.
+        // The socket timeout too: left unset, OkHttp gives up after 10 s without data and Darwin after 60 s.
+        val client = HttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = ASSISTANT_TIMEOUT_MS
+                socketTimeoutMillis = ASSISTANT_TIMEOUT_MS
+            }
+        }
         ServerAssistantRepository(client, get(), get(), get())
     }
     single { Settings() }
