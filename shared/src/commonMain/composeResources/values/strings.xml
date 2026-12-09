@@ -567,6 +567,19 @@
     <string name="cost_remove_body">Completing the item will no longer add an expense. Expenses it already added stay.</string>
     <string name="expense_source_item">Source activity</string>
     <string name="expense_open_item">Open the activity that created this expense</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Scan receipt</string>
+    <string name="expense_scan_receipt_hint">Fill in the amount from a photo</string>
+    <string name="expense_scan_take_photo">Take a photo</string>
+    <string name="expense_scan_take_photo_hint">Use the camera</string>
+    <string name="expense_scan_choose_photo">Choose from gallery</string>
+    <string name="expense_scan_choose_photo_hint">Pick a photo of the receipt</string>
+    <string name="expense_scan_privacy">The photo is read on your phone and never leaves it.</string>
+    <string name="expense_scanning">Reading the receipt…</string>
+    <string name="expense_scan_no_camera">No camera app found. Choose a photo from the gallery or type the amount.</string>
+    <string name="expense_scan_no_text">No text found in the photo. Try again with the receipt flat and well lit, or type the amount.</string>
+    <string name="expense_scan_no_total">The photo was read, but there is no total in it. Type the amount.</string>
+    <string name="expense_scan_failed">Could not read the photo. Try again or type the amount.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Add as expense</string>
     <!-- Plan review board (#75) -->

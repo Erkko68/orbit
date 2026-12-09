@@ -567,6 +567,19 @@
     <string name="cost_remove_body">Completare l’elemento non aggiungerà più una spesa. Le spese già aggiunte restano.</string>
     <string name="expense_source_item">Attività di origine</string>
     <string name="expense_open_item">Apri l’attività che ha creato questa spesa</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Scansiona lo scontrino</string>
+    <string name="expense_scan_receipt_hint">Compila l’importo da una foto</string>
+    <string name="expense_scan_take_photo">Scatta una foto</string>
+    <string name="expense_scan_take_photo_hint">Usa la fotocamera</string>
+    <string name="expense_scan_choose_photo">Scegli dalla galleria</string>
+    <string name="expense_scan_choose_photo_hint">Scegli una foto dello scontrino</string>
+    <string name="expense_scan_privacy">La foto viene letta sul telefono e non lo lascia mai.</string>
+    <string name="expense_scanning">Lettura dello scontrino…</string>
+    <string name="expense_scan_no_camera">Nessuna app per la fotocamera trovata. Scegli una foto dalla galleria o scrivi l’importo.</string>
+    <string name="expense_scan_no_text">Nessun testo trovato nella foto. Riprova con lo scontrino piatto e ben illuminato, oppure scrivi l’importo.</string>
+    <string name="expense_scan_no_total">La foto è stata letta, ma non c’è il totale. Scrivi l’importo.</string>
+    <string name="expense_scan_failed">Impossibile leggere la foto. Riprova o scrivi l’importo.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Aggiungi come spesa</string>
     <!-- Plan review board (#75) -->

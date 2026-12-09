@@ -567,6 +567,19 @@
     <string name="cost_remove_body">Completar el elemento ya no añadirá un gasto. Los gastos que ya añadió se mantienen.</string>
     <string name="expense_source_item">Actividad de origen</string>
     <string name="expense_open_item">Abrir la actividad que creó este gasto</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Escanear ticket</string>
+    <string name="expense_scan_receipt_hint">Rellena el importe a partir de una foto</string>
+    <string name="expense_scan_take_photo">Hacer una foto</string>
+    <string name="expense_scan_take_photo_hint">Usa la cámara</string>
+    <string name="expense_scan_choose_photo">Elegir de la galería</string>
+    <string name="expense_scan_choose_photo_hint">Elige una foto del ticket</string>
+    <string name="expense_scan_privacy">La foto se lee en tu móvil y no sale de él.</string>
+    <string name="expense_scanning">Leyendo el ticket…</string>
+    <string name="expense_scan_no_camera">No hay ninguna app de cámara. Elige una foto de la galería o escribe el importe.</string>
+    <string name="expense_scan_no_text">No se ha encontrado texto en la foto. Prueba con el ticket plano y bien iluminado, o escribe el importe.</string>
+    <string name="expense_scan_no_total">Se ha leído la foto, pero no aparece el total. Escribe el importe.</string>
+    <string name="expense_scan_failed">No se ha podido leer la foto. Inténtalo de nuevo o escribe el importe.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->

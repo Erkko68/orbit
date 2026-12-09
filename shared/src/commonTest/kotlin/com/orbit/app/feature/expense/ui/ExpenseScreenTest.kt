@@ -14,6 +14,8 @@ import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.deviceMoneyLocale
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
+import com.orbit.app.core.receipt.ReceiptImage
+import com.orbit.app.core.receipt.ReceiptPick
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Member
@@ -21,6 +23,7 @@ import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.Role
 import com.orbit.app.feature.expense.ExpenseViewModel
 import com.orbit.app.testing.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -38,7 +41,7 @@ class ExpenseScreenTest : ComposeTest() {
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
         val ledger = InMemoryExpenseRepository(auth)
         val itemId = runBlocking { auth.signIn("ana", "secret"); items.create("space-1", NewItem("Weekly detergent")) }
-        val vm = ExpenseViewModel("space-1", "", itemId, "", ledger, spaces, auth, items)
+        val vm = ExpenseViewModel("space-1", "", itemId, "", ledger, spaces, auth, items, FakeReceiptTextRecognizer())
         var closed = false
         setContent { OrbitTheme { ExpenseScreen("space-1", "", { closed = true }, itemId, viewModel = vm) } }
 
@@ -65,7 +68,7 @@ class ExpenseScreenTest : ComposeTest() {
         val expenseId = runBlocking {
             ledger.add("space-1", NewExpense("Purchase", "ana", mapOf("ana" to 1000L), LocalDate(2026, 11, 12), itemId = itemId))
         }
-        val vm = ExpenseViewModel("space-1", expenseId, "", "", ledger, spaces, auth, items)
+        val vm = ExpenseViewModel("space-1", expenseId, "", "", ledger, spaces, auth, items, FakeReceiptTextRecognizer())
         var opened: String? = null
         setContent { OrbitTheme { ExpenseScreen("space-1", expenseId, {}, onOpenItem = { opened = it }, viewModel = vm) } }
         onNodeWithText("Weekly detergent").performScrollTo().performClick()
@@ -96,7 +99,7 @@ class ExpenseScreenTest : ComposeTest() {
                 )
             )
         }
-        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -122,7 +125,7 @@ class ExpenseScreenTest : ComposeTest() {
         val ledger = InMemoryExpenseRepository(auth)
         val locale = deviceMoneyLocale()
         runBlocking { auth.register("ana", "secret", "Ana") }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo().performTextInput(moneyInput(4000, locale))
         onNode(hasSetTextAction() and hasContentDescription("Title")).performTextInput("Food")
@@ -154,7 +157,7 @@ class ExpenseScreenTest : ComposeTest() {
         val ledger = InMemoryExpenseRepository(auth)
         val locale = deviceMoneyLocale()
         runBlocking { auth.register("ana", "secret", "Ana") }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo().performTextInput(moneyInput(4000, locale))
         onNode(hasSetTextAction() and hasContentDescription("Title")).performTextInput("Food")
@@ -189,7 +192,7 @@ class ExpenseScreenTest : ComposeTest() {
                 NewExpense("Food", "ana", mapOf("ana" to 620L, "bea" to 620L), LocalDate(2026, 11, 4)),
             )
         }
-        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
         onNodeWithText("Custom amounts").performScrollTo().assertIsDisplayed()
         onNodeWithText("Assigned ${formatMoney(1240, "EUR")} of ${formatMoney(1240, "EUR")}").performScrollTo().assertIsDisplayed()
@@ -222,7 +225,7 @@ class ExpenseScreenTest : ComposeTest() {
             spaces.createSpace("Flat", 0)
             ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 1240L), LocalDate(2026, 11, 4)))
         }
-        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Title")).performTextReplacement("Dinner")
         onNodeWithText("Custom amounts").performScrollTo().assertIsDisplayed()
@@ -240,7 +243,7 @@ class ExpenseScreenTest : ComposeTest() {
         val spaces = InMemorySpaceRepository(auth)
         val ledger = InMemoryExpenseRepository(auth)
         runBlocking { auth.register("ana", "secret", "Ana"); spaces.createSpace("Flat", 0) }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         var closed = false
         setContent { OrbitTheme { ExpenseScreen("space-1", "", { closed = true }, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
@@ -261,7 +264,7 @@ class ExpenseScreenTest : ComposeTest() {
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER, "marc" to Role.MEMBER)
         val ledger = InMemoryExpenseRepository(auth)
         runBlocking { auth.register("ana", "secret", "Ana") }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
             .performTextInput(moneyInput(1000, deviceMoneyLocale()))
@@ -278,7 +281,7 @@ class ExpenseScreenTest : ComposeTest() {
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
         val ledger = InMemoryExpenseRepository(auth)
         runBlocking { auth.register("ana", "secret", "Ana") }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasText("Paid by") and hasText("ana")).performScrollTo().performClick()
         onAllNodesWithText("bea").onLast().performClick()
@@ -297,7 +300,7 @@ class ExpenseScreenTest : ComposeTest() {
         val spaces = InMemorySpaceRepository(auth)
         runBlocking { auth.register("ana", "secret", "Ana"); spaces.createSpace("Flat", 0) }
         val ledger = ControlledExpenseRepository(InMemoryExpenseRepository(auth)).apply { failWrites = true }
-        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth))
+        val vm = ExpenseViewModel("space-1", "", "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
         setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
             .performTextInput(moneyInput(1240, deviceMoneyLocale()))
@@ -305,5 +308,131 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithText("Save").performClick()
         onNodeWithText("Could not save the change. Try again.").performScrollTo().assertIsDisplayed()
         assertEquals("Food", vm.uiState.value.title)
+    }
+
+    private fun ComposeUiTest.scanForm(
+        recognizer: FakeReceiptTextRecognizer,
+        answer: ReceiptPick = ReceiptPick.Picked(ReceiptImage("file:///receipt.jpg")),
+    ): Pair<ExpenseViewModel, FakeReceiptImagePicker> {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
+        runBlocking { auth.register("ana", "secret", "Ana") }
+        val vm = ExpenseViewModel(
+            "space-1", "", "", "", InMemoryExpenseRepository(auth), spaces, auth, InMemoryItemRepository(auth), recognizer,
+        )
+        val picker = FakeReceiptImagePicker(answer) { vm.onReceiptPick(it) }
+        setContent { OrbitTheme { ExpenseScreen("space-1", "", {}, viewModel = vm, picker = { picker }) } }
+        return vm to picker
+    }
+
+    private val receipt = listOf("MERCADONA S.A.", "PAN 1,20", "TOTAL 12,40")
+
+    @Test
+    fun scanningAReceiptFillsTheAmountFromTheCameraAndSavesNothing() = runComposeUiTest {
+        val (vm, picker) = scanForm(FakeReceiptTextRecognizer(lines = receipt))
+
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").assertIsDisplayed()
+        onNodeWithText("Choose from gallery").assertIsDisplayed()
+        onNodeWithText("The photo is read on your phone and never leaves it.").assertIsDisplayed()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+
+        assertEquals(1, picker.photos)
+        assertEquals(0, picker.galleries)
+        assertEquals("MERCADONA S.A.", vm.uiState.value.title)
+        onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
+            .assertTextContains(moneyInput(1240, deviceMoneyLocale()), substring = true)
+        onNodeWithText("Take a photo").assertDoesNotExist()
+        onNodeWithText("Scan receipt").assertExists()
+    }
+
+    @Test
+    fun theGalleryIsAnotherWayInAndOffersTheSameResult() = runComposeUiTest {
+        val (vm, picker) = scanForm(FakeReceiptTextRecognizer(lines = receipt))
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Choose from gallery").performClick()
+        waitForIdle()
+        assertEquals(1, picker.galleries)
+        assertEquals(1240L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun theFormSaysItIsReadingWhileThePhotoIsRead() = runComposeUiTest {
+        val recognizer = FakeReceiptTextRecognizer(lines = receipt).apply { hold = CompletableDeferred() }
+        val (vm, _) = scanForm(recognizer)
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+
+        onNodeWithText("Reading the receipt…").assertExists()
+        onNodeWithText("Scan receipt").assertDoesNotExist()
+
+        recognizer.hold?.complete(Unit)
+        waitForIdle()
+
+        onNodeWithText("Reading the receipt…").assertDoesNotExist()
+        assertEquals(1240L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun aPhotoWithoutTextExplainsItAndTheFormStillWorksByHand() = runComposeUiTest {
+        val (vm, _) = scanForm(FakeReceiptTextRecognizer(lines = emptyList()))
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+
+        onNodeWithText("No text found in the photo. Try again with the receipt flat and well lit, or type the amount.")
+            .performScrollTo().assertIsDisplayed()
+        onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
+            .performTextInput(moneyInput(700, deviceMoneyLocale()))
+        waitForIdle()
+        assertEquals(700L, vm.uiState.value.cents)
+        onNodeWithText("No text found in the photo. Try again with the receipt flat and well lit, or type the amount.")
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun aPhoneWithoutACameraAppSaysSo() = runComposeUiTest {
+        scanForm(FakeReceiptTextRecognizer(lines = receipt), answer = ReceiptPick.NoCamera)
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+        onNodeWithText("No camera app found. Choose a photo from the gallery or type the amount.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aReceiptWithoutATotalSaysWhatIsMissing() = runComposeUiTest {
+        scanForm(FakeReceiptTextRecognizer(lines = listOf("MERCADONA S.A.", "PAN 1,20")))
+        onNodeWithText("Scan receipt").performScrollTo().performClick()
+        onNodeWithText("Take a photo").performClick()
+        waitForIdle()
+        onNodeWithText("The photo was read, but there is no total in it. Type the amount.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun scanningIsNotOfferedWhereThePhoneCannotReadText() = runComposeUiTest {
+        scanForm(FakeReceiptTextRecognizer(available = false))
+        onNode(hasSetTextAction() and hasContentDescription("Amount")).assertExists()
+        onNodeWithText("Scan receipt").assertDoesNotExist()
+    }
+
+    @Test
+    fun anExistingExpenseHasNoScanRow() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
+        val ledger = InMemoryExpenseRepository(auth)
+        val id = runBlocking {
+            auth.register("ana", "secret", "Ana")
+            ledger.add("space-1", NewExpense("Lunch", "ana", mapOf("ana" to 1000L), LocalDate(2026, 11, 1)))
+        }
+        val vm = ExpenseViewModel(
+            "space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer(),
+        )
+        setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
+        onNode(hasSetTextAction() and hasContentDescription("Amount")).assertExists()
+        onNodeWithText("Scan receipt").assertDoesNotExist()
     }
 }

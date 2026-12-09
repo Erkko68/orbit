@@ -23,6 +23,21 @@ import kotlinx.datetime.LocalDate
 
 enum class ExpenseSplit { EQUAL, EXACT, PERCENTAGES, WEIGHTS }
 
+/** Why scanning a receipt filled nothing in, in terms the form can explain. Typing the expense by hand still works. */
+enum class ReceiptScanFailure {
+    /** There is no camera app on the phone. */
+    NO_CAMERA,
+
+    /** The photo holds no text the phone could read. */
+    NO_TEXT,
+
+    /** There is text, but nothing in it says what the total is. */
+    NO_TOTAL,
+
+    /** The phone could not read the photo. */
+    FAILED,
+}
+
 /** A preview of the user's exact shares. These amounts are never persisted separately. */
 data class ExpenseSplitProgress(val total: Long, val assigned: Long) {
     val remaining: Long? get() = (total - assigned).takeIf { it > 0 }
@@ -74,6 +89,13 @@ data class ExpenseUiState(
     val pickingSplit: Boolean = false,
     val pickingDate: Boolean = false,
     val closed: Boolean = false,
+    /** The phone can read text from a photo (the platform's recogniser, #78). */
+    val scanAvailable: Boolean = false,
+    /** The sheet that offers the camera or the gallery is open. */
+    val choosingReceipt: Boolean = false,
+    /** A photo is being read. */
+    val scanning: Boolean = false,
+    val scanFailure: ReceiptScanFailure? = null,
 ) {
     val editing: Boolean get() = original != null
 
@@ -199,7 +221,7 @@ data class ExpenseUiState(
         get() = may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
 
     val canSave: Boolean
-        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !closed && member != null && date != null &&
+        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !scanning && !closed && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,
@@ -211,6 +233,11 @@ data class ExpenseUiState(
                         .filterNot { planning && (it == ExpenseError.BlankTitle || it == ExpenseError.TitleTooLong) }
                         .isEmpty()
                 } == true
+
+    /** A new entry can start from a photo of its receipt: not an edit, and not a cost an item plans. */
+    val canScan: Boolean
+        get() = scanAvailable && canWrite && !editing && !planning && !scanning && !loading && !loadFailed &&
+                !missing && !submitting && !closed
 
     /** A planned cost is the item's, which every member edits; an entry is its creator's or a manager's to delete. */
     val canDelete: Boolean
