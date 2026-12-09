@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.schedule.ScheduleDraft
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -80,7 +81,7 @@ data class ItemUiState(
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
     val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
-    val scheduleEditor: ScheduleEditor? = null,
+    val scheduleDraft: ScheduleDraft? = null,
     val checklistEditor: ChecklistEditor? = null,
     /** A reminder was just added, so notifications get allowed. */
     val askNotifications: Boolean = false,
@@ -115,7 +116,7 @@ data class ItemUiState(
 
     /** Mark done shows on a written item without entries: a checklist finishes by itself (ADR 0008). */
     val showsDone: Boolean get() = !isNew && loaded && !hasEntries
-    val canSaveSchedule: Boolean get() = canSubmit && scheduleEditor?.schedule != null
+    val canSaveSchedule: Boolean get() = canSubmit && scheduleDraft?.schedule != null
     val canSaveChecklist: Boolean get() = canSubmit && checklistEditor?.canSave == true
 
     val cost: Cost? get() = modules.filterIsInstance<Cost>().firstOrNull()

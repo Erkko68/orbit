@@ -1,4 +1,4 @@
-package com.orbit.app.feature.item
+package com.orbit.app.feature.item.schedule
 
 import com.orbit.app.domain.model.ItemError
 import com.orbit.app.domain.model.Recurrence
@@ -23,7 +23,7 @@ private const val LAST_YEAR = 2100
  * The schedule being edited, as typed: nothing reaches the repository until [schedule] is valid.
  * Due on [date] (with an optional [time]) or, as a [window], from [date] to [endDate] with no time.
  */
-data class ScheduleEditor(
+data class ScheduleDraft(
     val window: Boolean = false,
     val date: LocalDate,
     val endDate: LocalDate = date.nextDay(),
@@ -88,7 +88,7 @@ data class ScheduleEditor(
     val isCustomRepeat: Boolean get() = recurrence !in repeatPresets
 
     /** Repeats as [recurrence] says, or not at all. A year is twelve months. */
-    fun withRecurrence(recurrence: Recurrence?): ScheduleEditor {
+    fun withRecurrence(recurrence: Recurrence?): ScheduleDraft {
         val years = recurrence is Recurrence.Months && recurrence.every % MONTHS_PER_YEAR == 0
         return copy(
             repeat = when (recurrence) {
@@ -110,7 +110,7 @@ data class ScheduleEditor(
     val schedule: Schedule? get() = candidate.takeIf { !timeInvalid && errors.isEmpty() }
 
     /** Picks a weekday of a weekly repeat, or takes it off unless it is the last one. */
-    fun withWeekdayToggled(day: DayOfWeek): ScheduleEditor = when {
+    fun withWeekdayToggled(day: DayOfWeek): ScheduleDraft = when {
         day !in repeatWeekdays -> copy(repeatWeekdays = repeatWeekdays + day)
         repeatWeekdays.size > 1 -> copy(repeatWeekdays = repeatWeekdays - day)
         else -> this
@@ -145,7 +145,7 @@ data class ScheduleEditor(
     fun canPickYear(year: Int): Boolean = year >= pickerEarliest.year
 
     /** Sets the date being picked. A start past the end or the last repeat takes them along, so the draft stays valid. */
-    fun withPicked(picked: LocalDate): ScheduleEditor = when (picking) {
+    fun withPicked(picked: LocalDate): ScheduleDraft = when (picking) {
         ScheduleDate.START -> copy(
             date = picked,
             endDate = maxOf(endDate, picked.nextDay()),
@@ -157,10 +157,52 @@ data class ScheduleEditor(
         null -> this
     }
 
+    fun withWindow(window: Boolean): ScheduleDraft = copy(window = window)
+
+    fun pickingDate(which: ScheduleDate): ScheduleDraft = copy(picking = which)
+
+    fun closeDatePicker(): ScheduleDraft = copy(picking = null)
+
+    fun openTimePicker(): ScheduleDraft = copy(pickingTime = true)
+
+    fun closeTimePicker(): ScheduleDraft = copy(pickingTime = false)
+
+    fun withTime(hour: Int, minute: Int): ScheduleDraft =
+        copy(time = "${hour.twoDigits()}:${minute.twoDigits()}", pickingTime = false)
+
+    /** Leaves the item without a time, so it is due at any point of its day. */
+    fun withoutTime(): ScheduleDraft = copy(time = "", pickingTime = false)
+
+    fun withDurationHours(hours: Int): ScheduleDraft = copy(durationHours = hours)
+
+    fun withDurationMinutes(minutes: Int): ScheduleDraft = copy(durationMinutes = minutes)
+
+    fun openRepeat(): ScheduleDraft = copy(editingRepeat = true)
+
+    fun closeRepeat(): ScheduleDraft = copy(editingRepeat = false)
+
+    /** Repeats in one of the usual ways, or not at all, and goes back to the schedule. */
+    fun pickedRepeat(recurrence: Recurrence?): ScheduleDraft = withRecurrence(recurrence).copy(editingRepeat = false)
+
+    /** Opens the wheels, on weeks when it does not repeat yet. */
+    fun openCustomRepeat(): ScheduleDraft = copy(customRepeat = true, repeat = repeat ?: RepeatUnit.WEEKS)
+
+    fun closeCustomRepeat(): ScheduleDraft = copy(customRepeat = false)
+
+    /** Keeps the repeat on the wheels and goes back to the schedule. */
+    fun finishCustomRepeat(): ScheduleDraft = copy(customRepeat = false, editingRepeat = false)
+
+    fun withRepeatUnit(unit: RepeatUnit): ScheduleDraft = copy(repeat = unit)
+
+    fun withRepeatEvery(every: Int): ScheduleDraft = copy(repeatEvery = every.coerceAtLeast(1))
+
+    /** Repeats for good, with no last day, and leaves the calendar. */
+    fun withoutRepeatUntil(): ScheduleDraft = copy(repeatUntil = null, picking = null)
+
     companion object {
-        fun of(schedule: Schedule, recurrence: Recurrence?, today: LocalDate): ScheduleEditor {
+        fun of(schedule: Schedule, recurrence: Recurrence?, today: LocalDate): ScheduleDraft {
             val minutes = schedule.duration?.inWholeMinutes?.toInt() ?: 0
-            return ScheduleEditor(
+            return ScheduleDraft(
                 window = schedule.endDate != null,
                 date = schedule.date,
                 endDate = schedule.endDate ?: schedule.date.nextDay(),
@@ -188,3 +230,5 @@ private fun parseTime(text: String): LocalTime? {
 
 private fun formatTime(time: LocalTime) =
     "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+
+private fun Int.twoDigits(): String = toString().padStart(2, '0')

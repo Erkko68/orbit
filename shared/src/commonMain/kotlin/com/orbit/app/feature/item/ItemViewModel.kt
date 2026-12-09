@@ -28,6 +28,9 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.schedule.RepeatUnit
+import com.orbit.app.feature.item.schedule.ScheduleDate
+import com.orbit.app.feature.item.schedule.ScheduleDraft
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.channels.Channel
@@ -447,14 +450,14 @@ class ItemViewModel(
         val today = today()
         val state = uiState.value
         val schedule = state.schedule ?: Schedule(date = today)
-        form.update { it.copy(scheduleEditor = ScheduleEditor.of(schedule, state.recurrence, today), failed = false) }
+        form.update { it.copy(scheduleDraft = ScheduleDraft.of(schedule, state.recurrence, today), failed = false) }
     }
 
     /** Takes the date off the item, and with it the reminder and the repeat that need one. */
     fun removeSchedule() {
         val hasReminder = uiState.value.reminder != null
         val hasRecurrence = uiState.value.recurrence != null
-        form.update { it.copy(scheduleEditor = null) }
+        form.update { it.copy(scheduleDraft = null) }
         edit(local = { it.without(ModuleType.REMINDER).without(ModuleType.RECURRENCE).without(ModuleType.SCHEDULE) }) {
             if (hasReminder) items.removeModule(spaceId, itemId, ModuleType.REMINDER)
             if (hasRecurrence) items.removeModule(spaceId, itemId, ModuleType.RECURRENCE)
@@ -462,59 +465,52 @@ class ItemViewModel(
         }
     }
 
-    fun dismissScheduleEditor() = form.update { it.copy(scheduleEditor = null) }
+    fun dismissScheduleEditor() = form.update { it.copy(scheduleDraft = null) }
 
-    fun setScheduleWindow(window: Boolean) = updateEditor { it.copy(window = window) }
+    fun setScheduleWindow(window: Boolean) = updateSchedule { it.withWindow(window) }
 
-    fun pickScheduleDate(which: ScheduleDate) = updateEditor { it.copy(picking = which) }
+    fun pickScheduleDate(which: ScheduleDate) = updateSchedule { it.pickingDate(which) }
 
-    fun dismissScheduleDatePicker() = updateEditor { it.copy(picking = null) }
+    fun dismissScheduleDatePicker() = updateSchedule { it.closeDatePicker() }
 
-    fun pickScheduleTime() = updateEditor { it.copy(pickingTime = true) }
+    fun pickScheduleTime() = updateSchedule { it.openTimePicker() }
 
-    fun dismissScheduleTimePicker() = updateEditor { it.copy(pickingTime = false) }
+    fun dismissScheduleTimePicker() = updateSchedule { it.closeTimePicker() }
 
-    fun onScheduleTimePicked(hour: Int, minute: Int) = updateEditor {
-        it.copy(time = "${hour.twoDigits()}:${minute.twoDigits()}", pickingTime = false)
-    }
+    fun onScheduleTimePicked(hour: Int, minute: Int) = updateSchedule { it.withTime(hour, minute) }
 
-    /** Leaves the item without a time, so it is due at any point of its day. */
-    fun clearScheduleTime() = updateEditor { it.copy(time = "", pickingTime = false) }
+    fun clearScheduleTime() = updateSchedule { it.withoutTime() }
 
-    fun openRepeat() = updateEditor { it.copy(editingRepeat = true) }
+    fun openRepeat() = updateSchedule { it.openRepeat() }
 
-    fun closeRepeat() = updateEditor { it.copy(editingRepeat = false) }
+    fun closeRepeat() = updateSchedule { it.closeRepeat() }
 
-    /** Repeats in one of the usual ways, or not at all, and goes back to the schedule. */
-    fun pickRepeat(recurrence: Recurrence?) = updateEditor { it.withRecurrence(recurrence).copy(editingRepeat = false) }
+    fun pickRepeat(recurrence: Recurrence?) = updateSchedule { it.pickedRepeat(recurrence) }
 
-    /** Opens the wheels, on weeks when it does not repeat yet. */
-    fun openCustomRepeat() = updateEditor { it.copy(customRepeat = true, repeat = it.repeat ?: RepeatUnit.WEEKS) }
+    fun openCustomRepeat() = updateSchedule { it.openCustomRepeat() }
 
-    fun closeCustomRepeat() = updateEditor { it.copy(customRepeat = false) }
+    fun closeCustomRepeat() = updateSchedule { it.closeCustomRepeat() }
 
-    /** Keeps the repeat on the wheels and goes back to the schedule. */
-    fun finishCustomRepeat() = updateEditor { it.copy(customRepeat = false, editingRepeat = false) }
+    fun finishCustomRepeat() = updateSchedule { it.finishCustomRepeat() }
 
-    fun selectRepeatUnit(unit: RepeatUnit) = updateEditor { it.copy(repeat = unit) }
+    fun selectRepeatUnit(unit: RepeatUnit) = updateSchedule { it.withRepeatUnit(unit) }
 
-    fun onRepeatEveryChange(every: Int) = updateEditor { it.copy(repeatEvery = every.coerceAtLeast(1)) }
+    fun onRepeatEveryChange(every: Int) = updateSchedule { it.withRepeatEvery(every) }
 
-    fun toggleRepeatWeekday(day: DayOfWeek) = updateEditor { it.withWeekdayToggled(day) }
+    fun toggleRepeatWeekday(day: DayOfWeek) = updateSchedule { it.withWeekdayToggled(day) }
 
-    /** Repeats for good, with no last day, and leaves the calendar. */
-    fun clearRepeatUntil() = updateEditor { it.copy(repeatUntil = null, picking = null) }
+    fun clearRepeatUntil() = updateSchedule { it.withoutRepeatUntil() }
 
-    fun onDurationHoursChange(hours: Int) = updateEditor { it.copy(durationHours = hours) }
+    fun onDurationHoursChange(hours: Int) = updateSchedule { it.withDurationHours(hours) }
 
-    fun onDurationMinutesChange(minutes: Int) = updateEditor { it.copy(durationMinutes = minutes) }
+    fun onDurationMinutesChange(minutes: Int) = updateSchedule { it.withDurationMinutes(minutes) }
 
-    fun onScheduleDatePicked(day: LocalDate) = updateEditor { it.withPicked(day) }
+    fun onScheduleDatePicked(day: LocalDate) = updateSchedule { it.withPicked(day) }
 
     /** Keeps the edited schedule and its repeat and closes the editor; a failure keeps it open with what was typed. */
     fun saveSchedule() {
         if (!uiState.value.canSaveSchedule) return
-        val editor = form.value.scheduleEditor ?: return
+        val editor = form.value.scheduleDraft ?: return
         val schedule = editor.schedule ?: return
         val recurrence = editor.recurrence
         val hadRecurrence = uiState.value.recurrence != null
@@ -522,7 +518,7 @@ class ItemViewModel(
             local = { modules ->
                 modules.with(schedule).let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
             },
-            onSuccess = { form.update { it.copy(scheduleEditor = null) } },
+            onSuccess = { form.update { it.copy(scheduleDraft = null) } },
         ) {
             items.setModule(spaceId, itemId, schedule)
             if (recurrence != null) {
@@ -627,8 +623,6 @@ class ItemViewModel(
     private fun ItemModules.withEntries(change: (List<ChecklistEntry>) -> List<ChecklistEntry>): ItemModules =
         with(Checklist(change(checklist?.entries.orEmpty())))
 
-    private fun Int.twoDigits(): String = toString().padStart(2, '0')
-
     private fun List<ChecklistEntry>.nextOrder(): Int =
         mapIndexed { index, entry -> entry.order ?: index }.maxOrNull()?.plus(1) ?: 0
 
@@ -640,8 +634,8 @@ class ItemViewModel(
         it.copy(checklistEditor = it.checklistEditor?.let(change), failed = false)
     }
 
-    private fun updateEditor(change: (ScheduleEditor) -> ScheduleEditor) = form.update {
-        it.copy(scheduleEditor = it.scheduleEditor?.let(change), failed = false)
+    private fun updateSchedule(change: (ScheduleDraft) -> ScheduleDraft) = form.update {
+        it.copy(scheduleDraft = it.scheduleDraft?.let(change), failed = false)
     }
 
     /**

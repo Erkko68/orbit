@@ -37,9 +37,9 @@ import com.orbit.app.domain.model.ItemError
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
-import com.orbit.app.feature.item.RepeatUnit
-import com.orbit.app.feature.item.ScheduleDate
-import com.orbit.app.feature.item.ScheduleEditor
+import com.orbit.app.feature.item.schedule.RepeatUnit
+import com.orbit.app.feature.item.schedule.ScheduleDate
+import com.orbit.app.feature.item.schedule.ScheduleDraft
 import kotlinx.datetime.DayOfWeek
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.back
@@ -97,7 +97,7 @@ private class ScheduleRow(val title: String, val icon: DrawableResource, val sha
  * and how long it takes. The rows slide to M3's calendar or clock and come back with what was picked.
  */
 @Composable
-internal fun ScheduleEditorSheet(editor: ScheduleEditor, state: ItemUiState, viewModel: ItemViewModel) {
+internal fun ScheduleEditorSheet(editor: ScheduleDraft, state: ItemUiState, viewModel: ItemViewModel) {
     val step = when {
         editor.picking != null -> ScheduleStep.DATE
         editor.pickingTime -> ScheduleStep.TIME
@@ -139,7 +139,7 @@ internal fun ScheduleEditorSheet(editor: ScheduleEditor, state: ItemUiState, vie
 }
 
 @Composable
-private fun ScheduleForm(editor: ScheduleEditor, state: ItemUiState, viewModel: ItemViewModel) {
+private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: ItemViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
         OrbitFilterChip(
             label = stringResource(Res.string.schedule_due),
@@ -224,7 +224,7 @@ private fun ScheduleForm(editor: ScheduleEditor, state: ItemUiState, viewModel: 
 
 /** The usual repeats as rows, the one picked ticked, and a repeat of the user's own last. Picking one goes back. */
 @Composable
-private fun RepeatPresetsPage(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun RepeatPresetsPage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     val custom = editor.isCustomRepeat
     OrbitGroup<Any>(editor.repeatPresets.map { Preset(it) } + CUSTOM, key = { (it as? Preset)?.recurrence ?: it }, modifier = Modifier.fillMaxWidth()) { row ->
         if (row is Preset) {
@@ -259,7 +259,7 @@ private enum class RepeatRow { EVERY, WEEKDAYS, ENDS }
 
 /** Every how many of what on two wheels, the days of a weekly repeat, and when it ends. */
 @Composable
-private fun CustomRepeatPage(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun CustomRepeatPage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     val repeat = editor.repeat ?: return
     val rows = listOfNotNull(RepeatRow.EVERY, RepeatRow.WEEKDAYS.takeIf { repeat == RepeatUnit.WEEKS }, RepeatRow.ENDS)
     OrbitGroup(rows, key = { it }, modifier = Modifier.fillMaxWidth()) { row ->
@@ -285,7 +285,7 @@ private fun CustomRepeatPage(editor: ScheduleEditor, viewModel: ItemViewModel) {
 
 /** "Every" on a number wheel beside a wheel of days, weeks, months and years. A monthly or yearly repeat says its day. */
 @Composable
-private fun EveryRow(editor: ScheduleEditor, repeat: RepeatUnit, viewModel: ItemViewModel) {
+private fun EveryRow(editor: ScheduleDraft, repeat: RepeatUnit, viewModel: ItemViewModel) {
     val every = editor.repeatEvery
     OrbitGroupRow(Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f)) {
@@ -324,7 +324,7 @@ private fun repeatUnitLabel(unit: RepeatUnit, every: Int): String = pluralString
 
 /** The days of a weekly repeat, Monday first. The last one picked stays. */
 @Composable
-private fun WeekdaysRow(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun WeekdaysRow(editor: ScheduleDraft, viewModel: ItemViewModel) {
     OrbitGroupRow(Modifier.fillMaxWidth()) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
@@ -343,7 +343,7 @@ private fun WeekdaysRow(editor: ScheduleEditor, viewModel: ItemViewModel) {
 
 /** How long it takes, as a row like the dates above it, with the wheels where those have their arrow. */
 @Composable
-private fun DurationRow(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun DurationRow(editor: ScheduleDraft, viewModel: ItemViewModel) {
     OrbitGroupRow(Modifier.fillMaxWidth()) {
         OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Flower) {
             Icon(painterResource(Res.drawable.ic_clock), contentDescription = null, tint = Ink)
@@ -366,7 +366,7 @@ private fun DurationRow(editor: ScheduleEditor, viewModel: ItemViewModel) {
 
 /** The calendar of the date being picked; Never under it clears the end of a repeat. */
 @Composable
-private fun ScheduleDatePage(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun ScheduleDatePage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     OrbitDatePicker(
         selected = editor.pickerDate,
         pickText = stringResource(Res.string.schedule_pick),
@@ -388,7 +388,7 @@ private fun ScheduleDatePage(editor: ScheduleEditor, viewModel: ItemViewModel) {
 // TimePicker is experimental in material3 1.9.0: an exception AGENTS.md allows, here and nowhere else.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScheduleTimePage(editor: ScheduleEditor, viewModel: ItemViewModel) {
+private fun ScheduleTimePage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     val pickerState = rememberTimePickerState(editor.pickerTime.hour, editor.pickerTime.minute)
     val scheme = MaterialTheme.colorScheme
     val vivid = OrbitTheme.accent.vivid

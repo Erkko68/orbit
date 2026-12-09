@@ -150,7 +150,7 @@ fun ItemScreen(
         collapsingTopBar = true,
         list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense) },
     )
-    state.scheduleEditor?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
+    state.scheduleDraft?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
     state.checklistEditor?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
     if (state.pickingMember) AssigneeSheet(state, viewModel)
     if (state.editingReminder) ReminderSheet(state, viewModel)

@@ -2,6 +2,8 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.core.PlanDraft
 import androidx.lifecycle.ViewModelStore
+import com.orbit.app.feature.item.schedule.RepeatUnit
+import com.orbit.app.feature.item.schedule.ScheduleDate
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -542,7 +544,7 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
 
         model.editSchedule()
-        assertEquals(LocalDate(2026, 10, 26), model.uiState.value.scheduleEditor?.date)
+        assertEquals(LocalDate(2026, 10, 26), model.uiState.value.scheduleDraft?.date)
         model.pickScheduleDate(ScheduleDate.START)
         model.onScheduleDatePicked(LocalDate(2026, 10, 27))
         model.onScheduleTimePicked(18, 30)
@@ -552,7 +554,7 @@ class ItemViewModelTest {
 
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules.schedule
         assertEquals(Schedule(LocalDate(2026, 10, 27), time = LocalTime(18, 30), duration = 105.minutes), saved)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
     }
 
     @Test
@@ -609,7 +611,7 @@ class ItemViewModelTest {
         val failed = model.uiState.value
         assertTrue(failed.failed)
         assertFalse(failed.submitting)
-        assertEquals("08:00", failed.scheduleEditor?.time)
+        assertEquals("08:00", failed.scheduleDraft?.time)
 
         model.onScheduleTimePicked(8, 15)
         assertFalse(model.uiState.value.failed)
@@ -627,7 +629,7 @@ class ItemViewModelTest {
         model.onScheduleTimePicked(8, 0)
         model.dismissScheduleEditor()
 
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
         assertTrue(controlled.writes.isEmpty())
     }
 
@@ -1168,7 +1170,7 @@ class ItemViewModelTest {
         model.editSchedule()
         model.openRepeat()
         model.openCustomRepeat()
-        assertEquals(RepeatUnit.WEEKS, model.uiState.value.scheduleEditor?.repeat)
+        assertEquals(RepeatUnit.WEEKS, model.uiState.value.scheduleDraft?.repeat)
         model.onRepeatEveryChange(2)
         model.toggleRepeatWeekday(DayOfWeek.FRIDAY)
         model.pickScheduleDate(ScheduleDate.UNTIL)
@@ -1187,12 +1189,12 @@ class ItemViewModelTest {
         val model = loadedModel(id)
 
         model.editSchedule()
-        val editor = model.uiState.value.scheduleEditor!!
+        val editor = model.uiState.value.scheduleDraft!!
         assertEquals(RepeatUnit.MONTHS, editor.repeat)
         assertEquals(3, editor.repeatEvery)
         model.openRepeat()
         model.pickRepeat(null)
-        assertFalse(model.uiState.value.scheduleEditor!!.editingRepeat)
+        assertFalse(model.uiState.value.scheduleDraft!!.editingRepeat)
         model.saveSchedule()
 
         assertNull(items.observeItems("space-1").first().single { it.id == id }.modules.recurrence)
@@ -1235,7 +1237,7 @@ class ItemViewModelTest {
         model.saveSchedule()
 
         val state = model.uiState.first { it.failed }
-        assertEquals(RepeatUnit.DAYS, state.scheduleEditor?.repeat)
+        assertEquals(RepeatUnit.DAYS, state.scheduleDraft?.repeat)
         assertNull(items.observeItems("space-1").first().single { it.id == id }.modules.recurrence)
     }
 
@@ -1253,7 +1255,7 @@ class ItemViewModelTest {
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules.recurrence
         assertEquals(Recurrence.Months(12, 7), saved)
         model.editSchedule()
-        val editor = model.uiState.value.scheduleEditor!!
+        val editor = model.uiState.value.scheduleDraft!!
         assertEquals(RepeatUnit.YEARS, editor.repeat)
         assertFalse(editor.isCustomRepeat)
     }
@@ -1402,7 +1404,7 @@ class ItemViewModelTest {
         val stored = items.observeItems("space-1").first().single { it.id == id }
         assertEquals("Test item", stored.title)
         assertEquals(Assignment.ToMembers(setOf("ana@orbit.app")), stored.modules.assignment)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
         assertTrue(stored.status is ItemStatus.Open)
     }
 
@@ -1467,15 +1469,15 @@ class ItemViewModelTest {
         model.editSchedule()
 
         model.pickScheduleTime()
-        assertTrue(model.uiState.value.scheduleEditor!!.pickingTime)
-        assertEquals(LocalTime(9, 0), model.uiState.value.scheduleEditor!!.pickerTime)
+        assertTrue(model.uiState.value.scheduleDraft!!.pickingTime)
+        assertEquals(LocalTime(9, 0), model.uiState.value.scheduleDraft!!.pickerTime)
 
         model.onScheduleTimePicked(7, 5)
-        assertFalse(model.uiState.value.scheduleEditor!!.pickingTime)
-        assertEquals("07:05", model.uiState.value.scheduleEditor!!.time)
+        assertFalse(model.uiState.value.scheduleDraft!!.pickingTime)
+        assertEquals("07:05", model.uiState.value.scheduleDraft!!.time)
 
         model.clearScheduleTime()
-        assertEquals("", model.uiState.value.scheduleEditor!!.time)
+        assertEquals("", model.uiState.value.scheduleDraft!!.time)
     }
 
     @Test
@@ -1486,8 +1488,8 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
         model.editSchedule()
 
-        assertEquals(0, model.uiState.value.scheduleEditor?.durationHours)
-        assertEquals(45, model.uiState.value.scheduleEditor?.durationMinutes)
+        assertEquals(0, model.uiState.value.scheduleDraft?.durationHours)
+        assertEquals(45, model.uiState.value.scheduleDraft?.durationMinutes)
 
         model.onDurationMinutesChange(0)
         model.saveSchedule()
@@ -1685,7 +1687,7 @@ class ItemViewModelTest {
 
         assertFalse(model.uiState.value.showsReminder)
         assertFalse(model.uiState.value.editingReminder)
-        assertNull(model.uiState.value.scheduleEditor)
+        assertNull(model.uiState.value.scheduleDraft)
     }
 
     @Test
@@ -1712,10 +1714,10 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
 
         model.editSchedule()
-        assertTrue(model.uiState.value.scheduleEditor != null)
+        assertTrue(model.uiState.value.scheduleDraft != null)
         model.saveSchedule()
 
-        assertTrue(model.uiState.first { it.schedule != null }.scheduleEditor == null)
+        assertTrue(model.uiState.first { it.schedule != null }.scheduleDraft == null)
     }
 
     @Test
@@ -1729,7 +1731,7 @@ class ItemViewModelTest {
         model.removeSchedule()
 
         val state = model.uiState.first { it.schedule == null }
-        assertNull(state.scheduleEditor)
+        assertNull(state.scheduleDraft)
     }
 
     private suspend fun storedStatus(id: String) = items.observeItems("space-1").first().single { it.id == id }.status
