@@ -1,5 +1,6 @@
 package com.orbit.app.domain.usecase
 
+/** How an expense is split: evenly, by custom amounts, by percentages or by weights (#54, #55). */
 enum class ExpenseSplit { EQUAL, EXACT, PERCENTAGES, WEIGHTS }
 
 /** A preview of the user's exact shares. These amounts are never persisted separately. */
