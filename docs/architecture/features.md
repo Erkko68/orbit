@@ -63,7 +63,7 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 | Percentages | A percentage, with the amount it comes to | The automatic one is the exact remainder. With mixed ones each part floors and the leftover cents go by uid to parts that had a fraction |
 | Weights | A whole weight | Fully manual percentages and weights share one rounding rule (#55) |
 
-- In Custom amounts and Percentages a share is manual or automatic: an automatic share shows its amount greyed in an empty field, typing fixes it, the undo icon releases it, and the automatic people divide what the fixed ones leave. `ExpenseUiState.splitProgress` says how much is assigned, missing or over; there is no second stored total.
+- In Custom amounts and Percentages a share is manual or automatic: an automatic share shows its amount greyed in an empty field, typing fixes it, the undo icon releases it, and the automatic people divide what the fixed ones leave. `ExpenseUiState.splitProgress` (from the domain `SplitDraft`, which turns the typed split into cents) says how much is assigned, missing or over; there is no second stored total.
 - Switching between Custom amounts and Percentages converts what is on screen, so a round trip may move a cent, and keeps who is automatic. From Equal everyone is automatic; from Weights everyone is manual. A split that is not valid yet cannot be converted: the mode stays, with an error. Someone left out keeps their draft until the mode changes.
 - The optional `customAllocation` map stores who is selected and automatic beside the cents ([ADR 0013](../adr/0013-expense-allocation-intent.md)). Reopening shows the saved cents in Custom amounts; they change only when the amount, the people or a share does.
 
