@@ -152,6 +152,9 @@ data class ChecklistEntry(
 /** Offsets before the schedule's due moment. */
 data class Reminder(val offsets: List<Duration>, val repeat: ReminderRepeat? = null) : Module {
     override val type get() = ModuleType.REMINDER
+
+    /** It reminds of something: with no moment and no repeat it is as good as none. */
+    val isSet: Boolean get() = offsets.isNotEmpty() || repeat != null
 }
 
 /** After the deadline: elapsed hours, or calendar days at the deadline's local time. */

@@ -16,14 +16,9 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.reminder.ReminderDraft
 import com.orbit.app.feature.item.schedule.ScheduleDraft
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-
-/** The usual moments to be reminded. */
-private val ReminderPresets = listOf(Duration.ZERO, 10.minutes, 1.hours, 1.days)
 
 /** Someone who can have the item, with their place in the space, which gives them a colour and a shape. */
 data class ItemFace(val id: String, val name: String, val index: Int, val photoUrl: String?)
@@ -45,17 +40,11 @@ data class ItemUiState(
     /** The title as typed, until it is saved. */
     val titleDraft: String? = null,
     val createdBy: String? = null,
-    /** The sheet that lists the reminders is showing. */
-    val editingReminder: Boolean = false,
-    /** The reminders being edited in the sheet; Save writes them, closing discards them. */
-    val reminderDraft: Reminder = NoReminder,
+    /** The reminders being edited in the sheet, while it is open. */
+    val reminderDraft: ReminderDraft? = null,
     val editingEffort: Boolean = false,
     val effortDraft: Int = 1,
     val removingEffort: Boolean = false,
-    /** That sheet is on its page that adds one. */
-    val addingReminder: Boolean = false,
-    /** The moment on that page's wheels. */
-    val customReminder: CustomDuration = CustomDuration(),
     /** The sheet that confirms deleting the item is showing. */
     val confirmingDelete: Boolean = false,
     /** The item is gone, so the screen closes. */
@@ -141,15 +130,22 @@ data class ItemUiState(
     val schedule: Schedule? get() = modules.filterIsInstance<Schedule>().firstOrNull()
     val recurrence: Recurrence? get() = modules.filterIsInstance<Recurrence>().firstOrNull()
     val reminder: Reminder? get() = modules.filterIsInstance<Reminder>().firstOrNull()
-    val editedReminder: Reminder? get() = if (editingReminder) reminderDraft else reminder
+    val editedReminder: Reminder? get() = reminderDraft?.reminder ?: reminder
     val reminderOffsets: List<Duration> get() = editedReminder?.offsets.orEmpty()
     val reminderRepeat: ReminderRepeat? get() = editedReminder?.repeat
-    val canSaveReminder: Boolean get() = canSubmit && editingReminder && showsReminder
-    val canAddCustomReminder: Boolean
-        get() = canSubmit && customReminder.length != null && customReminder.length !in reminderOffsets
+
+    /** The sheet that lists the reminders is showing. */
+    val editingReminder: Boolean get() = reminderDraft != null
+
+    /** That sheet is on its page that adds one. */
+    val addingReminder: Boolean get() = reminderDraft?.adding == true
+
+    /** The reminder sheet is open on something that can be changed. */
+    val canEditReminder: Boolean get() = canSubmit && reminderDraft != null && showsReminder
+    val canAddCustomReminder: Boolean get() = canSubmit && reminderDraft?.canAddCustom == true
 
     /** The usual moments the reminder does not have yet. */
-    val reminderChoices: List<Duration> get() = ReminderPresets - reminderOffsets.toSet()
+    val reminderChoices: List<Duration> get() = ReminderDraft.of(editedReminder).choices
 
     /** A reminder counts back from a date, so its row shows once the item has one. */
     val showsReminder: Boolean get() = schedule != null
@@ -220,6 +216,3 @@ data class ItemUiState(
 
     val canAddEntry: Boolean get() = loaded && does && newEntry.isNotBlank()
 }
-
-/** A reminder with no moment and no repeat: what the sheet starts from, and what Save turns into no reminder. */
-internal val NoReminder = Reminder(emptyList())

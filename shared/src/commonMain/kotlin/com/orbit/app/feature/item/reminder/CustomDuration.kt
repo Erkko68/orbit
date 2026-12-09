@@ -1,4 +1,4 @@
-package com.orbit.app.feature.item
+package com.orbit.app.feature.item.reminder
 
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.duration_unit_days

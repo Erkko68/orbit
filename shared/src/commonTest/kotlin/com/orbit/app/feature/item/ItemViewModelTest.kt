@@ -2,6 +2,8 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.core.PlanDraft
 import androidx.lifecycle.ViewModelStore
+import com.orbit.app.feature.item.reminder.CustomDuration
+import com.orbit.app.feature.item.reminder.DurationUnit
 import com.orbit.app.feature.item.schedule.RepeatUnit
 import com.orbit.app.feature.item.schedule.ScheduleDate
 import com.orbit.app.domain.model.Assignment
@@ -85,7 +87,7 @@ class ItemViewModelTest {
         model.removeReminderOffset(10.minutes)
         model.addReminderOffset(60.minutes)
         assertEquals(original, items.observeItems("space-1").first().single().modules.reminder)
-        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminderDraft)
+        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminderDraft?.reminder)
         model.saveReminder()
         assertFalse(model.uiState.value.editingReminder)
         assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminder)
@@ -108,7 +110,7 @@ class ItemViewModelTest {
         model.removeReminderOffset(10.minutes)
         model.dismissReminder()
         model.openReminder()
-        assertEquals(original, model.uiState.value.reminderDraft)
+        assertEquals(original, model.uiState.value.reminderDraft?.reminder)
         assertTrue(controlled.writes.isEmpty())
         assertFalse(model.uiState.value.askNotifications)
     }

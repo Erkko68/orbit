@@ -23,7 +23,8 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.feature.item.DurationUnit
+import com.orbit.app.feature.item.reminder.CustomDuration
+import com.orbit.app.feature.item.reminder.DurationUnit
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import orbit.shared.generated.resources.Res
@@ -61,7 +62,7 @@ internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
         onBack = if (state.addingReminder) viewModel::closeAddReminder else null,
         confirmText = if (state.addingReminder) null else stringResource(Res.string.schedule_save),
         onConfirm = viewModel::saveReminder,
-        confirmEnabled = state.canSaveReminder,
+        confirmEnabled = state.canEditReminder,
     ) {
         OrbitSheetPages(state.addingReminder) { adding ->
             if (adding) AddReminderPage(state, viewModel) else ReminderList(state, viewModel)
@@ -130,7 +131,7 @@ private fun AddReminderPage(state: ItemUiState, viewModel: ItemViewModel) {
             )
         }
     }
-    val custom = state.customReminder
+    val custom = state.reminderDraft?.custom ?: CustomDuration()
     OrbitSectionHeader(stringResource(Res.string.duration_custom))
     OrbitGroup(listOf(ADD), key = { it }, modifier = Modifier.fillMaxWidth()) {
         OrbitGroupRow(Modifier.fillMaxWidth()) {

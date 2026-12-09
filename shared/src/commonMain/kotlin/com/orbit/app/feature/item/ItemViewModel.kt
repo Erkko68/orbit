@@ -28,6 +28,8 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.reminder.DurationUnit
+import com.orbit.app.feature.item.reminder.ReminderDraft
 import com.orbit.app.feature.item.schedule.RepeatUnit
 import com.orbit.app.feature.item.schedule.ScheduleDate
 import com.orbit.app.feature.item.schedule.ScheduleDraft
@@ -278,84 +280,40 @@ class ItemViewModel(
 
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
-        if (uiState.value.canSubmit && uiState.value.showsReminder) {
-            val reminder = uiState.value.reminder ?: NoReminder
-            form.update {
-                it.copy(
-                    editingReminder = true,
-                    reminderDraft = reminder,
-                    addingReminder = false,
-                    failed = false
-                )
-            }
+        val state = uiState.value
+        if (state.canSubmit && state.showsReminder) {
+            form.update { it.copy(reminderDraft = ReminderDraft.of(state.reminder), failed = false) }
         }
     }
 
-    fun dismissReminder() {
-        form.update {
-            it.copy(
-                editingReminder = false,
-                reminderDraft = NoReminder,
-                addingReminder = false,
-                customReminder = CustomDuration()
-            )
-        }
-    }
+    fun dismissReminder() = form.update { it.copy(reminderDraft = null) }
 
-    fun openAddReminder() = form.update { it.copy(addingReminder = true, customReminder = CustomDuration(), failed = false) }
+    fun openAddReminder() = updateReminder { it.startAdding() }
 
-    fun closeAddReminder() = form.update { it.copy(addingReminder = false) }
+    fun closeAddReminder() = form.update { it.copy(reminderDraft = it.reminderDraft?.stopAdding()) }
 
     /** Adds the moment to the list, which the sheet then shows again. */
-    fun addReminderOffset(offset: Duration) {
-        if (!uiState.value.canSaveReminder) return
-        form.update { it.copy(addingReminder = false) }
-        setReminderOffsets(uiState.value.reminderOffsets + offset)
-    }
+    fun addReminderOffset(offset: Duration) = updateReminder { it.withOffset(offset) }
 
     /** Takes a moment off the draft list; Save confirms its removal. */
-    fun removeReminderOffset(offset: Duration) = setReminderOffsets(uiState.value.reminderOffsets - offset)
+    fun removeReminderOffset(offset: Duration) = updateReminder { it.withoutOffset(offset) }
 
-    fun onCustomReminderAmountChange(amount: Int) = updateCustomReminder { it.copy(amount = amount) }
+    fun onCustomReminderAmountChange(amount: Int) = updateReminder { it.withCustomAmount(amount) }
 
-    fun selectCustomReminderUnit(unit: DurationUnit) = updateCustomReminder { it.copy(unit = unit) }
+    fun selectCustomReminderUnit(unit: DurationUnit) = updateReminder { it.withCustomUnit(unit) }
 
     /** Adds the moment on the wheels. */
-    fun addCustomReminder() = form.value.customReminder.length?.let(::addReminderOffset)
+    fun addCustomReminder() = form.value.reminderDraft?.custom?.length?.let(::addReminderOffset)
 
-    /** Changes only the sheet's draft. */
-    private fun setReminderOffsets(offsets: List<Duration>) {
-        if (!uiState.value.canSaveReminder) return
-        form.update {
-            it.copy(
-                reminderDraft = it.reminderDraft.copy(offsets = offsets.distinct().sorted()),
-                failed = false
-            )
-        }
-    }
-
-    fun selectReminderRepeat(repeat: ReminderRepeat?) {
-        if (!uiState.value.canSaveReminder) return
-        form.update { it.copy(reminderDraft = it.reminderDraft.copy(repeat = repeat), failed = false) }
-    }
+    fun selectReminderRepeat(repeat: ReminderRepeat?) = updateReminder { it.withRepeat(repeat) }
 
     fun saveReminder() {
-        if (!uiState.value.canSaveReminder) return
-        val value = form.value.reminderDraft
-        val reminder = value.takeIf { it.offsets.isNotEmpty() || it.repeat != null }
-        val previous = uiState.value.reminder
-        val hadReminders = previous != null && (previous.offsets.isNotEmpty() || previous.repeat != null)
-        val first = !hadReminders && reminder != null
+        val state = uiState.value
+        if (!state.canEditReminder) return
+        val reminder = form.value.reminderDraft?.toReminder()
+        val first = state.reminder?.isSet != true && reminder != null
         val success = {
-            form.update {
-                it.copy(
-                    editingReminder = false,
-                    addingReminder = false,
-                    reminderDraft = NoReminder,
-                    customReminder = CustomDuration(),
-                    askNotifications = it.askNotifications || first
-                )
-            }; Unit
+            form.update { it.copy(reminderDraft = null, askNotifications = it.askNotifications || first) }
         }
         if (isNew) {
             edit(
@@ -626,8 +584,10 @@ class ItemViewModel(
     private fun List<ChecklistEntry>.nextOrder(): Int =
         mapIndexed { index, entry -> entry.order ?: index }.maxOrNull()?.plus(1) ?: 0
 
-    private fun updateCustomReminder(change: (CustomDuration) -> CustomDuration) = form.update {
-        it.copy(customReminder = change(it.customReminder), failed = false)
+    /** Changes only the sheet's draft, once it is open on something that can be changed. */
+    private fun updateReminder(change: (ReminderDraft) -> ReminderDraft) {
+        if (!uiState.value.canEditReminder) return
+        form.update { it.copy(reminderDraft = it.reminderDraft?.let(change), failed = false) }
     }
 
     private fun updateChecklistEditor(change: (ChecklistEditor) -> ChecklistEditor) = form.update {
