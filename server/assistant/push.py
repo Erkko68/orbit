@@ -22,6 +22,13 @@ SEND_URL = "https://fcm.googleapis.com/v1/projects/{project}/messages:send"
 # Firestore's ids, which are also valid in a topic name.
 ID = re.compile(r"[A-Za-z0-9]{1,128}")
 EVENTS = {"changed", "completed"}
+CHANGE_ID = re.compile(r"[A-Za-z0-9-]{1,128}")
+MAX_ID_LENGTH = 128
+# Most members a space can have, so the most assignees one change can name.
+MAX_ASSIGNEES = 100
+# The size we allow the whole message, ids from the caller included. 2048 is the topic payload limit we were designed
+# against (FCM's v1 docs allow up to 4096 for a data message); staying under the smaller one is always safe.
+MAX_PAYLOAD_BYTES = 2048
 
 # Sends a change for the caller (uid, their ID token) described by the call's data. Raises AssistantError.
 Notify = Callable[[str, str, object], None]
@@ -51,7 +58,7 @@ def notifier(project: str, access_token: Callable[[], str], post: Post, get: Get
             "data": {"spaceId": space, "itemId": item, "event": event, "actor": uid, **extra},
             "android": {"priority": "high" if event == "completed" or "assignedIds" in extra else "normal"},
         }
-        if len(json.dumps(message).encode()) > 2048:
+        if len(json.dumps(message).encode()) > MAX_PAYLOAD_BYTES:
             raise AssistantError("INVALID_ARGUMENT", "Change ids exceed the topic payload limit.")
         try:
             post(SEND_URL.format(project=project), {"message": message}, headers={"Authorization": f"Bearer {access_token()}"})
@@ -77,13 +84,13 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
     change_id = data.get("changeId")
     assigned = data.get("assignedIds", [])
     if change_id is not None:
-        if not isinstance(change_id, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,128}", change_id):
+        if not isinstance(change_id, str) or not CHANGE_ID.fullmatch(change_id):
             raise AssistantError("INVALID_ARGUMENT", "Invalid changeId.")
         result["changeId"] = change_id
     if (
         not isinstance(assigned, list)
-        or len(assigned) > 100
-        or any(not isinstance(uid, str) or not uid or len(uid) > 128 for uid in assigned)
+        or len(assigned) > MAX_ASSIGNEES
+        or any(not isinstance(uid, str) or not uid or len(uid) > MAX_ID_LENGTH for uid in assigned)
         or not isinstance(data.get("turn", False), bool)
         or (assigned and change_id is None)
     ):
@@ -92,9 +99,6 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
     if recipients:
         result["assignedIds"] = json.dumps(recipients, separators=(",", ":"))
         result["turn"] = "true" if data.get("turn", False) else "false"
-    # FCM's topic payload limit is 2048 bytes, including ids supplied by the caller.
-    if len(json.dumps(result).encode()) > 1500:
-        raise AssistantError("INVALID_ARGUMENT", "Change ids exceed the push payload limit.")
     return result
 
 
