@@ -849,7 +849,7 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Rolls")
         model.onChecklistQuantityChange("2")
         model.saveChecklistEntry()
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
         val changed = model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
         assertEquals(ChecklistEntry(added.id, "Rolls", quantity = 2, order = 1), changed.last())
         assertEquals(ChecklistEntry("first", "Milk"), changed.first())
@@ -873,7 +873,7 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Milk")
         for (quantity in listOf("0", "-2", "abc", "999999999999")) {
             model.onChecklistQuantityChange(quantity)
-            assertTrue(model.uiState.value.checklistEditor?.quantityInvalid == true)
+            assertTrue(model.uiState.value.checklistDraft.editing?.quantityInvalid == true)
             model.saveChecklistEntry()
         }
         assertTrue(controlled.writes.isEmpty())
@@ -893,11 +893,11 @@ class ItemViewModelTest {
         model.onChecklistTextChange("Oat milk")
         model.saveChecklistEntry()
         assertTrue(model.uiState.value.failed)
-        assertEquals("Oat milk", model.uiState.value.checklistEditor?.text)
+        assertEquals("Oat milk", model.uiState.value.checklistDraft.editing?.text)
 
         model.removeChecklistEntry()
         assertTrue(model.uiState.value.failed)
-        assertEquals("first", model.uiState.value.checklistEditor?.entryId)
+        assertEquals("first", model.uiState.value.checklistDraft.editing?.entryId)
         assertEquals(listOf("updateEntry", "removeEntry"), controlled.writes)
         assertEquals(listOf(ChecklistEntry("first", "Milk")), model.uiState.value.modules.filterIsInstance<Checklist>().single().entries)
     }
@@ -1050,7 +1050,7 @@ class ItemViewModelTest {
         model.onChecklistQuantityChange("2")
         model.saveChecklistEntry()
         assertEquals(ChecklistEntry(id, "Oat milk", quantity = 2, order = 0), model.uiState.value.shownEntries.single())
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
 
         model.editChecklistEntry(id)
         model.removeChecklistEntry()
@@ -1425,7 +1425,7 @@ class ItemViewModelTest {
         model.onNewEntryChange("Eggs")
         model.addNewEntry()
         model.editChecklistEntry("bread")
-        assertNull(model.uiState.value.checklistEditor)
+        assertNull(model.uiState.value.checklistDraft.editing)
 
         val entries = model.uiState.first { it.entryCount == 3 }.shownEntries
         assertTrue(entries.single { it.text == "Milk" }.checked)
@@ -1511,7 +1511,7 @@ class ItemViewModelTest {
         assertTrue(model.uiState.value.canAddEntry)
         model.addNewEntry()
 
-        assertEquals("", model.uiState.value.newEntry)
+        assertEquals("", model.uiState.value.checklistDraft.newEntry)
         assertEquals(listOf("Milk"), model.uiState.value.shownEntries.map { it.text })
     }
 
@@ -1534,7 +1534,7 @@ class ItemViewModelTest {
         model.addNewEntry()
 
         assertTrue(model.uiState.value.failed)
-        assertEquals("Milk", model.uiState.value.newEntry)
+        assertEquals("Milk", model.uiState.value.checklistDraft.newEntry)
 
         model.onNewEntryChange("Milk!")
         assertFalse(model.uiState.value.failed)

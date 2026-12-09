@@ -151,7 +151,7 @@ fun ItemScreen(
         list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense) },
     )
     state.scheduleDraft?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
-    state.checklistEditor?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
+    state.checklistDraft.editing?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
     if (state.pickingMember) AssigneeSheet(state, viewModel)
     if (state.editingReminder) ReminderSheet(state, viewModel)
     if (state.editingEffort) EffortSheet(state, viewModel)
@@ -384,7 +384,7 @@ private fun LazyListScope.checklist(state: ItemUiState, viewModel: ItemViewModel
             EntryRow(row, viewModel)
         } else {
             OrbitAddRow(
-                value = state.newEntry,
+                value = state.checklistDraft.newEntry,
                 onValueChange = viewModel::onNewEntryChange,
                 placeholder = stringResource(Res.string.list_add_entry),
                 onAdd = viewModel::addNewEntry,

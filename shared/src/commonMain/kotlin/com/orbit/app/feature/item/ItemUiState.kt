@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.effort.EffortDraft
 import com.orbit.app.feature.item.reminder.ReminderDraft
 import com.orbit.app.feature.item.schedule.ScheduleDraft
@@ -71,15 +72,12 @@ data class ItemUiState(
     val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
     val scheduleDraft: ScheduleDraft? = null,
-    val checklistEditor: ChecklistEditor? = null,
     /** A reminder was just added, so notifications get allowed. */
     val askNotifications: Boolean = false,
     /** Whether the sheet that picks who has the item is open. */
     val pickingMember: Boolean = false,
-    /** What is typed in the field that adds to the checklist. */
-    val newEntry: String = "",
-    /** Entries just ticked, by the state they had: they stay put a moment, so the tick is seen before the row moves. */
-    val settling: Map<String, Boolean> = emptyMap(),
+    /** What the checklist keeps on the screen: the entry being typed or edited and the ones just ticked. */
+    val checklistDraft: ChecklistDraft = ChecklistDraft(),
 ) {
     val isDone: Boolean get() = status is ItemStatus.Done
 
@@ -106,7 +104,7 @@ data class ItemUiState(
     /** Mark done shows on a written item without entries: a checklist finishes by itself (ADR 0008). */
     val showsDone: Boolean get() = !isNew && loaded && !hasEntries
     val canSaveSchedule: Boolean get() = canSubmit && scheduleDraft?.schedule != null
-    val canSaveChecklist: Boolean get() = canSubmit && checklistEditor?.canSave == true
+    val canSaveChecklist: Boolean get() = canSubmit && checklistDraft.canSaveEntry
 
     val cost: Cost? get() = modules.filterIsInstance<Cost>().firstOrNull()
     val effort: Effort? get() = modules.filterIsInstance<Effort>().firstOrNull()
@@ -210,10 +208,10 @@ data class ItemUiState(
     val canAddExpense: Boolean get() = !isNew && loaded && !submitting && checklist != null && may.expenses
 
     /** One list, what is left first. An entry just ticked keeps its place for a moment. */
-    val shownEntries: List<ChecklistEntry> get() = entries.sortedBy { settling[it.id] ?: it.checked }
+    val shownEntries: List<ChecklistEntry> get() = checklistDraft.shown(entries)
 
     val checkedCount: Int get() = entries.count { it.checked }
     val entryCount: Int get() = entries.size
 
-    val canAddEntry: Boolean get() = loaded && does && newEntry.isNotBlank()
+    val canAddEntry: Boolean get() = loaded && does && checklistDraft.newEntry.isNotBlank()
 }

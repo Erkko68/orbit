@@ -10,7 +10,7 @@ import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTextField
-import com.orbit.app.feature.item.ChecklistEditor
+import com.orbit.app.feature.item.checklist.EntryDraft
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import orbit.shared.generated.resources.Res
@@ -25,7 +25,7 @@ import orbit.shared.generated.resources.schedule_save
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun ChecklistEditorSheet(editor: ChecklistEditor, state: ItemUiState, viewModel: ItemViewModel) {
+internal fun ChecklistEditorSheet(editor: EntryDraft, state: ItemUiState, viewModel: ItemViewModel) {
     OrbitSheet(
         title = stringResource(Res.string.checklist_edit_title),
         closeDescription = stringResource(Res.string.close),

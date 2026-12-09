@@ -736,7 +736,7 @@ class ItemScreenTest : ComposeTest() {
         addField().performTextInput("lk")
         waitForIdle()
 
-        assertEquals("milk", viewModel.uiState.value.newEntry)
+        assertEquals("milk", viewModel.uiState.value.checklistDraft.newEntry)
     }
 
     @Test

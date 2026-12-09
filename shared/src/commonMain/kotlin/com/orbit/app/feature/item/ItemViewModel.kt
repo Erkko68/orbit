@@ -28,6 +28,13 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.checklist.ChecklistDraft
+import com.orbit.app.feature.item.checklist.added
+import com.orbit.app.feature.item.checklist.edited
+import com.orbit.app.feature.item.checklist.nextOrder
+import com.orbit.app.feature.item.checklist.withChecked
+import com.orbit.app.feature.item.checklist.withEntries
+import com.orbit.app.feature.item.checklist.without
 import com.orbit.app.feature.item.effort.EffortDraft
 import com.orbit.app.feature.item.reminder.DurationUnit
 import com.orbit.app.feature.item.reminder.ReminderDraft
@@ -475,42 +482,37 @@ class ItemViewModel(
     fun editChecklistEntry(entryId: String) {
         if (!uiState.value.canEdit) return
         val entry = entries().firstOrNull { it.id == entryId } ?: return
-        form.update { it.copy(checklistEditor = ChecklistEditor.of(entry), failed = false) }
+        form.update { it.copy(checklistDraft = it.checklistDraft.edit(entry), failed = false) }
     }
 
-    fun dismissChecklistEditor() = form.update { it.copy(checklistEditor = null) }
+    fun dismissChecklistEditor() = updateChecklist(clearsFailure = false) { it.closeEntry() }
 
-    fun onChecklistTextChange(text: String) = updateChecklistEditor { it.copy(text = text) }
+    fun onChecklistTextChange(text: String) = updateChecklist { it.withText(text) }
 
-    fun onChecklistQuantityChange(quantity: String) = updateChecklistEditor { it.copy(quantity = quantity) }
+    fun onChecklistQuantityChange(quantity: String) = updateChecklist { it.withQuantity(quantity) }
 
     fun saveChecklistEntry() {
         if (!uiState.value.canSaveChecklist) return
-        val editor = form.value.checklistEditor ?: return
-        if (entries().none { it.id == editor.entryId }) return
-        val text = editor.text.trim()
+        val editing = form.value.checklistDraft.editing ?: return
+        if (entries().none { it.id == editing.entryId }) return
         edit(
-            local = { modules ->
-                modules.withEntries { all ->
-                    all.map { if (it.id == editor.entryId) it.copy(text = text, quantity = editor.quantityValue) else it }
-                }
-            },
-            onSuccess = { form.update { it.copy(checklistEditor = null) } },
-        ) { items.updateEntry(spaceId, itemId, editor.entryId, text, editor.quantityValue) }
+            local = { modules -> modules.withEntries { it.edited(editing) } },
+            onSuccess = { updateChecklist(clearsFailure = false) { it.closeEntry() } },
+        ) { items.updateEntry(spaceId, itemId, editing.entryId, editing.text.trim(), editing.quantityValue) }
     }
 
-    fun onNewEntryChange(text: String) = form.update { it.copy(newEntry = text, failed = false) }
+    fun onNewEntryChange(text: String) = updateChecklist { it.withNewEntry(text) }
 
     /** Adds what was typed and clears the field at once, ready for the next one. A failure puts the text back. */
     fun addNewEntry() {
         if (!uiState.value.canAddEntry) return
-        val text = form.value.newEntry.trim()
+        val text = form.value.checklistDraft.newEntry.trim()
         val order = entries().nextOrder()
-        form.update { it.copy(newEntry = "") }
+        updateChecklist(clearsFailure = false) { it.withoutNewEntry() }
         edit(
             allowed = uiState.value.does,
-            local = { modules -> modules.withEntries { it + ChecklistEntry("entry-$order", text, order = order) } },
-            onFailure = { form.update { it.copy(newEntry = it.newEntry.ifEmpty { text }) } },
+            local = { modules -> modules.withEntries { it.added(text, order) } },
+            onFailure = { updateChecklist(clearsFailure = false) { it.restoringNewEntry(text) } },
         ) {
             items.addEntry(spaceId, itemId, text, null, order)
             if (uiState.value.isDone) items.reopen(spaceId, itemId)
@@ -518,14 +520,14 @@ class ItemViewModel(
     }
 
     fun removeChecklistEntry() {
-        val entryId = form.value.checklistEditor?.entryId ?: return
+        val entryId = form.value.checklistDraft.editing?.entryId ?: return
         if (entries().none { it.id == entryId }) return
         edit(
-            local = { modules -> modules.withEntries { all -> all.filterNot { it.id == entryId } } },
-            onSuccess = { form.update { it.copy(checklistEditor = null) } },
+            local = { modules -> modules.withEntries { it.without(entryId) } },
+            onSuccess = { updateChecklist(clearsFailure = false) { it.closeEntry() } },
         ) {
             items.removeEntry(spaceId, itemId, entryId)
-            settleStatus(entries().filterNot { it.id == entryId })
+            settleStatus(entries().without(entryId))
         }
     }
 
@@ -533,17 +535,14 @@ class ItemViewModel(
     fun toggleChecklistEntry(entryId: String) {
         if (!uiState.value.does) return
         val entry = entries().firstOrNull { it.id == entryId } ?: return
-        form.update { it.copy(settling = it.settling + (entryId to entry.checked)) }
+        updateChecklist(clearsFailure = false) { it.ticked(entryId, entry.checked) }
         viewModelScope.launch {
             delay(ENTRY_SETTLE)
-            form.update { it.copy(settling = it.settling - entryId) }
+            updateChecklist(clearsFailure = false) { it.settled(entryId) }
         }
-        val toggled: (List<ChecklistEntry>) -> List<ChecklistEntry> = { all ->
-            all.map { if (it.id == entryId) it.copy(checked = !entry.checked) else it }
-        }
-        edit(local = { it.withEntries(toggled) }, allowed = uiState.value.does) {
+        edit(local = { it.withEntries { all -> all.withChecked(entryId, !entry.checked) } }, allowed = uiState.value.does) {
             items.setEntryChecked(spaceId, itemId, entryId, !entry.checked)
-            settleStatus(toggled(entries()))
+            settleStatus(entries().withChecked(entryId, !entry.checked))
         }
     }
 
@@ -563,12 +562,6 @@ class ItemViewModel(
     private fun entries(): List<ChecklistEntry> =
         uiState.value.modules.filterIsInstance<Checklist>().firstOrNull()?.entries.orEmpty()
 
-    private fun ItemModules.withEntries(change: (List<ChecklistEntry>) -> List<ChecklistEntry>): ItemModules =
-        with(Checklist(change(checklist?.entries.orEmpty())))
-
-    private fun List<ChecklistEntry>.nextOrder(): Int =
-        mapIndexed { index, entry -> entry.order ?: index }.maxOrNull()?.plus(1) ?: 0
-
     private fun updateEffort(change: (EffortDraft) -> EffortDraft) {
         if (form.value.submitting) return
         form.update { it.copy(effortDraft = it.effortDraft?.let(change), failed = false) }
@@ -580,9 +573,9 @@ class ItemViewModel(
         form.update { it.copy(reminderDraft = it.reminderDraft?.let(change), failed = false) }
     }
 
-    private fun updateChecklistEditor(change: (ChecklistEditor) -> ChecklistEditor) = form.update {
-        it.copy(checklistEditor = it.checklistEditor?.let(change), failed = false)
-    }
+    /** Typing in the checklist clears a failure, the bookkeeping of the entries ([clearsFailure] off) does not. */
+    private fun updateChecklist(clearsFailure: Boolean = true, change: (ChecklistDraft) -> ChecklistDraft) =
+        form.update { it.copy(checklistDraft = change(it.checklistDraft), failed = it.failed && !clearsFailure) }
 
     private fun updateSchedule(change: (ScheduleDraft) -> ScheduleDraft) = form.update {
         it.copy(scheduleDraft = it.scheduleDraft?.let(change), failed = false)
