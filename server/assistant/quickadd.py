@@ -18,8 +18,9 @@ from assistant.interview import (
     context_text,
     example_dates,
     parse_interview,
+    today_text,
 )
-from assistant.proposals import item_errors, load, schema_errors
+from assistant.proposals import item_errors, kept, load, schema_errors
 
 QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v1.md").read_text(encoding="utf-8"))
 
@@ -73,7 +74,7 @@ def _prompt(request: QuickAdd) -> str:
     space = request.space
     return QUICK_ADD_PROMPT.substitute(
         language=space.language,
-        today=f"{space.today.strftime('%A')} {space.today.isoformat()}",
+        today=today_text(space.today),
         calendar=calendar_text(space.today),
         **example_dates(space.today),
         context=context_text(space),
@@ -90,13 +91,7 @@ def checked_quick_add(answer: object, handles: set[str]) -> dict:
         or not isinstance(answer.get("items"), list)
     ):
         raise ValueError(f"not a quick add of version {QUICK_ADD_VERSION}")
-    items = []
-    for index, proposal in enumerate(answer["items"]):
-        errors = proposal_errors(proposal, handles)
-        if errors:
-            logging.warning("Dropped proposal %d of the quick add: %s", index, "; ".join(errors))
-        else:
-            items.append(proposal)
+    items = kept(answer["items"], lambda proposal: proposal_errors(proposal, handles), "quick add")
     return {"version": QUICK_ADD_VERSION, "items": items}
 
 

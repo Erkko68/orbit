@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from collections.abc import Callable
 from datetime import date
 
 from assistant import SCHEMAS
@@ -49,14 +50,20 @@ def checked_plan(plan: object, handles: set[str]) -> dict:
         plan_errors += _space_errors(plan["space"])
     if plan_errors:
         raise ValueError("; ".join(plan_errors))
-    items = []
-    for index, item in enumerate(plan["items"]):
-        errors = item_errors(item, handles)
-        if errors:
-            logging.warning("Dropped proposal %d of the plan: %s", index, "; ".join(errors))
-        else:
-            items.append(item)
+    items = kept(plan["items"], lambda item: item_errors(item, handles), "plan")
     return {**plan, "items": items}
+
+
+def kept(proposals: list, errors_of: Callable[[object], list[str]], source: str) -> list:
+    """The [proposals] with no errors, each of the others logged with why. [source] says what they came from."""
+    items = []
+    for index, proposal in enumerate(proposals):
+        errors = errors_of(proposal)
+        if errors:
+            logging.warning("Dropped proposal %d of the %s: %s", index, source, "; ".join(errors))
+        else:
+            items.append(proposal)
+    return items
 
 
 def _space_errors(space: object) -> list[str]:

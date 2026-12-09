@@ -222,6 +222,11 @@ def answers_text(interview: Interview) -> str:
     return "\n".join(lines)
 
 
+def today_text(today: date) -> str:
+    """The day as the prompts say it: its weekday, then the date."""
+    return f"{today.strftime('%A')} {today.isoformat()}"
+
+
 def calendar_text(today: date) -> str:
     """The days from [today] on, one per line with its weekday's name and number (1 is Monday), as the schema counts."""
     days = (today + timedelta(days=offset) for offset in range(CALENDAR_DAYS))
@@ -300,7 +305,7 @@ def _plan(interview: Interview, generate: Generate) -> dict:
     prompt = PLAN_PROMPT.substitute(
         context=context_text(interview),
         answers=answers_text(interview),
-        today=f"{interview.today.strftime('%A')} {interview.today.isoformat()}",
+        today=today_text(interview.today),
         calendar=calendar_text(interview.today),
         **example_dates(interview.today),
         space_rule=space_rule,
@@ -321,7 +326,7 @@ def _removal(interview: Interview, generate: Generate) -> dict:
         return {"items": []}
     prompt = REMOVAL_PROMPT.substitute(
         language=interview.language,
-        today=f"{interview.today.strftime('%A')} {interview.today.isoformat()}",
+        today=today_text(interview.today),
         removable=removable_text(interview.removable),
         answers=answers_text(interview),
     )
