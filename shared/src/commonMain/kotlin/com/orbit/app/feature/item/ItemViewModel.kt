@@ -276,7 +276,7 @@ class ItemViewModel(
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
         if (uiState.value.canSubmit && uiState.value.showsReminder) {
-            val reminder = uiState.value.reminder ?: Reminder(emptyList())
+            val reminder = uiState.value.reminder ?: NoReminder
             form.update {
                 it.copy(
                     editingReminder = true,
@@ -292,7 +292,7 @@ class ItemViewModel(
         form.update {
             it.copy(
                 editingReminder = false,
-                reminderDraft = Reminder(emptyList()),
+                reminderDraft = NoReminder,
                 addingReminder = false,
                 customReminder = CustomDuration()
             )
@@ -348,7 +348,7 @@ class ItemViewModel(
                 it.copy(
                     editingReminder = false,
                     addingReminder = false,
-                    reminderDraft = Reminder(emptyList()),
+                    reminderDraft = NoReminder,
                     customReminder = CustomDuration(),
                     askNotifications = it.askNotifications || first
                 )

@@ -40,9 +40,6 @@ import orbit.shared.generated.resources.item_add_reminder
 import orbit.shared.generated.resources.reminder_add
 import orbit.shared.generated.resources.reminder_remove
 import orbit.shared.generated.resources.reminder_repeat
-import orbit.shared.generated.resources.reminder_repeat_none
-import orbit.shared.generated.resources.reminder_repeat_hourly
-import orbit.shared.generated.resources.reminder_repeat_daily
 import orbit.shared.generated.resources.reminder_repeat_help
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -110,13 +107,7 @@ private fun ReminderList(state: ItemUiState, viewModel: ItemViewModel) {
         modifier = Modifier.fillMaxWidth()
     ) { repeat ->
         OrbitChoiceRow(
-            title = stringResource(
-                when (repeat) {
-                    null -> Res.string.reminder_repeat_none
-                    ReminderRepeat.HOURLY -> Res.string.reminder_repeat_hourly
-                    ReminderRepeat.DAILY -> Res.string.reminder_repeat_daily
-                }
-            ),
+            title = reminderRepeatLabel(repeat),
             checked = state.reminderRepeat == repeat,
             onClick = { viewModel.selectReminderRepeat(repeat) },
             enabled = state.canSubmit,

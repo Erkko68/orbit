@@ -46,7 +46,8 @@ data class ItemUiState(
     val createdBy: String? = null,
     /** The sheet that lists the reminders is showing. */
     val editingReminder: Boolean = false,
-    val reminderDraft: Reminder = Reminder(emptyList()),
+    /** The reminders being edited in the sheet; Save writes them, closing discards them. */
+    val reminderDraft: Reminder = NoReminder,
     val editingEffort: Boolean = false,
     val effortDraft: Int = 1,
     val removingEffort: Boolean = false,
@@ -218,3 +219,6 @@ data class ItemUiState(
 
     val canAddEntry: Boolean get() = loaded && does && newEntry.isNotBlank()
 }
+
+/** A reminder with no moment and no repeat: what the sheet starts from, and what Save turns into no reminder. */
+internal val NoReminder = Reminder(emptyList())
