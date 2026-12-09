@@ -329,6 +329,8 @@
     <string name="notification_permission_open_settings">Apri impostazioni</string>
     <string name="notification_permission_not_now">Non ora</string>
     <string name="notification_item_completed">%1$s ha completato %2$s</string>
+    <string name="notification_item_assigned">%1$s ti ha assegnato %2$s</string>
+    <string name="notification_item_turn">È il tuo turno: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Detta</string>
     <string name="dictation_stop">Interrompi la dettatura</string>

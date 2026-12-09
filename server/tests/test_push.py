@@ -49,6 +49,57 @@ def test_a_silent_change_goes_as_normal_priority():
     assert body["message"]["android"] == {"priority": "normal"}
 
 
+def test_new_assignees_travel_with_the_completion_in_one_high_priority_message():
+    [(_, body, _)] = sent_by(space_of("ana", "ben"), {
+        **CHANGE, "changeId": "change-1", "assignedIds": ["ben", "ana", "ben"], "turn": True,
+    })
+    data = body["message"]["data"]
+    assert data == {**CHANGE, "actor": "ana", "changeId": "change-1", "assignedIds": '["ben"]', "turn": "true"}
+    assert body["message"]["android"] == {"priority": "high"}
+
+
+def test_a_direct_assignment_is_high_priority_too():
+    [(_, body, _)] = sent_by(space_of("ana", "ben"), {
+        **CHANGE, "event": "changed", "changeId": "change-1", "assignedIds": ["ben"],
+    })
+    assert body["message"]["android"] == {"priority": "high"}
+    assert body["message"]["data"]["turn"] == "false"
+
+
+def test_self_assignment_only_resyncs_and_never_forwards_unrecognised_content():
+    [(_, body, _)] = sent_by(space_of("ana"), {
+        **CHANGE, "event": "changed", "changeId": "change-1", "assignedIds": ["ana"], "title": "private",
+    })
+    assert body["message"]["android"] == {"priority": "normal"}
+    assert body["message"]["data"] == {**CHANGE, "event": "changed", "actor": "ana", "changeId": "change-1"}
+
+
+@pytest.mark.parametrize("extra", [
+    {"changeId": "../bad"}, {"changeId": 5}, {"assignedIds": "ben"}, {"assignedIds": ["ben"]},
+    {"changeId": "c", "assignedIds": [None]}, {"changeId": "c", "assignedIds": [""]},
+    {"changeId": "c", "assignedIds": ["x" * 129]}, {"turn": "true"},
+    {"changeId": "c", "assignedIds": ["b"] * 101},
+    {"changeId": "c", "assignedIds": [str(i).zfill(3) * 40 for i in range(20)]},
+])
+def test_refuses_malformed_assignment_data_before_sending(extra):
+    with pytest.raises(AssistantError) as error:
+        sent_by(space_of("ana"), {**CHANGE, **extra})
+    assert error.value.status == "INVALID_ARGUMENT"
+
+
+def test_checks_the_full_topic_message_size_including_its_space_item_and_actor_ids():
+    actor = "a" * 128
+    data = {
+        "spaceId": "s" * 128, "itemId": "i" * 128, "event": "changed", "changeId": "c" * 128,
+        "assignedIds": [str(i).zfill(3) * 42 for i in range(10)],
+    }
+    # Individually valid metadata can still exceed FCM's topic limit with the other identifiers.
+    push.assignment_data(data, actor)
+    with pytest.raises(AssistantError) as error:
+        sent_by(space_of(actor), data, uid=actor)
+    assert error.value.status == "INVALID_ARGUMENT"
+
+
 def test_reads_the_space_as_the_caller():
     reads = []
 
@@ -103,6 +154,7 @@ def test_a_failed_send_is_unavailable():
         {**CHANGE, "event": "deleted"},
         {**CHANGE, "spaceId": "../users"},
         {**CHANGE, "itemId": 7},
+        {**CHANGE, "event": []},
     ],
 )
 def test_refuses_data_that_is_not_a_change(data):

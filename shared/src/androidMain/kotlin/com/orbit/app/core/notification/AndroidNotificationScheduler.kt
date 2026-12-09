@@ -38,6 +38,11 @@ class AndroidNotificationScheduler(
         setAlarm(id, pending.atMillis)
     }
 
+    override fun showNow(id: String, title: String, body: String) {
+        store.putString(id, Json.encodeToString(Pending(0, title, body)))
+        show(id)
+    }
+
     override fun cancel(id: String) {
         store.remove(id)
         alarms.cancel(alarmIntent(id))

@@ -1,6 +1,8 @@
 package com.orbit.app.data.repository
 
 import com.orbit.app.data.mapper.actionKey
+import com.orbit.app.data.mapper.AssignmentDocument
+import com.orbit.app.data.mapper.assignmentOf
 import com.orbit.app.data.mapper.activityDocument
 import com.orbit.app.data.mapper.targetKey
 import com.orbit.app.domain.model.ActivityAction
@@ -50,7 +52,8 @@ class FirestoreUndoRepository(
     }
 
     override suspend fun undoPlan(spaceId: String, planId: String) {
-        val entries = activity(spaceId).where { "planId" equalTo planId }.get(Source.CACHE).documents.map { Entry.of(it) }
+        val entries =
+            activity(spaceId).where { "planId" equalTo planId }.get(Source.CACHE).documents.map { Entry.of(it) }
         check(entries.isNotEmpty()) { "No entries of the plan $planId" }
         entries.forEach { ensureCurrent(spaceId, it) }
         val userId = auth.requireUser().id
@@ -61,8 +64,19 @@ class FirestoreUndoRepository(
 
     /** Pushes the items among [entries]' targets once the batch is in; an expense moves no reminder. */
     private suspend fun commit(what: String, spaceId: String, entries: List<Entry>, batch: WriteBatch) {
-        val itemIds = entries.filter { it.target == ActivityTarget.ITEM }.map { it.targetId }.distinct()
-        if (itemIds.isEmpty()) writeLocally(what) { batch.commit() } else push.writePushed(what, spaceId, itemIds) { batch.commit() }
+        val changes = entries.filter { it.target == ActivityTarget.ITEM }.map { entry ->
+            val document = firestore.collection(SPACES).document(spaceId).collection(ITEMS).document(entry.targetId)
+            // A deleted item need not still have a cache entry: undo recreates it from the history alone.
+            val before = if (entry.action == ActivityAction.EDIT) {
+                document.get(Source.CACHE).field<AssignmentDocument>("modules.assignment")?.let(::assignmentOf)
+            } else null
+            undoAssignmentPushChange(entry.targetId, before, entry.action, entry.changes)
+        }
+        if (changes.isEmpty()) writeLocally(what) { batch.commit() } else push.writePushed(
+            what,
+            spaceId,
+            changes
+        ) { batch.commit() }
     }
 
     /** Refuses an entry when a later one is about the same target: it is no longer as the entry left it. */

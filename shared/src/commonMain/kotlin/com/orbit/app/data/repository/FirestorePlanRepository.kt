@@ -21,6 +21,7 @@ import dev.gitlive.firebase.firestore.FirebaseFirestore
 class FirestorePlanRepository(
     private val auth: AuthRepository,
     private val firestore: FirebaseFirestore,
+    private val push: ItemChangePush,
 ) : PlanRepository {
     override suspend fun confirm(spaceId: String, plan: PlanReview): String {
         val user = auth.requireUser()
@@ -36,7 +37,7 @@ class FirestorePlanRepository(
         }
         // A plan that creates its space takes the space's id, so undo knows not to empty the space (ADR 0021).
         val planId = if (spaceId.isEmpty()) space.id else space.collection(ACTIVITY).document.id
-        plan.accepted.forEach { proposal ->
+        val changes = plan.accepted.map { proposal ->
             val item = space.collection(ITEMS).document
             batch.set(item, itemDocument(space.id, proposal.item, user.id)) { encodeDefaults = false }
             batch.logActivity(
@@ -45,8 +46,9 @@ class FirestorePlanRepository(
                     user.id, ActivityAction.CREATE, ActivityTarget.ITEM, item.id, proposal.item.title, planId = planId,
                 ),
             )
+            assignmentPushChange(item.id, null, proposal.item.modules.assignment)
         }
-        writeLocally("Plan for space ${space.id}") { batch.commit() }
+        push.writePushed("Plan for space ${space.id}", space.id, changes) { batch.commit() }
         return space.id
     }
 }

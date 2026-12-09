@@ -421,6 +421,8 @@ Every write above but the reads also adds an entry to `spaces/{id}/activity` in 
 
 Once Firestore has a `create`, `delete`, `rename`, `setModule`, `removeModule`, `complete` or `reopen`, the repository asks the assistant server to push it to the other members (`ItemChangePush`, [ADR 0019](../adr/0019-item-changes-pushed-through-fcm-topics.md)). A description or a checklist entry moves no reminder and is not pushed.
 
+Assignment notifications (#90) add no stored fields or collections. The writer compares previous and next assignments and includes only newly responsible member ids in the post-commit push, including a rotation's next current member, confirmed plan items and restored assignments from undo. A batch that changes the schedule and assignment sends one envelope per item. The receiving phone reads the item under the existing rules; assignment notices exclude the actor and take precedence over a completion notice for the same recipient. Its bounded duplicate cache (`shown_item_changes`, last 128 displayed identities scoped by account, space, item and actor) lives in Multiplatform Settings. Per-space switches are #103 and are not introduced here.
+
 ### `FirestorePlanRepository`
 
 | Method | Path | Operation |

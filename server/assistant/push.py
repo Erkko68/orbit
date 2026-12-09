@@ -45,12 +45,14 @@ def notifier(project: str, access_token: Callable[[], str], post: Post, get: Get
         space, item, event = change(data)
         if uid not in members(project, space, id_token, get):
             raise AssistantError("PERMISSION_DENIED", "Only a member of the space can push its changes.")
+        extra = assignment_data(data, uid)
         message = {
             "topic": f"space-{space}",
-            "data": {"spaceId": space, "itemId": item, "event": event, "actor": uid},
-            # Only a completion may show a notice; a silent resync can wait for the phone to leave Doze.
-            "android": {"priority": "high" if event == "completed" else "normal"},
+            "data": {"spaceId": space, "itemId": item, "event": event, "actor": uid, **extra},
+            "android": {"priority": "high" if event == "completed" or "assignedIds" in extra else "normal"},
         }
+        if len(json.dumps(message).encode()) > 2048:
+            raise AssistantError("INVALID_ARGUMENT", "Change ids exceed the topic payload limit.")
         try:
             post(SEND_URL.format(project=project), {"message": message}, headers={"Authorization": f"Bearer {access_token()}"})
         except Exception as e:
@@ -64,9 +66,36 @@ def change(data: object) -> tuple[str, str, str]:
     """The space, item and event of a call's data, or INVALID_ARGUMENT."""
     if isinstance(data, dict):
         space, item, event = data.get("spaceId"), data.get("itemId"), data.get("event")
-        if all(isinstance(i, str) and ID.fullmatch(i) for i in (space, item)) and event in EVENTS:
+        if all(isinstance(i, str) and ID.fullmatch(i) for i in (space, item)) and isinstance(event, str) and event in EVENTS:
             return space, item, event
     raise AssistantError("INVALID_ARGUMENT", "Expected spaceId, itemId and an event (changed or completed).")
+
+
+def assignment_data(data: dict, actor: str) -> dict[str, str]:
+    """Optional v2 ids, encoded as strings for FCM. Old callers remain supported; content is never forwarded."""
+    result = {}
+    change_id = data.get("changeId")
+    assigned = data.get("assignedIds", [])
+    if change_id is not None:
+        if not isinstance(change_id, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,128}", change_id):
+            raise AssistantError("INVALID_ARGUMENT", "Invalid changeId.")
+        result["changeId"] = change_id
+    if (
+        not isinstance(assigned, list)
+        or len(assigned) > 100
+        or any(not isinstance(uid, str) or not uid or len(uid) > 128 for uid in assigned)
+        or not isinstance(data.get("turn", False), bool)
+        or (assigned and change_id is None)
+    ):
+        raise AssistantError("INVALID_ARGUMENT", "Expected assignedIds, a boolean turn and a changeId.")
+    recipients = sorted(set(assigned) - {actor})
+    if recipients:
+        result["assignedIds"] = json.dumps(recipients, separators=(",", ":"))
+        result["turn"] = "true" if data.get("turn", False) else "false"
+    # FCM's topic payload limit is 2048 bytes, including ids supplied by the caller.
+    if len(json.dumps(result).encode()) > 1500:
+        raise AssistantError("INVALID_ARGUMENT", "Change ids exceed the push payload limit.")
+    return result
 
 
 def members(project: str, space: str, id_token: str, get: Get) -> set[str]:

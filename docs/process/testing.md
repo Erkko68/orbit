@@ -96,7 +96,11 @@ Fakes cannot show sync between phones, offline work or notifications. Run this b
 
 - [ ] B allows notifications. An item with a reminder for B fires on B's phone at its time, also with the app closed.
 - [ ] A moves the item's date. B's reminder moves too; completing the item cancels it.
-- [ ] Push notices of other members' changes (#102, #90), once they land.
+- [ ] A assigns an item to B. B sees one assignment notice, including with the app closed; A sees none. Changing its title or date does not repeat the assignment notice. Adding another assignee notifies only that new person.
+- [ ] A assigns an item to A: no assignment notice. Removing an assignee or setting Anyone shows none.
+- [ ] A completes a recurring rotation whose next turn is B. B sees one turn notice, rather than both turn and completion. A sees none for their own action. Reordering the rotation without changing its current member shows none.
+- [ ] A confirms a plan assigning an item to B, or undoes an assignment change that restores B: B gets one assignment notice. A rejected or unconfirmed plan sends none.
+- [ ] Re-delivering a recently displayed push after restarting the receiving app does not show it again. With notifications denied, item sync and local reminder configuration still work. Test with the #90 server deployed; an APK alone does not update the endpoint.
 
 ## Firestore rules
 

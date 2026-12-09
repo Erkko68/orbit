@@ -329,6 +329,8 @@
     <string name="notification_permission_open_settings">Abrir ajustes</string>
     <string name="notification_permission_not_now">Ahora no</string>
     <string name="notification_item_completed">%1$s ha completado %2$s</string>
+    <string name="notification_item_assigned">%1$s te ha asignado %2$s</string>
+    <string name="notification_item_turn">Es tu turno: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictar</string>
     <string name="dictation_stop">Dejar de dictar</string>
