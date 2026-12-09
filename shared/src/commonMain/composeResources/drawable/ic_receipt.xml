@@ -1,0 +1,14 @@
+<!-- A receipt with a torn edge, drawn in Phosphor's bold weight. Tinted by Icon at runtime. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="24"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M56,36H200V220L168,204L128,220L88,204L56,220ZM92,92H164M92,140H164" />
+</vector>

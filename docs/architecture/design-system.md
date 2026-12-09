@@ -47,7 +47,8 @@ All in `core/designsystem/component/`, each with a UI test in `commonTest`. Befo
 |---|---|
 | `OrbitHeading` | A title over a line of secondary text |
 | `OrbitGroupRow` | One row of a group, with anything in it |
-| `OrbitTaskRow` | An item in a list, a task or a list alike: the check, the title, a line of description, when and how far along, and the faces at the end |
+| `OrbitTaskRow` | An item in Tasks, a task or a list alike: the check, the title, when and how far along, and the faces at the end |
+| `OrbitAgendaRow` | An item on the calendar: its time (or a tick once done), the title over a short label, and the faces. A tap opens it; it has no check |
 | `OrbitEntryRow` | One entry of a checklist, lighter than a check row |
 | `OrbitAmountRow` | A row about money: a title over a line, the amount at the end in Martian Mono, a face in front when it is a person. A ledger entry, or a balance: with a + or − sign the whole row is the vivid `credit` (teal) or `debit` (coral) fill, or keeps only the sign when `quiet` (another member's balance); `done` tints a reimbursement |
 | `OrbitAmountField` | An amount typed at the end of a row, such as one person's share: right-aligned in Martian Mono |
@@ -86,13 +87,15 @@ Buttons and text fields are 56 dp tall (`ControlHeight`) and take the full width
 | `OrbitButton` | The one primary action |
 | `OrbitTonalButton` | A secondary action on a blue container, a sign-in provider; shared rows can supply a shape and a compact label/padding variant while retaining the control height and theme colours |
 | `OrbitTextButton` | A tertiary text action |
-| `OrbitAddButton` | The one way to add something, floating in the same place on every screen |
+| `OrbitAddButton` | The one way to add something, floating in the same place on every screen: a pill that says what it adds, and optionally a small tonal button above it for a second way in (Quick add, a receipt). Never a menu |
+| `OrbitSegmentedButtons` | The views of one list in a switch, one selected: Month \| List, Mine \| All, Expenses \| Balances. Labels wrap at large text sizes rather than being cut |
+| `OrbitFilterButton` | The button that opens a list's one filter sheet, with a badge counting what is on |
 | `OrbitIconButton` | An icon-only action, named for screen readers |
 | `OrbitAvatarButton` | The account avatar in the top bar |
 | `OrbitCheck` | The one check: a circle that morphs into a cookie when done |
 | `OrbitTextField`, `OrbitPasswordField` | Text input. Visibility of a password is the caller's state. |
 | `OrbitAddRow` | The row of a group that adds to it, typed in place |
-| `OrbitFilterChip` | One option of a filter row |
+| `OrbitFilterChip` | One option of a filter group, in a filter sheet |
 | `OrbitNavigationBar` | The destinations of a space, in `OrbitScreen`'s `bottomBar` ([ADR 0005](../adr/0005-bottom-bar-inside-a-space.md)) |
 
 ## Adding a component

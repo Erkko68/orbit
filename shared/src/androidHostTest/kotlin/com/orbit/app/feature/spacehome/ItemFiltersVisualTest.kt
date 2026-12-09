@@ -145,28 +145,24 @@ class ItemFiltersVisualTest : ComposeTest() {
             val bills = label(Res.string.filter_bills)
             val lists = label(Res.string.filter_lists)
             val done = label(Res.string.items_filters_done)
-            fun person(value: String) = runBlocking { getString(Res.string.items_filter_person_value, value) }
-            fun kind(value: String) = runBlocking { getString(Res.string.items_filter_kind_value, value) }
+            val all = label(Res.string.filter_all)
             val name = "$language-${if (dark) "dark" else "light"}-${(scale * 100).toInt()}"
             setContent { OrbitTheme(darkTheme = dark) { SpaceHomeScreen("space-1", {}, {}, {}, {}, {}, {}) } }
             fun tab(text: String) =
                 onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role, SemanticsRole.Tab))
 
             fun calendarFilters(count: Int) =
-                onNode(hasText(if (count == 0) label(Res.string.items_filters) else runBlocking {
-                    getString(
-                        Res.string.items_filters_active,
-                        count
-                    )
-                }) and isSelectable())
-            calendarFilters(0).performScrollTo().assertIsNotSelected()
+                onNodeWithContentDescription(if (count == 0) label(Res.string.items_filters) else runBlocking {
+                    getString(Res.string.items_filters_active, count)
+                })
+            calendarFilters(0).performScrollTo().assertIsDisplayed()
             save("$name-calendar-bar")
             if (scale == 1f) {
                 val month = onNodeWithText(label(Res.string.calendar_view_month)).fetchSemanticsNode().boundsInRoot
                 val filters = calendarFilters(0).fetchSemanticsNode().boundsInRoot
                 assertTrue(
-                    kotlin.math.abs(month.top - filters.top) <= 1f,
-                    "Month/List and Filters share one row at normal text size"
+                    kotlin.math.abs(month.center.y - filters.center.y) <= 1f,
+                    "Month/List and the filter button share one row at normal text size"
                 )
             }
             calendarFilters(0).performScrollTo().performClick()
@@ -176,10 +172,10 @@ class ItemFiltersVisualTest : ComposeTest() {
             onNodeWithText(mine).performScrollTo().performClick().assertIsSelected()
             save("$name-calendar-sheet", dialog = true)
             onNodeWithText(done).performScrollTo().performClick()
-            calendarFilters(1).performScrollTo().assertIsSelected()
+            calendarFilters(1).performScrollTo().assertIsDisplayed()
             if (scale == 1f) {
                 val month = onNodeWithText(label(Res.string.calendar_view_month)).fetchSemanticsNode().boundsInRoot
-                assertTrue(kotlin.math.abs(month.top - calendarFilters(1).fetchSemanticsNode().boundsInRoot.top) <= 1f)
+                assertTrue(kotlin.math.abs(month.center.y - calendarFilters(1).fetchSemanticsNode().boundsInRoot.center.y) <= 1f)
             }
             save("$name-calendar-active")
             onNodeWithText("Shopping list").performScrollTo().assertIsDisplayed()
@@ -199,23 +195,23 @@ class ItemFiltersVisualTest : ComposeTest() {
             aboveAddButton(label(Res.string.items_filtered_empty))
             save("$name-calendar-empty")
             tab(label(Res.string.space_tab_tasks)).performClick()
-            val all = label(Res.string.filter_all)
-            readable(person(all), selectable = true)
-            readable(kind(all), selectable = true)
+            readable(mine, selectable = true)
+            readable(all, selectable = true)
             save("$name-tasks-bar")
-            onNodeWithText(person(all)).performScrollTo().performClick()
-            onNodeWithText(mine).performScrollTo().performClick()
-            onNodeWithText(kind(all)).performScrollTo().performClick()
+            onNode(hasText(mine) and isSelectable()).performScrollTo().performClick().assertIsSelected()
+            // The switch says Mine; the filter button counts only what its sheet adds.
+            calendarFilters(0).performScrollTo().performClick()
             onNodeWithText(lists).performScrollTo().performClick()
-            onNodeWithText(person(mine)).performScrollTo().assertIsSelected()
-            onNodeWithText(kind(lists)).performScrollTo().assertIsSelected()
+            onNodeWithText(done).performScrollTo().performClick()
+            calendarFilters(1).performScrollTo().assertIsDisplayed()
             save("$name-tasks-active")
             aboveAddButton("Shopping list")
-            onNodeWithText(person(mine)).performScrollTo().performClick()
+            calendarFilters(1).performScrollTo().performClick()
             readable("Alessandra Maria Rossi", dialog = true)
             save("$name-tasks-member", dialog = true)
             onNode(hasContentDescription("Alessandra Maria Rossi") and isToggleable()).performScrollTo().performClick()
-            readable(person("Alessandra Maria Rossi"), selectable = true)
+            onNodeWithText(done).performScrollTo().performClick()
+            onNode(hasText(mine) and isSelectable()).performScrollTo().assertIsNotSelected()
             aboveAddButton(label(Res.string.items_filtered_empty))
             save("$name-tasks-empty")
             tab(label(Res.string.space_tab_calendar)).performClick()
@@ -235,8 +231,10 @@ class ItemFiltersVisualTest : ComposeTest() {
     }
 
     private fun ComposeUiTest.aboveAddButton(target: SemanticsNodeInteraction) {
-        val add = runBlocking { getString(Res.string.space_new_item) }
-        val button = onNodeWithContentDescription(add).fetchSemanticsNode().boundsInRoot
+        val addOn = runBlocking { getString(Res.string.space_add_on_day, "") }
+        val newTask = runBlocking { getString(Res.string.space_new_task) }
+        val button = onNode(hasClickAction() and (hasContentDescription(addOn, substring = true) or hasContentDescription(newTask)))
+            .fetchSemanticsNode().boundsInRoot
         target.performScrollTo()
         val overlap = target.fetchSemanticsNode().boundsInRoot.bottom - button.top
         if (overlap >= 0f) {

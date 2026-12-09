@@ -31,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.orbit.app.core.designsystem.theme.OrbitMotion
@@ -52,6 +55,9 @@ import kotlin.math.roundToInt
 
 /** Room under the content of a scrolling screen so its last panel clears what floats over it. */
 private val FloatingClearance = 104.dp
+
+/** The scaffold's margin under a floating button, plus a gap, added to the button's measured height. */
+private val FloatingMargin = OrbitSpacing.md + OrbitSpacing.lg
 
 // The one decoration: a soft planet past the top right corner, behind the header.
 
@@ -84,6 +90,9 @@ fun OrbitScreen(
 ) {
     val page by animateColorAsState(OrbitTheme.accent.page, OrbitMotion.effects())
     val collapse = remember { TopBarCollapse() }
+    // A second floating button stacks above the first: the content clears the whole stack, whatever its height.
+    var floatingHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
     Box(
         modifier.fillMaxSize().background(page).then(if (collapsingTopBar) Modifier.nestedScroll(collapse) else Modifier),
     ) {
@@ -105,12 +114,18 @@ fun OrbitScreen(
                     ) { primaryAction() }
                 }
             },
-            floatingActionButton = floatingActionButton ?: {},
+            floatingActionButton = {
+                floatingActionButton?.let { Box(Modifier.onSizeChanged { floatingHeight = it.height }) { it() } }
+            },
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { padding ->
             val direction = LocalLayoutDirection.current
-            val clearance = if (floatingActionButton == null) OrbitSpacing.lg else FloatingClearance
+            val clearance = if (floatingActionButton == null) {
+                OrbitSpacing.lg
+            } else {
+                maxOf(FloatingClearance, with(density) { floatingHeight.toDp() } + FloatingMargin)
+            }
             if (list != null) {
                 val listState = rememberLazyListState()
                 if (chat) {

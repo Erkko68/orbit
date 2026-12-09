@@ -130,7 +130,6 @@
     </plurals>
     <!-- Space home -->
     <string name="space_back">Back to spaces</string>
-    <string name="space_new_item">Add</string>
     <plurals name="space_headline_due">
         <item quantity="one">%1$d for you today</item>
         <item quantity="other">%1$d for you today</item>
@@ -142,6 +141,7 @@
     <string name="turn_action_done">Done</string>
     <string name="filter_all">All</string>
     <string name="filter_mine">Mine</string>
+    <string name="filter_everyone">Everyone</string>
     <string name="filter_lists">Lists</string>
     <string name="filter_expenses">Expenses</string>
     <string name="filter_reimbursements">Reimbursements</string>
@@ -166,17 +166,18 @@
     <string name="space_assistant">Plan with the assistant</string>
     <string name="space_agenda_empty_body">Dated items show up here, day by day.</string>
     <string name="space_new_task">New task</string>
+    <string name="space_add_on_day">Add on %1$s</string>
+    <string name="space_ask_assistant">Quick add or plan with the assistant</string>
     <string name="calendar_view_month">Month</string>
     <string name="calendar_view_list">List</string>
     <string name="calendar_previous_month">Previous month</string>
     <string name="calendar_next_month">Next month</string>
     <string name="calendar_marked">Has items</string>
     <string name="calendar_overdue">Overdue</string>
+    <string name="calendar_all_day">All day</string>
     <string name="calendar_day_empty_title">Nothing on this day</string>
     <string name="calendar_day_empty_body">Tasks and events scheduled for this day appear here.</string>
     <string name="calendar_completed">Completed</string>
-    <string name="calendar_move_title">Move to another day</string>
-    <string name="calendar_move_named">Move %1$s to another day</string>
     <string name="role_owner">Owner</string>
     <string name="role_admin">Admin</string>
     <string name="role_member">Member</string>
@@ -471,7 +472,6 @@
     <string name="item_reminder">Reminder</string>
     <string name="item_checklist">Checklist</string>
     <string name="item_create">Create</string>
-    <string name="space_items_todo">To do</string>
     <string name="space_items_done">Done</string>
     <string name="member_role">Role</string>
     <string name="member_loading">Loading the member…</string>
@@ -487,7 +487,7 @@
     <string name="member_away_clear">Clear away period</string>
     <string name="member_away_failed">Could not save the away period. Try again.</string>
     <string name="member_away_load_failed">Could not load the away period.</string>
-    <string name="expense_add">Add expense</string>
+    <string name="expense_add">New expense</string>
     <string name="expense_edit">Edit expense</string>
     <string name="expense_title">Title</string>
     <string name="expense_title_placeholder">What was it for?</string>
@@ -530,12 +530,9 @@
     <string name="expense_paid_by_value">Paid by %1$s</string>
 
     <string name="expenses_balances">Balances</string>
-    <string name="expenses_balances_body">What each member paid, minus their share of every expense.</string>
     <string name="expenses_payments">Settle up</string>
-    <string name="expenses_ledger">Ledger</string>
     <string name="expenses_filter_person">Person</string>
     <string name="expenses_filter_kind">Type</string>
-    <string name="expenses_filter_choose_person">Choose person</string>
     <string name="expenses_filter_all_kinds">All kinds</string>
     <string name="expenses_filter_member">Member</string>
     <string name="expenses_filters_empty">No entries match this month and these filters.</string>
@@ -558,9 +555,10 @@
     <string name="expenses_payment_changed">The ledger has changed. Close this confirmation and choose an updated payment.</string>
     <string name="expenses_you_owe_to">You owe %1$s</string>
     <string name="expenses_owes_you">%1$s owes you</string>
-    <string name="expenses_nothing_for_you">Nothing for you to settle.</string>
+    <string name="expenses_owes_to">%1$s owes %2$s</string>
+    <string name="expenses_you_paid">You paid</string>
+    <string name="expenses_your_share">Your share %1$s</string>
     <string name="expenses_paid_to">%1$s paid %2$s</string>
-    <string name="expenses_row_detail">%1$s · %2$s</string>
 
     <!-- Item cost (#58, #300) -->
     <string name="item_cost">Cost</string>
@@ -673,9 +671,10 @@
     <string name="filter_bills">Bills</string>
     <string name="items_filters">Filters</string>
     <string name="items_filters_active">Filters · %1$d</string>
-    <string name="items_filter_person_value">Person: %1$s</string>
-    <string name="items_filter_kind_value">Type: %1$s</string>
     <string name="items_filters_done">Done</string>
+    <string name="items_due_this_week">This week</string>
+    <string name="items_due_later">Later</string>
+    <string name="items_due_no_date">No date</string>
     <string name="space_add_task_row">Add a task</string>
     <string name="items_filtered_empty">No items match these filters. Change the filters to see more.</string>
     <string name="members_empty_title">No other members yet</string>

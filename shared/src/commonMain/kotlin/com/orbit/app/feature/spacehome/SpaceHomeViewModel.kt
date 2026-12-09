@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.initialsOf
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.isDueFor
@@ -34,9 +35,10 @@ class SpaceHomeViewModel(
     lastSpace: LastSpaceRepository,
     auth: AuthRepository,
     connectivity: Connectivity,
+    receipts: ReceiptTextRecognizer,
 ) : ViewModel() {
     /** The destination. The rest stays empty: [uiState] fills it from the repositories. */
-    private val form = MutableStateFlow(SpaceHomeUiState())
+    private val form = MutableStateFlow(SpaceHomeUiState(scanAvailable = receipts.isAvailable()))
 
     init {
         // The app opens into the space opened last.
@@ -75,12 +77,8 @@ class SpaceHomeViewModel(
 
     fun selectTab(tab: SpaceHomeTab) = form.update { it.copy(tab = tab) }
 
-    fun openAddMenu() = form.update { it.copy(addMenuOpen = true) }
-
-    fun closeAddMenu() = form.update { it.copy(addMenuOpen = false) }
-
-    /** Quick add opens from the add menu, which closes (#93). */
-    fun openQuickAdd() = form.update { it.copy(addMenuOpen = false, quickAddOpen = true) }
+    /** Quick add, with the way to the assistant, opens from the add button's small button (#93). */
+    fun openQuickAdd() = form.update { it.copy(quickAddOpen = true) }
 
     fun closeQuickAdd() = form.update { it.copy(quickAddOpen = false) }
 

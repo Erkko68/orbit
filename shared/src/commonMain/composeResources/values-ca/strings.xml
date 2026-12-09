@@ -130,7 +130,6 @@
     </plurals>
     <!-- Space home -->
     <string name="space_back">Torna als espais</string>
-    <string name="space_new_item">Afegeix</string>
     <plurals name="space_headline_due">
         <item quantity="one">%1$d per a tu avui</item>
         <item quantity="other">%1$d per a tu avui</item>
@@ -142,6 +141,7 @@
     <string name="turn_action_done">Fet</string>
     <string name="filter_all">Tots</string>
     <string name="filter_mine">Meus</string>
+    <string name="filter_everyone">Tothom</string>
     <string name="filter_lists">Llistes</string>
     <string name="filter_expenses">Despeses</string>
     <string name="filter_reimbursements">Reemborsaments</string>
@@ -166,17 +166,18 @@
     <string name="space_assistant">Planifica amb l&apos;assistent</string>
     <string name="space_agenda_empty_body">Els elements amb data apareixeran aquí, dia a dia.</string>
     <string name="space_new_task">Nova tasca</string>
+    <string name="space_add_on_day">Afegeix el %1$s</string>
+    <string name="space_ask_assistant">Afegir ràpid o planifica amb l&apos;assistent</string>
     <string name="calendar_view_month">Mes</string>
     <string name="calendar_view_list">Llista</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes següent</string>
     <string name="calendar_marked">Té elements</string>
     <string name="calendar_overdue">Endarrerides</string>
+    <string name="calendar_all_day">Tot el dia</string>
     <string name="calendar_day_empty_title">Res aquest dia</string>
     <string name="calendar_day_empty_body">Aquí apareixen les tasques i els esdeveniments programats per a aquest dia.</string>
     <string name="calendar_completed">Completades</string>
-    <string name="calendar_move_title">Mou a un altre dia</string>
-    <string name="calendar_move_named">Mou %1$s a un altre dia</string>
     <string name="role_owner">Propietari</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Membre</string>
@@ -471,7 +472,6 @@
     <string name="item_reminder">Recordatori</string>
     <string name="item_checklist">Llista</string>
     <string name="item_create">Crea</string>
-    <string name="space_items_todo">Per fer</string>
     <string name="space_items_done">Fet</string>
     <string name="member_role">Rol</string>
     <string name="member_loading">Carregant el membre…</string>
@@ -487,7 +487,7 @@
     <string name="member_away_clear">Treu l'absència</string>
     <string name="member_away_failed">No s'ha pogut desar l'absència. Torna-ho a provar.</string>
     <string name="member_away_load_failed">No s'ha pogut carregar l'absència.</string>
-    <string name="expense_add">Afegeix una despesa</string>
+    <string name="expense_add">Nova despesa</string>
     <string name="expense_edit">Edita la despesa</string>
     <string name="expense_title">Títol</string>
     <string name="expense_title_placeholder">En què s&apos;ha gastat?</string>
@@ -530,12 +530,9 @@
     <string name="expense_paid_by_value">Pagat per %1$s</string>
 
     <string name="expenses_balances">Saldos</string>
-    <string name="expenses_balances_body">El que ha pagat cada membre, menys la seva part de cada despesa.</string>
     <string name="expenses_payments">Saldar comptes</string>
-    <string name="expenses_ledger">Registre</string>
     <string name="expenses_filter_person">Persona</string>
     <string name="expenses_filter_kind">Tipus</string>
-    <string name="expenses_filter_choose_person">Tria una persona</string>
     <string name="expenses_filter_all_kinds">Tots els tipus</string>
     <string name="expenses_filter_member">Membre</string>
     <string name="expenses_filters_empty">Cap moviment coincideix amb el mes i els filtres triats.</string>
@@ -558,9 +555,10 @@
     <string name="expenses_payment_changed">El registre ha canviat. Tanca aquesta confirmació i tria un pagament actualitzat.</string>
     <string name="expenses_you_owe_to">Deus a %1$s</string>
     <string name="expenses_owes_you">%1$s et deu</string>
-    <string name="expenses_nothing_for_you">No tens res a saldar.</string>
+    <string name="expenses_owes_to">%1$s deu a %2$s</string>
+    <string name="expenses_you_paid">Has pagat tu</string>
+    <string name="expenses_your_share">La teva part %1$s</string>
     <string name="expenses_paid_to">%1$s ha pagat a %2$s</string>
-    <string name="expenses_row_detail">%1$s · %2$s</string>
 
     <!-- Item cost (#58, #300) -->
     <string name="item_cost">Cost</string>
@@ -673,9 +671,10 @@
     <string name="filter_bills">Factures</string>
     <string name="items_filters">Filtres</string>
     <string name="items_filters_active">Filtres · %1$d</string>
-    <string name="items_filter_person_value">Persona: %1$s</string>
-    <string name="items_filter_kind_value">Tipus: %1$s</string>
     <string name="items_filters_done">Fet</string>
+    <string name="items_due_this_week">Aquesta setmana</string>
+    <string name="items_due_later">Més endavant</string>
+    <string name="items_due_no_date">Sense data</string>
     <string name="space_add_task_row">Afegeix una tasca</string>
     <string name="items_filtered_empty">Cap element coincideix amb aquests filtres. Canvia’ls per veure més resultats.</string>
     <string name="members_empty_title">Encara no hi ha altres membres</string>

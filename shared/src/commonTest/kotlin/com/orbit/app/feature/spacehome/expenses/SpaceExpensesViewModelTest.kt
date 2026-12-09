@@ -65,7 +65,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
     }
 
     @Test
-    fun settleUpKeepsOnlyThePaymentsTheSignedInUserIsIn() = runTest {
+    fun settleUpListsEveryPaymentWithTheSignedInUsersFirst() = runTest {
         auth.register("ana", "secret", "Ana")
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER, "marc" to Role.MEMBER)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
@@ -73,9 +73,10 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertEquals("ana", vm.uiState.value.me)
         ledger.add("space-1", NewExpense("Food", "marc", mapOf("bea" to 500L), LocalDate(2026, 11, 1)))
         assertEquals(listOf(SuggestedPayment("bea", "marc", 500L)), vm.uiState.value.balances.payments)
-        assertTrue(vm.uiState.value.myPayments.isEmpty())
+        assertEquals(listOf(SuggestedPayment("bea", "marc", 500L)), vm.uiState.value.payments)
         ledger.add("space-1", NewExpense("Taxi", "ana", mapOf("marc" to 300L), LocalDate(2026, 11, 2)))
-        assertEquals(listOf(SuggestedPayment("bea", "ana", 300L)), vm.uiState.value.myPayments)
+        assertEquals(SuggestedPayment("bea", "ana", 300L), vm.uiState.value.payments.first())
+        assertEquals(vm.uiState.value.balances.payments.toSet(), vm.uiState.value.payments.toSet())
         assertEquals("bea", vm.uiState.value.name("bea"))
         assertEquals("gone", vm.uiState.value.name("gone"))
     }
@@ -121,7 +122,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         val other = ledger.add("space-1", NewExpense("Other", "bea", mapOf("cam" to 20L), month))
         val paid = ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 10L), month, ExpenseKind.SETTLEMENT))
         val balances = vm.uiState.value.balances
-        val payments = vm.uiState.value.myPayments
+        val payments = vm.uiState.value.payments
         vm.selectMine()
         assertEquals(setOf(mine, shared, paid), vm.uiState.value.shownEntries.map { it.id }.toSet())
         vm.selectFilter(ExpenseFilter.EXPENSES)
@@ -129,20 +130,47 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.previousMonth()
         assertEquals(listOf(older), vm.uiState.value.shownEntries.map { it.id })
         vm.nextMonth()
-        vm.openMemberPicker()
-        assertTrue(vm.uiState.value.pickingMember)
+        vm.openFilters()
+        assertTrue(vm.uiState.value.filtering)
         vm.selectMember("cam")
-        assertFalse(vm.uiState.value.pickingMember)
+        assertTrue(vm.uiState.value.filtering)
         assertEquals("cam", vm.uiState.value.selectedMemberName)
         assertEquals(listOf(other), vm.uiState.value.shownEntries.map { it.id })
         assertEquals(balances, vm.uiState.value.balances)
-        assertEquals(payments, vm.uiState.value.myPayments)
+        assertEquals(payments, vm.uiState.value.payments)
         ledger.edit("space-1", other, "Changed", "bea", mapOf("ana" to 20L), month, null)
         assertTrue(vm.uiState.value.shownEntries.isEmpty())
         vm.selectAllMembers()
         assertEquals(setOf(mine, shared, other), vm.uiState.value.shownEntries.map { it.id }.toSet())
         ledger.delete("space-1", other)
         assertEquals(setOf(mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
+    }
+
+    @Test
+    fun theLedgerGoesByDayUnderTheUsersOwnBalanceAndTheTabsSwitch() = runTest {
+        auth.register("ana", "secret", "Ana")
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
+        val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+        val month = vm.uiState.value.month
+        val later = month.plus(1, DateTimeUnit.DAY)
+        ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 300L, "bea" to 300L), month))
+        ledger.add("space-1", NewExpense("Taxi", "bea", mapOf("ana" to 100L), later))
+        ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 50L), later, ExpenseKind.SETTLEMENT))
+
+        val days = vm.uiState.value.days
+        assertEquals(listOf(later, month), days.map { it.date })
+        // Reimbursements are money moving, not spending.
+        assertEquals(listOf(100L, 600L), days.map { it.spent })
+        assertEquals(150L, vm.uiState.value.myBalance?.cents)
+        assertEquals(0, vm.uiState.value.filterCount)
+        vm.selectMine()
+        vm.selectFilter(ExpenseFilter.EXPENSES)
+        assertEquals(2, vm.uiState.value.filterCount)
+
+        assertEquals(ExpensesTab.EXPENSES, vm.uiState.value.tab)
+        vm.selectTab(ExpensesTab.BALANCES)
+        assertEquals(ExpensesTab.BALANCES, vm.uiState.value.tab)
     }
 
     @Test
@@ -156,7 +184,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.previousMonth()
         vm.selectMine()
         vm.selectFilter(ExpenseFilter.REIMBURSEMENTS)
-        vm.openMemberPicker()
+        vm.openFilters()
         collector.cancel()
         advanceTimeBy(5_001)
         controlled.readFailures = 1
@@ -167,7 +195,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertEquals(month.minus(1, DateTimeUnit.MONTH), vm.uiState.value.month)
         assertEquals(ExpenseMemberFilter.Mine, vm.uiState.value.memberFilter)
         assertEquals(ExpenseFilter.REIMBURSEMENTS, vm.uiState.value.filter)
-        assertTrue(vm.uiState.value.pickingMember)
+        assertTrue(vm.uiState.value.filtering)
         collector.cancel()
     }
 
@@ -186,13 +214,14 @@ class SpaceExpensesViewModelTest : ComposeTest() {
                 customAllocation = mapOf("ana" to false, "bea" to true)
             )
         )
-        vm.openMemberPicker()
-        vm.dismissMemberPicker()
-        assertFalse(vm.uiState.value.pickingMember)
+        vm.openFilters()
+        vm.dismissFilters()
+        assertFalse(vm.uiState.value.filtering)
         assertEquals(ExpenseMemberFilter.All, vm.uiState.value.memberFilter)
-        vm.openMemberPicker()
+        vm.openFilters()
         vm.selectMember("missing")
-        assertTrue(vm.uiState.value.pickingMember)
+        assertTrue(vm.uiState.value.filtering)
+        assertEquals(ExpenseMemberFilter.All, vm.uiState.value.memberFilter)
         vm.selectMember("bea")
         assertEquals("Beatrice", vm.uiState.value.selectedMemberName)
         assertEquals(listOf("Ana", "Beatrice"), vm.uiState.value.filterMembers.map { it.name })

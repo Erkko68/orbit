@@ -860,6 +860,20 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun openedFromTheReceiptButtonItStartsByPickingThePhotoOnceItCanScan() = runTest {
+        signIn()
+        val vm = ExpenseViewModel(
+            "space-1", "", "", "", controlled, people(), auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer(),
+            scanOnOpen = true,
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+        assertTrue(vm.uiState.value.choosingReceipt)
+
+        // Elsewhere it waits for the user to ask.
+        assertFalse(open().uiState.value.choosingReceipt)
+    }
+
+    @Test
     fun aScannedReceiptFillsTheAmountAndAnEmptyTitleButSavesNothing() = runTest {
         signIn()
         val receipts = FakeReceiptTextRecognizer(lines = receiptLines)

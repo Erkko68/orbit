@@ -130,7 +130,6 @@
     </plurals>
     <!-- Space home -->
     <string name="space_back">Torna agli spazi</string>
-    <string name="space_new_item">Aggiungi</string>
     <plurals name="space_headline_due">
         <item quantity="one">%1$d per te oggi</item>
         <item quantity="other">%1$d per te oggi</item>
@@ -142,6 +141,7 @@
     <string name="turn_action_done">Fatto</string>
     <string name="filter_all">Tutti</string>
     <string name="filter_mine">Miei</string>
+    <string name="filter_everyone">Tutti</string>
     <string name="filter_lists">Liste</string>
     <string name="filter_expenses">Spese</string>
     <string name="filter_reimbursements">Rimborsi</string>
@@ -166,17 +166,18 @@
     <string name="space_assistant">Pianifica con l&apos;assistente</string>
     <string name="space_agenda_empty_body">Gli elementi con una data compariranno qui, giorno per giorno.</string>
     <string name="space_new_task">Nuova attività</string>
+    <string name="space_add_on_day">Aggiungi il %1$s</string>
+    <string name="space_ask_assistant">Aggiunta rapida o pianifica con l&apos;assistente</string>
     <string name="calendar_view_month">Mese</string>
     <string name="calendar_view_list">Elenco</string>
     <string name="calendar_previous_month">Mese precedente</string>
     <string name="calendar_next_month">Mese successivo</string>
     <string name="calendar_marked">Ha elementi</string>
     <string name="calendar_overdue">In ritardo</string>
+    <string name="calendar_all_day">Tutto il giorno</string>
     <string name="calendar_day_empty_title">Niente in questo giorno</string>
     <string name="calendar_day_empty_body">Qui trovi le attività e gli eventi in programma per questo giorno.</string>
     <string name="calendar_completed">Completate</string>
-    <string name="calendar_move_title">Sposta a un altro giorno</string>
-    <string name="calendar_move_named">Sposta %1$s a un altro giorno</string>
     <string name="role_owner">Proprietario</string>
     <string name="role_admin">Amministratore</string>
     <string name="role_member">Membro</string>
@@ -471,7 +472,6 @@
     <string name="item_reminder">Promemoria</string>
     <string name="item_checklist">Lista</string>
     <string name="item_create">Crea</string>
-    <string name="space_items_todo">Da fare</string>
     <string name="space_items_done">Fatto</string>
     <string name="member_role">Ruolo</string>
     <string name="member_loading">Caricamento del membro…</string>
@@ -487,7 +487,7 @@
     <string name="member_away_clear">Rimuovi l'assenza</string>
     <string name="member_away_failed">Impossibile salvare l'assenza. Riprova.</string>
     <string name="member_away_load_failed">Impossibile caricare l'assenza.</string>
-    <string name="expense_add">Aggiungi spesa</string>
+    <string name="expense_add">Nuova spesa</string>
     <string name="expense_edit">Modifica spesa</string>
     <string name="expense_title">Titolo</string>
     <string name="expense_title_placeholder">Per cosa?</string>
@@ -530,12 +530,9 @@
     <string name="expense_paid_by_value">Pagato da %1$s</string>
 
     <string name="expenses_balances">Saldi</string>
-    <string name="expenses_balances_body">Quanto ha pagato ogni membro, meno la sua parte di ogni spesa.</string>
     <string name="expenses_payments">Salda i conti</string>
-    <string name="expenses_ledger">Registro</string>
     <string name="expenses_filter_person">Persona</string>
     <string name="expenses_filter_kind">Tipo</string>
-    <string name="expenses_filter_choose_person">Scegli persona</string>
     <string name="expenses_filter_all_kinds">Tutti i tipi</string>
     <string name="expenses_filter_member">Membro</string>
     <string name="expenses_filters_empty">Nessun movimento corrisponde al mese e ai filtri scelti.</string>
@@ -558,9 +555,10 @@
     <string name="expenses_payment_changed">Il registro è cambiato. Chiudi questa conferma e scegli un pagamento aggiornato.</string>
     <string name="expenses_you_owe_to">Devi a %1$s</string>
     <string name="expenses_owes_you">%1$s ti deve</string>
-    <string name="expenses_nothing_for_you">Non hai niente da saldare.</string>
+    <string name="expenses_owes_to">%1$s deve a %2$s</string>
+    <string name="expenses_you_paid">Hai pagato tu</string>
+    <string name="expenses_your_share">La tua quota %1$s</string>
     <string name="expenses_paid_to">%1$s ha pagato %2$s</string>
-    <string name="expenses_row_detail">%1$s · %2$s</string>
 
     <!-- Item cost (#58, #300) -->
     <string name="item_cost">Costo</string>
@@ -673,9 +671,10 @@
     <string name="filter_bills">Bollette</string>
     <string name="items_filters">Filtri</string>
     <string name="items_filters_active">Filtri · %1$d</string>
-    <string name="items_filter_person_value">Persona: %1$s</string>
-    <string name="items_filter_kind_value">Tipo: %1$s</string>
     <string name="items_filters_done">Fatto</string>
+    <string name="items_due_this_week">Questa settimana</string>
+    <string name="items_due_later">Più avanti</string>
+    <string name="items_due_no_date">Senza data</string>
     <string name="space_add_task_row">Aggiungi un’attività</string>
     <string name="items_filtered_empty">Nessun elemento corrisponde a questi filtri. Cambiali per vedere altri risultati.</string>
     <string name="members_empty_title">Ancora nessun altro membro</string>

@@ -10,7 +10,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.dateLabel
+import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitHeading
+import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
@@ -19,6 +21,8 @@ import com.orbit.app.feature.assistant.consent.RequireAiConsent
 import com.orbit.app.feature.assistant.title
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.ic_sparkle
+import orbit.shared.generated.resources.or
 import orbit.shared.generated.resources.quick_add
 import orbit.shared.generated.resources.quick_add_action
 import orbit.shared.generated.resources.quick_add_body
@@ -32,6 +36,7 @@ import orbit.shared.generated.resources.quick_add_error_unknown
 import orbit.shared.generated.resources.quick_add_nothing
 import orbit.shared.generated.resources.quick_add_placeholder
 import orbit.shared.generated.resources.quick_add_sending
+import orbit.shared.generated.resources.space_assistant
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -40,7 +45,8 @@ import org.koin.core.parameter.parametersOf
 /**
  * Quick add in [spaceId] (#93): the user writes one line and the assistant turns it into items, shown for review
  * through [onResult]. The consent notice comes first (#71). The manual path, [onAddByHand], is there when the user
- * declines it or the assistant cannot help.
+ * declines it or the assistant cannot help. Under it, the other way to ask the assistant: planning with it, through
+ * [onOpenAssistant], disabled with the reason in [assistantUnavailable] when it cannot open.
  */
 @Composable
 internal fun QuickAddSheet(
@@ -48,6 +54,8 @@ internal fun QuickAddSheet(
     onDismiss: () -> Unit,
     onAddByHand: () -> Unit,
     onResult: (QuickAddResult) -> Unit,
+    onOpenAssistant: () -> Unit,
+    assistantUnavailable: String?,
     modifier: Modifier = Modifier,
     viewModel: QuickAddViewModel = koinViewModel(key = "quick-add-$spaceId") { parametersOf(spaceId) },
 ) {
@@ -94,6 +102,15 @@ internal fun QuickAddSheet(
         if (state.offersManual) {
             OrbitTonalButton(stringResource(Res.string.quick_add_by_hand), onAddByHand, Modifier.fillMaxWidth())
         }
+        OrbitLabeledDivider(stringResource(Res.string.or))
+        OrbitActionRow(
+            title = stringResource(Res.string.space_assistant),
+            icon = Res.drawable.ic_sparkle,
+            onClick = onOpenAssistant.takeIf { assistantUnavailable == null },
+            modifier = Modifier.fillMaxWidth(),
+            supporting = assistantUnavailable,
+            wrapText = true,
+        )
     }
 }
 

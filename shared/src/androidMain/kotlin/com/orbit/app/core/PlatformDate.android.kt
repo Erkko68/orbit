@@ -19,8 +19,8 @@ internal actual fun formatMonth(date: LocalDate, languageTag: String): String {
 }
 
 // 2 November 2026 is a Monday: "EEEEE" is the narrow name.
-internal actual fun weekdayInitials(languageTag: String): List<String> {
-    val format = SimpleDateFormat("EEEEE", Locale.forLanguageTag(languageTag))
+internal actual fun weekdayAbbreviations(languageTag: String): List<String> {
+    val format = SimpleDateFormat("EEE", Locale.forLanguageTag(languageTag))
     return (2..8).map { format.format(GregorianCalendar(2026, Calendar.NOVEMBER, it).time) }
 }
 

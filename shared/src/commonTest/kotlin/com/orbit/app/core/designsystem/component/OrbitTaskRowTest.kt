@@ -46,33 +46,6 @@ class OrbitTaskRowTest : ComposeTest() {
         val height = onNodeWithContentDescription("Complete", useUnmergedTree = true).getUnclippedBoundsInRoot().height
         assertTrue(height <= 96.dp)
     }
-
-    @Test
-    fun aRowWithAMoveActionEndsInItsButton() = runComposeUiTest {
-        var moves = 0
-        var opens = 0
-        setContent {
-            OrbitTheme {
-                OrbitTaskRow(
-                    "Task", false, {}, "Complete", { opens++ },
-                    onMove = { moves++ }, moveDescription = "Move Task to another day",
-                )
-            }
-        }
-
-        onNodeWithContentDescription("Move Task to another day").performClick()
-
-        assertEquals(1, moves)
-        assertEquals(0, opens)
-    }
-
-    @Test
-    fun aRowWithoutMoveHasNoButton() = runComposeUiTest {
-        setContent { OrbitTheme { OrbitTaskRow("Task", false, {}, "Complete", {}, moveDescription = "Move") } }
-
-        onNodeWithContentDescription("Move").assertDoesNotExist()
-    }
-
     @Test
     fun tappingOpensItAndTheCheckCompletesIt() = runComposeUiTest {
         var opens = 0

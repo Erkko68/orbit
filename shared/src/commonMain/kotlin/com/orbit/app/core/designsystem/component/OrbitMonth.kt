@@ -32,7 +32,7 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.firstDayOfWeek
 import com.orbit.app.core.formatMonth
-import com.orbit.app.core.weekdayInitials
+import com.orbit.app.core.weekdayAbbreviations
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
@@ -48,7 +48,8 @@ private val SwipeDistance = 48.dp
  * A month on a panel, laid out like the date picker: its name with the buttons to the month before and after, then its
  * weeks, starting on the day the phone's region starts them. [marked] days are filled, the [selected] one is ink,
  * today has a ring and the days before it are greyed out, as done. [month] is any day of the month to show. [markedLabel] tells a screen reader that a day is marked.
- * Swiping the panel left or right does what [onNext] and [onPrevious] do.
+ * Swiping the panel left or right does what [onNext] and [onPrevious] do. With a [todayLabel] the head shows today's
+ * number as the way back to it, in the accent when [todayHighlighted] (what is shown is not today).
  */
 @Composable
 fun OrbitMonth(
@@ -63,6 +64,9 @@ fun OrbitMonth(
     nextLabel: String,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    todayLabel: String? = null,
+    todayHighlighted: Boolean = false,
+    onToday: () -> Unit = {},
 ) {
     val language = Locale.current.toLanguageTag()
     val firstDay = firstDayOfWeek(language)
@@ -71,8 +75,9 @@ fun OrbitMonth(
     val lead = (first.dayOfWeek.isoDayNumber - firstDay.isoDayNumber + DAYS_IN_WEEK) % DAYS_IN_WEEK
     val length = first.daysUntil(first.plus(1, DateTimeUnit.MONTH))
     val cells = List(lead) { null } + List(length) { first.plus(it, DateTimeUnit.DAY) }
-    val initials = weekdayInitials(language)
-    val weekdays = List(DAYS_IN_WEEK) { initials[(firstDay.isoDayNumber - 1 + it) % DAYS_IN_WEEK] }
+    // Three letters in capitals, such as LUN MAR MIÉ, without the locale's trailing dot ("dl.", "lun.").
+    val names = weekdayAbbreviations(language).map { it.trimEnd('.').uppercase() }
+    val weekdays = List(DAYS_IN_WEEK) { names[(firstDay.isoDayNumber - 1 + it) % DAYS_IN_WEEK] }
     val scheme = MaterialTheme.colorScheme
 
     val toPrevious by rememberUpdatedState(onPrevious)
@@ -89,7 +94,13 @@ fun OrbitMonth(
             ) { _, amount -> drag += amount }
         },
     ) {
-        OrbitMonthSelector(formatMonth(first, language), previousLabel, onPrevious, nextLabel, onNext)
+        OrbitMonthSelector(
+            formatMonth(first, language), previousLabel, onPrevious, nextLabel, onNext,
+            today = today?.day?.takeIf { todayLabel != null },
+            todayLabel = todayLabel.orEmpty(),
+            todayHighlighted = todayHighlighted,
+            onToday = onToday,
+        )
         Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
             Row {
                 for (weekday in weekdays) {

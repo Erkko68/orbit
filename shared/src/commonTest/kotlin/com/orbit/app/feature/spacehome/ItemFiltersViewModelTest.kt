@@ -83,9 +83,9 @@ class ItemFiltersViewModelTest {
         assertNull(vm.uiState.value.turn)
         vm.selectKind(ItemKindFilter.CHORES)
         assertTrue(vm.uiState.value.isEmpty)
-        vm.openMemberPicker()
+        vm.openFilters()
         vm.selectMemberFilter(ItemMemberFilter.Member("bea"))
-        assertNull(vm.uiState.value.filters.picker)
+        assertTrue(vm.uiState.value.filters.open)
         assertEquals("Bea", vm.uiState.value.filters.selectedMemberName)
         assertEquals(setOf("Bea chore"), titles())
         vm.selectMemberFilter(ItemMemberFilter.Mine)
@@ -136,7 +136,7 @@ class ItemFiltersViewModelTest {
         assertEquals(setOf("Ana list"), titles())
         vm.openFilters()
         vm.dismissFilters()
-        assertNull(vm.uiState.value.filters.picker)
+        assertFalse(vm.uiState.value.filters.open)
         assertEquals(listOf("Ana", "Bea"), vm.uiState.value.filters.members.map { it.name })
     }
 
@@ -181,9 +181,9 @@ class ItemFiltersViewModelTest {
         assertEquals("bea", tasks.uiState.value.filters.selectedMemberName)
         assertEquals(listOf("Bea chore"), tasks.uiState.value.items.map { it.title })
         assertEquals(listOf("Bea chore"), calendar.uiState.value.selectedItems.map { it.item.title })
-        tasks.openMemberPicker()
+        tasks.openFilters()
         tasks.dismissFilters()
-        assertNull(tasks.uiState.value.filters.picker)
+        assertFalse(tasks.uiState.value.filters.open)
         assertTrue(calendar.uiState.value.filters.members.isEmpty())
     }
 
@@ -218,10 +218,7 @@ class ItemFiltersViewModelTest {
         assertEquals(listOf("Recurring chore"), vm.uiState.value.overdue.map { it.item.title })
         vm.selectDay(today)
         val projected = vm.uiState.value.selectedItems.first { it.item.id == chore }
-        assertFalse(projected.canComplete)
         assertEquals(setOf("bea"), projected.item.faces.map { it.id }.toSet())
-        vm.complete(projected.key)
-        assertEquals(yesterday, items.observeItems(id).first().first { it.id == chore }.modules.schedule?.date)
         vm.selectMemberFilter(ItemMemberFilter.Mine)
         assertTrue(vm.uiState.value.selectedItems.isEmpty())
     }
@@ -235,7 +232,7 @@ class ItemFiltersViewModelTest {
         vm.selectMemberFilter(ItemMemberFilter.Mine)
         vm.selectKind(ItemKindFilter.LISTS)
         assertTrue(vm.uiState.value.loadFailed)
-        vm.openMemberPicker()
+        vm.openFilters()
         vm.dismissFilters()
         controlled.beforeRead = {}
         vm.retry()
@@ -245,7 +242,7 @@ class ItemFiltersViewModelTest {
     }
 
     @Test
-    fun calendarSheetStaysOpenWhileChoosingAndTasksPickersCloseOnSelection() = runTest {
+    fun bothSheetsStayOpenWhileChoosingAndTasksCountOnlyWhatTheSheetAdds() = runTest {
         val id = seed()
         val calendar = SpaceCalendarViewModel(id, items, spaces, auth)
         val tasks = SpaceItemsViewModel(id, items, spaces, auth)
@@ -254,18 +251,20 @@ class ItemFiltersViewModelTest {
         calendar.openFilters()
         calendar.selectMemberFilter(ItemMemberFilter.Mine)
         calendar.selectKind(ItemKindFilter.LISTS)
-        assertEquals(ItemFilterPicker.ALL, calendar.uiState.value.filters.picker)
+        assertTrue(calendar.uiState.value.filters.open)
         assertEquals(2, calendar.uiState.value.filters.activeCount)
         calendar.dismissFilters()
-        assertNull(calendar.uiState.value.filters.picker)
-        tasks.openKindPicker()
-        assertEquals(ItemFilterPicker.KIND, tasks.uiState.value.filters.picker)
+        assertFalse(calendar.uiState.value.filters.open)
+        tasks.openFilters()
         tasks.selectKind(ItemKindFilter.CHORES)
-        assertNull(tasks.uiState.value.filters.picker)
-        tasks.openMemberPicker()
+        assertTrue(tasks.uiState.value.filters.open)
         tasks.dismissFilters()
         assertEquals(ItemKindFilter.CHORES, tasks.uiState.value.filters.selection.kind)
-        assertEquals(1, tasks.uiState.value.filters.activeCount)
+        // The switch shows Mine; the sheet's count is what it adds: the kind, then one person instead of Mine.
+        tasks.selectMemberFilter(ItemMemberFilter.Mine)
+        assertEquals(1, tasks.uiState.value.filters.sheetCount)
+        tasks.selectMemberFilter(ItemMemberFilter.Member("bea"))
+        assertEquals(2, tasks.uiState.value.filters.sheetCount)
         calendar.selectMemberFilter(ItemMemberFilter.All)
         calendar.selectKind(ItemKindFilter.ALL)
         assertEquals(0, calendar.uiState.value.filters.activeCount)

@@ -37,7 +37,7 @@ import kotlin.time.Clock
 @OptIn(ExperimentalTestApi::class)
 class SpaceCalendarTabTest : ComposeTest() {
     @Test
-    fun emptyDayAddRowPassesTheSelectedDate() = runComposeUiTest {
+    fun anEmptyDayHandsItsDateToTheAddButtonWithoutARowOfItsOwn() = runComposeUiTest {
         val auth = InMemoryAuthRepository()
         val spaces = InMemorySpaceRepository(auth)
         val items = InMemoryItemRepository(auth)
@@ -50,7 +50,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         setContent {
             OrbitTheme {
                 OrbitScreen(scrollable = true) {
-                    SpaceCalendarTab(spaceId, {}, {}, viewModel = viewModel, onNewItem = { date = it })
+                    SpaceCalendarTab(spaceId, {}, { date = it }, viewModel = viewModel)
                 }
             }
         }
@@ -59,12 +59,14 @@ class SpaceCalendarTabTest : ComposeTest() {
             if (selected.month != viewModel.uiState.value.selected?.month) viewModel.nextMonth()
             viewModel.selectDay(selected)
         }
-        onNodeWithText("Add a task").performScrollTo().performClick()
-        assertEquals(selected, date)
+        onNodeWithText("Nothing on this day").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Add a task").assertDoesNotExist()
+        runOnIdle { assertEquals(selected, date) }
     }
 
     @Test
-    fun agendaKeepsOverdueItemsAndCompletesTheStoredRecurringOccurrence() = runComposeUiTest {
+    fun agendaKeepsOverdueItemsAndATapOpensTheItemWithoutCompletingIt() = runComposeUiTest {
+        var lateId = ""
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val auth = InMemoryAuthRepository()
         val spaces = InMemorySpaceRepository(auth)
@@ -72,7 +74,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         val (spaceId, itemId) = runBlocking {
             auth.signIn("ana@orbit.app", "secret")
             val id = spaces.createSpace("Flat 4B", accent = 0)
-            items.create(
+            lateId = items.create(
                 id, NewItem(
                     "Late", modules = ItemModules(
                         schedule = Schedule(today.minus(1, DateTimeUnit.DAY)),
@@ -101,18 +103,19 @@ class SpaceCalendarTabTest : ComposeTest() {
         onNodeWithText("Late").performScrollTo().assertIsDisplayed()
         onAllNodesWithText("Bins").onFirst().performScrollTo().performClick()
         assertEquals(listOf(itemId), opened)
-        onNodeWithContentDescription("Complete Late", useUnmergedTree = true).performScrollTo().performClick()
-        onNodeWithText("Late").assertDoesNotExist()
-        onAllNodesWithContentDescription("Complete Bins", useUnmergedTree = true)
-            .onFirst().performScrollTo().assertIsEnabled().performClick()
+        onNodeWithText("Late").performScrollTo().performClick()
+        assertEquals(listOf(itemId, lateId), opened)
+        // Completing happens in the item: the calendar has no check to tap by mistake.
+        onNodeWithContentDescription("Complete Late", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Complete Bins", useUnmergedTree = true).assertDoesNotExist()
         runOnIdle {
             val stored = runBlocking { items.observeItems(spaceId).first().first { it.id == itemId } }
-            assertEquals(today.plus(1, DateTimeUnit.DAY), stored.modules.schedule?.date)
+            assertEquals(today, stored.modules.schedule?.date)
         }
     }
 
     @Test
-    fun projectedRowsOpenTheRealItemButCannotCompleteIt() = runComposeUiTest {
+    fun projectedRowsOpenTheRealItem() = runComposeUiTest {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val auth = InMemoryAuthRepository()
         val spaces = InMemorySpaceRepository(auth)
@@ -137,15 +140,12 @@ class SpaceCalendarTabTest : ComposeTest() {
                 }
             }
         }
-        onNodeWithContentDescription("Complete Bins", useUnmergedTree = true)
-            .performScrollTo().assertIsEnabled()
+        onNodeWithText("Bins").performScrollTo().assertIsDisplayed()
         runOnIdle {
             val tomorrow = today.plus(1, DateTimeUnit.DAY)
             if (tomorrow.month != today.month) viewModel.nextMonth()
             viewModel.selectDay(tomorrow)
         }
-        onNodeWithContentDescription("Complete Bins", useUnmergedTree = true)
-            .performScrollTo().assertIsNotEnabled()
         onNodeWithText("Bins").performScrollTo().performClick()
         assertEquals(listOf(itemId), opened)
     }

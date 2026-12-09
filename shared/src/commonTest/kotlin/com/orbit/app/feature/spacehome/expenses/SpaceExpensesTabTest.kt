@@ -55,11 +55,10 @@ class SpaceExpensesTabTest : ComposeTest() {
                 }
             }
         }
-        onNodeWithText(formatMoney(1240, "EUR")).performScrollTo().assertIsDisplayed()
-        onNodeWithText("Paid by Ana", substring = true).performScrollTo().assertIsDisplayed()
-        onAllNodesWithText(currentDate(1).year.toString(), substring = true).onLast().performScrollTo()
-            .assertIsDisplayed()
-        onNodeWithText("Food").performScrollTo().assertIsDisplayed().performClick()
+        // The day's header totals what was spent, and the row says the user paid it.
+        onAllNodesWithText(formatMoney(1240, "EUR")).assertCountEquals(2)
+        onNode(hasText("Food") and hasText("You paid")).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Food").performClick()
         assertEquals(id, opened)
     }
 
@@ -78,6 +77,8 @@ class SpaceExpensesTabTest : ComposeTest() {
         startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
+        // The user's own balance opens the balances.
+        onNode(hasText("You owe") and hasClickAction()).performClick()
         onNode(hasText("Ana") and hasText("You owe")).performScrollTo().assertIsDisplayed()
         onNode(hasText("Bea") and hasText("Gets back")).performScrollTo().assertIsDisplayed()
         onNodeWithText("You owe Bea").performScrollTo().assertIsDisplayed()
@@ -97,8 +98,8 @@ class SpaceExpensesTabTest : ComposeTest() {
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
         onNode(hasText("Bea") and hasText("Settled up")).performScrollTo().assertIsDisplayed()
         onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
-        onNode(hasText("Ana paid Bea") and hasText("Reimbursement", substring = true)).performScrollTo()
-            .assertIsDisplayed()
+        onNodeWithText("Expenses").performClick()
+        onNodeWithText("Ana paid Bea").performScrollTo().assertIsDisplayed()
         runOnIdle {
             val entry =
                 runBlocking { ledger.observeExpenses("space-1").first().single { it.kind == ExpenseKind.SETTLEMENT } }
@@ -107,9 +108,10 @@ class SpaceExpensesTabTest : ComposeTest() {
             assertEquals(mapOf("bea" to 1240L), entry.split)
             runBlocking { ledger.delete("space-1", entry.id) }
         }
+        onNodeWithText("Ana paid Bea").assertDoesNotExist()
+        onNodeWithText("Balances").performClick()
         onNode(hasText("Bea") and hasText("Gets back")).performScrollTo().assertIsDisplayed()
         onNodeWithText("You owe Bea").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Ana paid Bea").assertDoesNotExist()
     }
 
     @Test
@@ -127,6 +129,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
+        onNodeWithText("Balances").performClick()
         onNodeWithContentDescription("Mark as paid: You owe Bea").performScrollTo().performClick()
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000L) {
@@ -161,11 +164,11 @@ class SpaceExpensesTabTest : ComposeTest() {
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
 
+        onNodeWithContentDescription("Filters").performClick()
         onNodeWithText("Reimbursements").performScrollTo().performClick()
+        onNodeWithText("Done").performClick()
         onNodeWithText("Groceries").assertDoesNotExist()
-        onNodeWithText("Expenses").performScrollTo().performClick()
-        onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
-        onNode(hasText("Reimbursement", substring = true) and hasText("Ana paid Ana")).assertDoesNotExist()
+        onNodeWithText("Ana paid Ana").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -185,12 +188,13 @@ class SpaceExpensesTabTest : ComposeTest() {
                 }
             }
         }
-        onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
-        onNodeWithText(formatMoney(0, "EUR")).assertIsDisplayed()
-        onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
         onNodeWithText("No expenses yet").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Add expense").performScrollTo().performClick()
+        onNodeWithText("New expense").performScrollTo().performClick()
         assertTrue(added)
+        onNodeWithText("Balances").performClick()
+        onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
+        onAllNodesWithText(formatMoney(0, "EUR")).onFirst().assertIsDisplayed()
+        onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("Mark as paid", substring = true).assertDoesNotExist()
     }
 
@@ -208,6 +212,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         startTestKoin(auth, spaces, expenses = ledger)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
+        onNodeWithText("Balances").performClick()
         onNodeWithText("Bea owes you").performScrollTo().assertIsDisplayed()
         onNodeWithText("Pay").assertDoesNotExist()
         onNodeWithContentDescription("Mark as paid", substring = true).assertDoesNotExist()

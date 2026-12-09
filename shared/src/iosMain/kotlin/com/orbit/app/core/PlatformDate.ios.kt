@@ -17,8 +17,8 @@ internal actual fun formatMonth(date: LocalDate, languageTag: String): String =
     formatter(languageTag).apply { setLocalizedDateFormatFromTemplate("LLLLyyyy") }.format(date)
 
 // The symbols start on Sunday.
-internal actual fun weekdayInitials(languageTag: String): List<String> {
-    val symbols = formatter(languageTag).veryShortStandaloneWeekdaySymbols.map { it as String }
+internal actual fun weekdayAbbreviations(languageTag: String): List<String> {
+    val symbols = formatter(languageTag).shortStandaloneWeekdaySymbols.map { it as String }
     return symbols.drop(1) + symbols.first()
 }
 

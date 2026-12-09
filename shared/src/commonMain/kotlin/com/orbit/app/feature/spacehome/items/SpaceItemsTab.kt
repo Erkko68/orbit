@@ -19,7 +19,15 @@ import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitTurnCard
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.feature.item.ui.itemDueLabel
-import com.orbit.app.feature.spacehome.SpaceItemFilters
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
+import com.orbit.app.core.designsystem.component.OrbitFilterButton
+import com.orbit.app.core.designsystem.component.OrbitSegmentedButtons
+import com.orbit.app.domain.usecase.ItemMemberFilter
+import orbit.shared.generated.resources.filter_all
+import orbit.shared.generated.resources.filter_mine
+import orbit.shared.generated.resources.items_filters
+import orbit.shared.generated.resources.items_filters_active
 import com.orbit.app.feature.spacehome.SpaceItemFilterSheet
 import orbit.shared.generated.resources.hide
 import orbit.shared.generated.resources.item_action_failed
@@ -37,19 +45,17 @@ import orbit.shared.generated.resources.items_filtered_empty
 import orbit.shared.generated.resources.space_add_task_row
 import orbit.shared.generated.resources.space_items_load_failed
 import orbit.shared.generated.resources.space_items_loading
-import orbit.shared.generated.resources.space_items_open
-import orbit.shared.generated.resources.space_items_todo
 import orbit.shared.generated.resources.turn_action_done
 import orbit.shared.generated.resources.turn_label
 import orbit.shared.generated.resources.turn_label_due
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The Tasks destination, one list: the filters in a row, what is the user's turn, then To do and, folded to its count
- * at the bottom, Done. Tasks and lists are the same row.
+ * The Tasks destination, one list: a switch between the user's things and everyone's beside the button that opens the
+ * other filters, what is the user's turn, then what is to do grouped by when it is due and, folded to its count at the
+ * bottom, Done. Tasks and lists are the same row, and its check is the one place an item is ticked from a list.
  */
 @Composable
 internal fun SpaceItemsTab(
@@ -61,12 +67,28 @@ internal fun SpaceItemsTab(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
-        SpaceItemFilters(
-            state.filters,
-            viewModel::openMemberPicker,
-            viewModel::openKindPicker,
+        Row(
             Modifier.fillMaxWidth(),
-        )
+            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OrbitSegmentedButtons(
+                options = listOf(stringResource(Res.string.filter_mine), stringResource(Res.string.filter_all)),
+                selectedIndex = when (state.filters.selection.member) {
+                    ItemMemberFilter.Mine -> 0
+                    ItemMemberFilter.All -> 1
+                    is ItemMemberFilter.Member -> null
+                },
+                onSelect = { viewModel.selectMemberFilter(if (it == 0) ItemMemberFilter.Mine else ItemMemberFilter.All) },
+                modifier = Modifier.weight(1f),
+            )
+            OrbitFilterButton(
+                activeCount = state.filters.sheetCount,
+                contentDescription = if (state.filters.sheetCount == 0) stringResource(Res.string.items_filters)
+                else stringResource(Res.string.items_filters_active, state.filters.sheetCount),
+                onClick = viewModel::openFilters,
+            )
+        }
         when {
             state.loading -> OrbitLoadingState(stringResource(Res.string.space_items_loading), Modifier.fillMaxWidth())
             state.loadFailed -> OrbitErrorState(
@@ -103,13 +125,13 @@ internal fun SpaceItemsTab(
                 ContextualTipCard(ContextualTip.ROTATION)
             }
         }
-        if (state.todo.isNotEmpty()) {
+        for (group in state.todoGroups) {
             OrbitSectionHeader(
-                title = stringResource(Res.string.space_items_todo),
+                title = stringResource(group.due.label),
                 modifier = Modifier.fillMaxWidth(),
-                count = pluralStringResource(Res.plurals.space_items_open, state.todo.size, state.todo.size),
+                count = group.items.size.toString(),
             )
-            Rows(state.todo, state, viewModel, onOpenItem)
+            Rows(group.items, state, viewModel, onOpenItem)
         }
         if (state.showNothingToDo) {
             OrbitEmptyState(

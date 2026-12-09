@@ -77,4 +77,6 @@ data class ExpenseRoute(
     val draftCost: String = "",
     /** Opens a new ledger expense from a checklist, independently of cost planning. */
     val sourceItemId: String = "",
+    /** Opens a new expense straight into reading its receipt, from the add button on Expenses. */
+    val scan: Boolean = false,
 )

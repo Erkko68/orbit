@@ -23,7 +23,6 @@ import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.domain.usecase.rolledForward
 import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.spacehome.filterFaces
-import com.orbit.app.feature.spacehome.ItemFilterPicker
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -96,6 +95,7 @@ class SpaceItemsViewModel(
                     row(item).copy(
                         done = true,
                         completionId = completion.id,
+                        doneAt = completion.completedAt,
                         completedOn = completion.completedAt.toLocalDateTime(TimeZone.currentSystemDefault()).date,
                         dueDate = null,
                         dueTime = null,
@@ -130,16 +130,12 @@ class SpaceItemsViewModel(
 
     fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
 
-    fun openMemberPicker() {
-        filters.value = filters.value.copy(picker = ItemFilterPicker.PERSON)
-    }
-
-    fun openKindPicker() {
-        filters.value = filters.value.copy(picker = ItemFilterPicker.KIND)
+    fun openFilters() {
+        filters.value = filters.value.copy(open = true)
     }
 
     fun dismissFilters() {
-        filters.value = filters.value.copy(picker = null)
+        filters.value = filters.value.copy(open = false)
     }
 
     /** Folds the Done section away, or unfolds it. */
@@ -213,9 +209,10 @@ internal fun toSpaceItem(item: Item, members: List<Member>): SpaceItem {
     return SpaceItem(
         id = item.id,
         title = item.title,
-        done = item.status is ItemStatus.Done,
-        rotating = assignment is Assignment.Rotation,
         summary = item.description?.lineSequence()?.firstOrNull { it.isNotBlank() },
+        done = item.status is ItemStatus.Done,
+        doneAt = (item.status as? ItemStatus.Done)?.at,
+        rotating = assignment is Assignment.Rotation,
         faces = if (assignment == Assignment.Anyone) faces else faces.filter { it.id in assigneeIds },
         dueDate = item.modules.schedule?.deadline,
         dueTime = item.modules.schedule?.time,
