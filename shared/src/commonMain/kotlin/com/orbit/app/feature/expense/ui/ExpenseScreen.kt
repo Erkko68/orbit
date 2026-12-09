@@ -21,7 +21,7 @@ import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.receipt.ReceiptImagePicker
 import com.orbit.app.core.receipt.rememberReceiptImagePicker
-import com.orbit.app.feature.expense.ExpenseSplit
+import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.feature.expense.ExpenseUiState
 import com.orbit.app.feature.expense.ExpenseViewModel
 import com.orbit.app.feature.item.ItemFace

@@ -1,5 +1,6 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.domain.usecase.ExpenseSplit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load

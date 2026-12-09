@@ -13,22 +13,12 @@ import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.currencyDecimals
 import com.orbit.app.domain.model.validateExpense
+import com.orbit.app.domain.usecase.ExpenseSplit
+import com.orbit.app.domain.usecase.ExpenseSplitProgress
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
-import com.orbit.app.domain.usecase.allocateCustom
-import com.orbit.app.domain.usecase.allocatePercentages
-import com.orbit.app.domain.usecase.splitByWeights
-import com.orbit.app.domain.usecase.splitEqually
+import com.orbit.app.domain.usecase.SplitDraft
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
-
-enum class ExpenseSplit { EQUAL, EXACT, PERCENTAGES, WEIGHTS }
-
-/** A preview of the user's exact shares. These amounts are never persisted separately. */
-data class ExpenseSplitProgress(val total: Long, val assigned: Long) {
-    val remaining: Long? get() = (total - assigned).takeIf { it > 0 }
-    val excess: Long? get() = (assigned - total).takeIf { it > 0 }
-    val matched: Boolean get() = assigned == total
-}
 
 data class ExpenseUiState(
     val loading: Boolean = true,
@@ -93,23 +83,23 @@ data class ExpenseUiState(
     val custom: Boolean get() = mode == ExpenseSplit.EXACT || mode == ExpenseSplit.PERCENTAGES
     val customAllocation: Map<String, Boolean>?
         get() = if (custom) selected.associateWith { it in automatic } else null
-    private val automaticIds: Set<String> get() = if (custom) selected.intersect(automatic) else emptySet()
-
-    private val manualValues: Map<String, Long>?
-        get() = (selected - automaticIds).associateWith { typed(it) ?: return null }
-
-    /** Approximate automatic percent labels never feed validation or allocation. */
-    private val automaticPercentage: Long?
-        get() {
-            val values = manualValues ?: return null
-            var remaining = HUNDRED_PERCENT
-            for (value in values.values) {
-                if (value > remaining) return null
-                remaining -= value
-            }
-            val count = automaticIds.size.takeIf { it > 0 } ?: return null
-            return remaining / count
-        }
+    private val draft: SplitDraft
+        get() = SplitDraft(
+            total = cents,
+            mode = mode,
+            selected = selected,
+            automatic = automatic,
+            values = selected.associateWith { id ->
+                when (mode) {
+                    ExpenseSplit.EQUAL -> null
+                    ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, decimals)
+                    ExpenseSplit.PERCENTAGES ->
+                        parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
+                    ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
+                }
+            },
+        )
+    private val automaticIds: Set<String> get() = draft.automaticIds
 
     /** The currency's sign, on the side of the amount the device writes it. */
     val currencyPrefix: String? get() = currencySignBefore(currency)
@@ -140,41 +130,14 @@ data class ExpenseUiState(
         get() = automaticIds.mapNotNull { id ->
             when (mode) {
                 ExpenseSplit.EXACT -> split?.let { moneyInput(it[id] ?: 0L, locale, decimals) }
-                else -> automaticPercentage?.takeIf { cents != null }?.let { moneyInput(it, locale) }
+                else -> draft.automaticPercentage?.takeIf { cents != null }?.let { moneyInput(it, locale) }
             }?.let { id to it }
         }.toMap()
 
-    /** A typed field as a number: cents, hundredths of a percent or a whole weight. Null when it is not valid. */
-    private fun typed(id: String): Long? {
-        return when (mode) {
-            ExpenseSplit.EQUAL -> null
-            ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, decimals)
-            ExpenseSplit.PERCENTAGES -> parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
-            ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
-        }
-    }
-
-    val invalidShareIds: Set<String>
-        get() = if (mode == ExpenseSplit.EQUAL) emptySet() else (selected - automaticIds).filter { typed(it) == null }
-            .toSet()
+    val invalidShareIds: Set<String> get() = draft.invalidIds
 
     /** How much of the whole the typed fields cover: the total in cents, or 100 % in hundredths. */
-    val splitProgress: ExpenseSplitProgress?
-        get() {
-            if (selected.isEmpty()) return null
-            val whole = when (mode) {
-                ExpenseSplit.EXACT -> cents ?: return null
-                ExpenseSplit.PERCENTAGES -> HUNDRED_PERCENT
-                else -> return null
-            }
-            var assigned = 0L
-            for (id in selected - automaticIds) {
-                val share = typed(id) ?: return null
-                if (share > Long.MAX_VALUE - assigned) return null
-                assigned += share
-            }
-            return ExpenseSplitProgress(whole, if (automaticIds.isNotEmpty() && assigned <= whole) whole else assigned)
-        }
+    val splitProgress: ExpenseSplitProgress? get() = draft.progress
 
     /** What the heading of the split says: how much of the total the shares cover, in any mode. */
     val splitTotals: ExpenseSplitProgress?
@@ -185,23 +148,14 @@ data class ExpenseUiState(
         }
     val split: Map<String, Long>?
         get() {
-            val total = cents ?: return null
             if (selected.isEmpty() || selected.any { id -> people.none { it.id == id } }) return null
-            if (mode == ExpenseSplit.EXACT && !allocationChanged && saved != null) return saved
-            if (mode == ExpenseSplit.EQUAL) return splitEqually(total, selected)
-            val values = manualValues ?: return null
-            return when (mode) {
-                ExpenseSplit.EQUAL, ExpenseSplit.EXACT -> allocateCustom(total, values, automaticIds)
-                ExpenseSplit.PERCENTAGES -> allocatePercentages(total, values, automaticIds)
-                ExpenseSplit.WEIGHTS -> splitByWeights(total, values)
-            }
+            if (cents != null && mode == ExpenseSplit.EXACT && !allocationChanged && saved != null) return saved
+            return draft.split
         }
 
     /** What each person's row shows: what was typed with custom amounts, else their part of the split, or nothing. */
-    val shares: Map<String, Long>
-        get() = selected.associateWith { id ->
-            if (mode == ExpenseSplit.EXACT && id !in automaticIds) typed(id) ?: 0L else split?.get(id) ?: 0L
-        }
+    val shares: Map<String, Long> get() = draft.shares(split)
+
     /**
      * Adding and editing expenses, and planning a cost, which is one to come, need the space's leave; a settlement is
      * its payer's to correct whatever it says (ADR 0022).
