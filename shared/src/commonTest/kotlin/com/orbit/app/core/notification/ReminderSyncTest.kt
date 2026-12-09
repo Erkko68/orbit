@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.FlakySpaceRepository
@@ -34,6 +35,63 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReminderSyncTest {
+    @Test
+    fun foregroundRefreshRenewsTheQueueEvenWhenNoItemChanged() = runTest {
+        val spaceId = signedInSpace()
+        items.create(spaceId, dinner.copy(modules = dinner.modules.with(Reminder(emptyList(), ReminderRepeat.DAILY))))
+        val sync = ReminderSync(auth, spaces, items, scheduler, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { sync.run() }
+        runCurrent()
+        val first = scheduler.repeatRefreshes
+        sync.refresh()
+        runCurrent()
+        assertEquals(first + 1, scheduler.repeatRefreshes)
+        assertEquals(ReminderRepeat.DAILY, scheduler.repeats.single().repeat)
+    }
+
+    @Test
+    fun multipleOffsetsAndRepeatFollowEditsCompletionReopenAndDelete() = runTest {
+        val spaceId = signedInSpace()
+        val itemId = items.create(
+            spaceId,
+            dinner.copy(modules = dinner.modules.with(Reminder(listOf(10.minutes, 60.minutes), ReminderRepeat.DAILY)))
+        )
+        startSync()
+        assertEquals(2, scheduler.pending.size)
+        assertEquals(ReminderRepeat.DAILY, scheduler.repeats.single().repeat)
+        items.setModule(spaceId, itemId, Schedule(day, LocalTime(21, 0)))
+        assertTrue("repeat-$itemId" in scheduler.cancellations)
+        assertTrue("reminder-$itemId-10" in scheduler.cancellations)
+        assertEquals(day.atTime(21, 0).toInstant(zone), scheduler.repeats.single().due)
+        items.complete(spaceId, itemId, null)
+        assertTrue(scheduler.pending.isEmpty())
+        assertTrue(scheduler.repeats.isEmpty())
+        items.reopen(spaceId, itemId)
+        assertEquals(1, scheduler.repeats.size)
+        items.delete(spaceId, itemId)
+        assertTrue(scheduler.pending.isEmpty())
+        assertTrue(scheduler.repeats.isEmpty())
+    }
+
+    @Test
+    fun repeatOnlyWorksForAnOverdueItemAndStopsOnLogout() = runTest {
+        val spaceId = signedInSpace()
+        items.create(
+            spaceId,
+            dinner.copy(
+                modules = ItemModules(
+                    schedule = Schedule(LocalDate(2000, 1, 1)),
+                    reminder = Reminder(emptyList(), ReminderRepeat.HOURLY)
+                )
+            )
+        )
+        startSync()
+        assertTrue(scheduler.pending.isEmpty())
+        assertEquals(ReminderRepeat.HOURLY, scheduler.repeats.single().repeat)
+        auth.signOut()
+        assertTrue(scheduler.repeats.isEmpty())
+    }
+
     private val auth = InMemoryAuthRepository()
     private val spaces = InMemorySpaceRepository(auth)
     private val items = InMemoryItemRepository(auth)

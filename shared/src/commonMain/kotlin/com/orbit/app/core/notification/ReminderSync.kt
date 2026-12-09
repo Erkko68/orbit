@@ -3,6 +3,7 @@ package com.orbit.app.core.notification
 import co.touchlab.kermit.Logger
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -10,6 +11,8 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -37,9 +40,15 @@ class ReminderSync(
     private val scheduler: NotificationScheduler,
     private val settings: Settings,
 ) {
+    private val refreshes = MutableStateFlow(0)
+
+    /** Re-read on foreground entry too: iOS may have exhausted its pending queue without a process restart. */
+    fun refresh() = refreshes.update { it + 1 }
+
     /** Syncs until cancelled. A failed read leaves the reminders as they are and tries again later. */
     suspend fun run() {
         auth.session.map { it?.id }.distinctUntilChanged()
+            .combine(refreshes) { userId, _ -> userId }
             .flatMapLatest { userId -> if (userId == null) flowOf(emptyMap()) else wanted(userId) }
             .retryWhen { cause, _ ->
                 Logger.e(cause) { "Syncing reminders failed" }
@@ -66,9 +75,11 @@ class ReminderSync(
         if (status != ItemStatus.Open || schedule == null || offsets == null) return emptyList()
         if (assignees.isNotEmpty() && userId !in assignees) return emptyList()
         val due = schedule.dueMoment(TimeZone.currentSystemDefault())
-        return offsets.map { offset ->
+        val once = offsets.map { offset ->
             "reminder-$id-${offset.inWholeMinutes}" to Scheduled((due - offset).toEpochMilliseconds(), title, spaceName)
         }
+        val repeat = modules.reminder.repeat ?: return once
+        return once + ("repeat-$id" to Scheduled(due.toEpochMilliseconds(), title, spaceName, repeat.name))
     }
 
     /**
@@ -83,17 +94,33 @@ class ReminderSync(
         (scheduled.keys - wanted.keys).forEach(scheduler::cancel)
         for ((id, reminder) in wanted) {
             if (scheduled[id] == reminder) continue
+            if (reminder.repeat != null) {
+                if (id in scheduled) scheduler.cancel(id)
+                continue
+            }
             if (reminder.atMillis > now) {
+                if (id in scheduled) scheduler.cancel(id)
                 scheduler.schedule(id, Instant.fromEpochMilliseconds(reminder.atMillis), reminder.title, reminder.body)
             } else {
                 scheduler.cancel(id)
             }
         }
+        scheduler.replaceRepeats(wanted.mapNotNull { (id, reminder) ->
+            reminder.repeat?.let {
+                RepeatingNotification(
+                    id,
+                    Instant.fromEpochMilliseconds(reminder.atMillis),
+                    ReminderRepeat.valueOf(it),
+                    reminder.title,
+                    reminder.body
+                )
+            }
+        })
         settings.putString(KEY, Json.encodeToString(wanted))
     }
 
     @Serializable
-    private data class Scheduled(val atMillis: Long, val title: String, val body: String)
+    private data class Scheduled(val atMillis: Long, val title: String, val body: String, val repeat: String? = null)
 
     private companion object {
         const val KEY = "scheduled_reminders"

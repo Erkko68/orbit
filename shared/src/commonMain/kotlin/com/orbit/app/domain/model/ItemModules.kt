@@ -150,9 +150,12 @@ data class ChecklistEntry(
 )
 
 /** Offsets before the schedule's due moment. */
-data class Reminder(val offsets: List<Duration>) : Module {
+data class Reminder(val offsets: List<Duration>, val repeat: ReminderRepeat? = null) : Module {
     override val type get() = ModuleType.REMINDER
 }
+
+/** After the deadline: elapsed hours, or calendar days at the deadline's local time. */
+enum class ReminderRepeat { HOURLY, DAILY }
 
 /**
  * The expense completing the item adds to the ledger, planned on the expense screen (#300): who pays and each share in

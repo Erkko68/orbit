@@ -232,6 +232,9 @@ The next occurrence is the first date after both the schedule's date and the com
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `offsetsMinutes` | array of integer | yes | Minutes before the due moment, each 0 or more. Needs `modules.schedule`. Each phone schedules its own local notifications from it while the item is open and not assigned to another member. |
+| `repeat` | string | no | `hourly` or `daily`: repeat after the deadline until this occurrence is completed. Missing means no repeat. Daily keeps the deadline's local clock time, including daylight-saving changes; hourly uses elapsed hours. Offsets may be empty for repeat-only reminders. |
+
+The first repeat is one hour or one calendar day after the due moment (09:00 for an all-day deadline), never before it. Missed repetitions are skipped. Completing, deleting, removing the reminder or leaving the space cancels it; a recurring item rolls forward and schedules the next occurrence instead. Reopening an overdue item schedules only its next future repeat. Android rearms the next local alarm after delivery and restores it after reboot or a clock/time-zone change; delivery remains inexact under system power restrictions. Other Android phones catch up through #102, subject to network/push delivery. iOS prepares a bounded queue on each reminder sync: at most 60 pending requests across repeat reminders and existing one-shot notifications, with the earliest repeats filling remaining slots. Opening Orbit renews this queue; it can run out while the app stays closed, and remote changes are picked up when the app opens. No APNs or background-execution guarantee is added.
 
 #### `modules.cost`
 

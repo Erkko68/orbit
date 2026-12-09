@@ -29,13 +29,15 @@ class SessionViewModel(
     auth: AuthRepository,
     private val spaces: SpaceRepository,
     private val lastSpace: LastSpaceRepository,
-    reminders: ReminderSync,
+    private val reminders: ReminderSync,
     topics: SpaceTopicSync,
 ) : ViewModel() {
     init {
         viewModelScope.launch { reminders.run() }
         viewModelScope.launch { topics.run() }
     }
+
+    fun onResume() = reminders.refresh()
 
     /**
      * Null until it is known, so neither side of the gate shows too early. Signed in, it is the space the
