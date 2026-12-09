@@ -10,7 +10,6 @@ import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Removal
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.SerializationException
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlin.time.Instant
@@ -65,15 +64,7 @@ private fun removableDocument(item: Item) = RemovableDocument(
  * order of their handles (`m1` first), and [removable] the items it offered to remove, in the order of theirs (`i1`).
  */
 internal fun interviewStep(body: String, members: List<String>, removable: List<Item> = emptyList()): InterviewStep {
-    val reply = try {
-        json.decodeFromString(InterviewReply.serializer(), body)
-    } catch (e: SerializationException) {
-        throw AssistantException(AssistantError.UNAVAILABLE, e)
-    } catch (e: IllegalArgumentException) {
-        throw AssistantException(AssistantError.UNAVAILABLE, e)
-    }
-    reply.error?.let { throw refusal(it) }
-    val step = reply.result ?: throw AssistantException(AssistantError.UNAVAILABLE)
+    val step = callableResult(body, StepDocument.serializer())
     step.plan?.let { return InterviewStep.PlanReady(planOf(it, members)) }
     step.removal?.let { return InterviewStep.RemovalReady(removalsOf(it, removable)) }
     val id = step.id
