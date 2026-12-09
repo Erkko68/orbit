@@ -79,7 +79,7 @@ class ReminderSync(
             "reminder-$id-${offset.inWholeMinutes}" to Scheduled((due - offset).toEpochMilliseconds(), title, spaceName)
         }
         val repeat = modules.reminder.repeat ?: return once
-        return once + ("repeat-$id" to Scheduled(due.toEpochMilliseconds(), title, spaceName, repeat.name))
+        return once + ("repeat-$id" to Scheduled(due.toEpochMilliseconds(), title, spaceName, repeat))
     }
 
     /**
@@ -94,33 +94,27 @@ class ReminderSync(
         (scheduled.keys - wanted.keys).forEach(scheduler::cancel)
         for ((id, reminder) in wanted) {
             if (scheduled[id] == reminder) continue
-            if (reminder.repeat != null) {
-                if (id in scheduled) scheduler.cancel(id)
-                continue
-            }
-            if (reminder.atMillis > now) {
-                if (id in scheduled) scheduler.cancel(id)
-                scheduler.schedule(id, Instant.fromEpochMilliseconds(reminder.atMillis), reminder.title, reminder.body)
-            } else {
-                scheduler.cancel(id)
-            }
+            // Repeats are replaced as a whole below; a one-off is scheduled again only while it is still ahead.
+            val oneOffAhead = reminder.repeat == null && reminder.atMillis > now
+            if (id in scheduled || (reminder.repeat == null && !oneOffAhead)) scheduler.cancel(id)
+            if (oneOffAhead) scheduler.schedule(id, reminder.at, reminder.title, reminder.body)
         }
         scheduler.replaceRepeats(wanted.mapNotNull { (id, reminder) ->
-            reminder.repeat?.let {
-                RepeatingNotification(
-                    id,
-                    Instant.fromEpochMilliseconds(reminder.atMillis),
-                    ReminderRepeat.valueOf(it),
-                    reminder.title,
-                    reminder.body
-                )
-            }
+            reminder.repeat?.let { RepeatingNotification(id, reminder.at, it, reminder.title, reminder.body) }
         })
         settings.putString(KEY, Json.encodeToString(wanted))
     }
 
     @Serializable
-    private data class Scheduled(val atMillis: Long, val title: String, val body: String, val repeat: String? = null)
+    private data class Scheduled(
+        val atMillis: Long,
+        val title: String,
+        val body: String,
+        // Stored by its name, as before it was typed, so what an older version saved still reads.
+        val repeat: ReminderRepeat? = null,
+    ) {
+        val at: Instant get() = Instant.fromEpochMilliseconds(atMillis)
+    }
 
     private companion object {
         const val KEY = "scheduled_reminders"
