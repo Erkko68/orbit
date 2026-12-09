@@ -48,8 +48,8 @@ private val SwipeDistance = 48.dp
  * A month on a panel, laid out like the date picker: its name with the buttons to the month before and after, then its
  * weeks, starting on the day the phone's region starts them. [marked] days are filled, the [selected] one is ink,
  * today has a ring and the days before it are greyed out, as done. [month] is any day of the month to show. [markedLabel] tells a screen reader that a day is marked.
- * Swiping the panel left or right does what [onNext] and [onPrevious] do. With a [todayLabel] the head offers the way
- * back to today.
+ * Swiping the panel left or right does what [onNext] and [onPrevious] do. With a [todayLabel] the head shows today's
+ * number as the way back to it, in the accent when [todayHighlighted] (what is shown is not today).
  */
 @Composable
 fun OrbitMonth(
@@ -65,6 +65,7 @@ fun OrbitMonth(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     todayLabel: String? = null,
+    todayHighlighted: Boolean = false,
     onToday: () -> Unit = {},
 ) {
     val language = Locale.current.toLanguageTag()
@@ -95,7 +96,10 @@ fun OrbitMonth(
     ) {
         OrbitMonthSelector(
             formatMonth(first, language), previousLabel, onPrevious, nextLabel, onNext,
-            todayLabel = todayLabel, onToday = onToday,
+            today = today?.day?.takeIf { todayLabel != null },
+            todayLabel = todayLabel.orEmpty(),
+            todayHighlighted = todayHighlighted,
+            onToday = onToday,
         )
         Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
             Row {

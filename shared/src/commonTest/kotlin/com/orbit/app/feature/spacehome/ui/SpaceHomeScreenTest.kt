@@ -406,7 +406,7 @@ class SpaceHomeScreenTest : ComposeTest() {
 
         onNodeWithContentDescription("Next month").performScrollTo().performClick()
         onNodeWithText("Take the bins out").assertDoesNotExist()
-        onNodeWithText("Today").performScrollTo().performClick()
+        onNodeWithContentDescription("Today").performScrollTo().performClick()
 
         onNodeWithText("Take the bins out").performScrollTo().assertIsDisplayed()
     }

@@ -126,7 +126,8 @@ private fun Month(
         nextLabel = stringResource(Res.string.calendar_next_month),
         onNext = viewModel::nextMonth,
         modifier = Modifier.fillMaxWidth(),
-        todayLabel = if (state.showToday) stringResource(Res.string.item_due_today) else null,
+        todayLabel = stringResource(Res.string.item_due_today),
+        todayHighlighted = state.showToday,
         onToday = viewModel::goToToday,
     )
     if (state.selectedItems.isNotEmpty()) {
