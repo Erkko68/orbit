@@ -28,6 +28,7 @@ import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
+import com.orbit.app.feature.item.effort.EffortDraft
 import com.orbit.app.feature.item.reminder.DurationUnit
 import com.orbit.app.feature.item.reminder.ReminderDraft
 import com.orbit.app.feature.item.schedule.RepeatUnit
@@ -178,45 +179,29 @@ class ItemViewModel(
     }
 
     fun openEffort() {
-        if (!uiState.value.canSubmit) return
-        form.update {
-            it.copy(
-                editingEffort = true,
-                effortDraft = uiState.value.effort?.points ?: 1,
-                removingEffort = false,
-                failed = false
-            )
+        if (uiState.value.canSubmit) {
+            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort), failed = false) }
         }
     }
 
-    fun dismissEffort() = form.update { it.copy(editingEffort = false) }
+    fun dismissEffort() = form.update { it.copy(effortDraft = null) }
 
-    fun selectEffort(points: Int) {
-        if (points in Effort.POINTS && !form.value.submitting) form.update {
-            it.copy(
-                effortDraft = points,
-                removingEffort = false,
-                failed = false
-            )
-        }
-    }
+    fun selectEffort(points: Int) = updateEffort { it.select(points) }
 
-    fun clearEffort() {
-        if (!form.value.submitting) form.update { it.copy(removingEffort = true, failed = false) }
-    }
+    fun clearEffort() = updateEffort { it.remove() }
 
     fun saveEffort() {
         val state = uiState.value
-        if (!state.editingEffort || !state.canSaveEffort) return
-        val effort = Effort(state.effortDraft)
+        val effort = state.effortDraft?.takeIf { state.canSaveEffort } ?: return
+        val saved = effort.toEffort()
         if (isNew) {
-            draft.update { if (state.removingEffort) it.without(ModuleType.EFFORT) else it.with(effort) }
-            form.update { it.copy(editingEffort = false) }
+            draft.update { if (saved == null) it.without(ModuleType.EFFORT) else it.with(saved) }
+            form.update { it.copy(effortDraft = null) }
             return
         }
-        submit(onSuccess = { form.update { it.copy(editingEffort = false) } }) {
-            if (state.removingEffort) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
-            else items.setModule(spaceId, itemId, effort)
+        submit(onSuccess = { form.update { it.copy(effortDraft = null) } }) {
+            if (saved == null) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
+            else items.setModule(spaceId, itemId, saved)
         }
     }
 
@@ -583,6 +568,11 @@ class ItemViewModel(
 
     private fun List<ChecklistEntry>.nextOrder(): Int =
         mapIndexed { index, entry -> entry.order ?: index }.maxOrNull()?.plus(1) ?: 0
+
+    private fun updateEffort(change: (EffortDraft) -> EffortDraft) {
+        if (form.value.submitting) return
+        form.update { it.copy(effortDraft = it.effortDraft?.let(change), failed = false) }
+    }
 
     /** Changes only the sheet's draft, once it is open on something that can be changed. */
     private fun updateReminder(change: (ReminderDraft) -> ReminderDraft) {

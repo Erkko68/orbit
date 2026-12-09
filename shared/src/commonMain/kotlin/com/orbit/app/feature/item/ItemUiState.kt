@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.effort.EffortDraft
 import com.orbit.app.feature.item.reminder.ReminderDraft
 import com.orbit.app.feature.item.schedule.ScheduleDraft
 import kotlin.time.Duration
@@ -42,9 +43,8 @@ data class ItemUiState(
     val createdBy: String? = null,
     /** The reminders being edited in the sheet, while it is open. */
     val reminderDraft: ReminderDraft? = null,
-    val editingEffort: Boolean = false,
-    val effortDraft: Int = 1,
-    val removingEffort: Boolean = false,
+    /** The effort being edited in the sheet, while it is open. */
+    val effortDraft: EffortDraft? = null,
     /** The sheet that confirms deleting the item is showing. */
     val confirmingDelete: Boolean = false,
     /** The item is gone, so the screen closes. */
@@ -110,7 +110,8 @@ data class ItemUiState(
 
     val cost: Cost? get() = modules.filterIsInstance<Cost>().firstOrNull()
     val effort: Effort? get() = modules.filterIsInstance<Effort>().firstOrNull()
-    val canSaveEffort: Boolean get() = canSubmit && (removingEffort || effortDraft in Effort.POINTS)
+    val editingEffort: Boolean get() = effortDraft != null
+    val canSaveEffort: Boolean get() = canSubmit && effortDraft?.canSave == true
 
     /** The cost would charge someone who left: it is fixed on its screen before the item can be done. */
     val costInvalid: Boolean
