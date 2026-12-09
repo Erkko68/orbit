@@ -86,6 +86,25 @@ class AndroidNotificationSchedulerTest : ComposeTest() {
     }
 
     @Test
+    fun aPushNoticeShowsImmediatelyWithoutAnAlarm() {
+        scheduler.showNow("assigned-dinner", "Ana assigned you Dinner", "Flat 4B")
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        val notice = assertNotNull(notifications.getNotification("assigned-dinner", 0))
+        assertEquals("Ana assigned you Dinner", notice.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals("Flat 4B", notice.extras.getString(Notification.EXTRA_TEXT))
+        assertTrue(store.keys.isEmpty())
+    }
+
+    @Test
+    fun anImmediatePushNoticeStillRespectsTheSystemPermission() {
+        notifications.setNotificationsEnabled(false)
+        scheduler.showNow("assigned-dinner", "Ana assigned you Dinner", "Flat 4B")
+        assertEquals(0, notifications.size())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertTrue(store.keys.isEmpty())
+    }
+
+    @Test
     fun cancelDropsThePendingAlarm() {
         scheduler.schedule("bins", at, "Take out the bins", "Flat 4B")
         scheduler.schedule("rent", at, "Pay the rent", "Flat 4B")

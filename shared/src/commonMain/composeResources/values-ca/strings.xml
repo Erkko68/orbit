@@ -321,6 +321,8 @@
     <string name="notification_permission_open_settings">Obre la configuració</string>
     <string name="notification_permission_not_now">Ara no</string>
     <string name="notification_item_completed">%1$s ha completat %2$s</string>
+    <string name="notification_item_assigned">%1$s t’ha assignat %2$s</string>
+    <string name="notification_item_turn">És el teu torn: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictar</string>
     <string name="dictation_stop">Deixar de dictar</string>

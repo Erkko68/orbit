@@ -16,15 +16,33 @@ import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.RecordingNotificationScheduler
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
+import kotlin.test.BeforeTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.runBlocking
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.notification_item_assigned
+import orbit.shared.generated.resources.notification_item_completed
+import orbit.shared.generated.resources.notification_item_turn
+import org.jetbrains.compose.resources.getString
 
 // A ComposeTest for the resources: the notice is a string resource.
 class ReceivedChangesTest : ComposeTest() {
+    @BeforeTest
+    fun loadNoticeResourcesBeforeUsingTheVirtualTimeoutClock() = runBlocking {
+        // Resource IO uses real threads: do not race a cold load against runTest's auto-advanced four-second budget.
+        getString(Res.string.notification_item_assigned, "Bo", "Dinner")
+        getString(Res.string.notification_item_completed, "Bo", "Dinner")
+        getString(Res.string.notification_item_turn, "Dinner")
+        Unit
+    }
+
     private val auth = InMemoryAuthRepository()
     private val spaces = InMemorySpaceRepository(auth)
     private val items = InMemoryItemRepository(auth)
@@ -40,7 +58,14 @@ class ReceivedChangesTest : ComposeTest() {
     )
 
     private fun received(spaces: SpaceRepository = this.spaces) =
-        ReceivedChanges(auth, spaces, items, ReminderSync(auth, spaces, items, scheduler, settings), scheduler)
+        ReceivedChanges(
+            auth,
+            spaces,
+            items,
+            ReminderSync(auth, spaces, items, scheduler, settings),
+            scheduler,
+            settings
+        )
 
     private suspend fun spaceWithBo(): String {
         auth.signIn("ana@orbit.app", "secret")
@@ -128,5 +153,137 @@ class ReceivedChangesTest : ComposeTest() {
         received().handle(mapOf("event" to "completed"))
 
         assertTrue(scheduler.pending.isEmpty())
+    }
+
+    private fun assigned(spaceId: String, itemId: String, event: String = "changed", turn: Boolean = false) =
+        change(spaceId, itemId, event) + mapOf(
+            "assignedIds" to "[\"ana@orbit.app\"]", "changeId" to "change-1", "turn" to turn.toString(),
+        )
+
+    private suspend fun assignedDinner(spaceId: String): String {
+        auth.signIn("bo@orbit.app", "secret")
+        val id = items.create(
+            spaceId, dinner.copy(
+                modules = dinner.modules.copy(
+                    assignment = Assignment.ToMembers(setOf("ana@orbit.app")),
+                )
+            )
+        )
+        auth.signIn("ana@orbit.app", "secret")
+        return id
+    }
+
+    @Test
+    fun tellsOnlyTheNewAssigneeAndStillSchedulesTheirReminder() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId))
+        assertEquals("Bo assigned you Dinner", scheduler.pending.getValue("assigned-$itemId").title)
+        assertTrue("reminder-$itemId-30" in scheduler.pending)
+    }
+
+    @Test
+    fun aTurnAndCompletionShowOneTurnNotice() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId, event = "completed", turn = true))
+        assertEquals("It’s your turn: Dinner", scheduler.pending.getValue("assigned-$itemId").title)
+        assertTrue(notices.isEmpty())
+    }
+
+    @Test
+    fun ignoresTheSameChangeAfterRecreatingTheReceiver() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId))
+        scheduler.cancel("assigned-$itemId")
+        received().handle(assigned(spaceId, itemId))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+        received().handle(assigned(spaceId, itemId) + ("changeId" to "change-2"))
+        assertTrue("assigned-$itemId" in scheduler.pending)
+    }
+
+    @Test
+    fun selfAssignmentShowsNothing() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId) + ("actor" to "ana@orbit.app"))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+    }
+
+    @Test
+    fun aRecipientWhoNoLongerHasTheItemSeesNothing() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = items.create(spaceId, dinner)
+        received().handle(assigned(spaceId, itemId))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+    }
+
+    @Test
+    fun anExistingAssigneeDoesNotGetAnotherAssignmentNotice() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId) + ("assignedIds" to "[\"someone-else\"]"))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+    }
+
+    @Test
+    fun malformedAssignmentStillResyncsReminders() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId) + ("assignedIds" to "invalid"))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+        assertTrue("reminder-$itemId-30" in scheduler.pending)
+    }
+
+    @Test
+    fun waitsForTheAssignmentWhenTheCacheAnswersWithTheOldItemFirst() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = items.create(spaceId, dinner)
+        backgroundScope.launch {
+            delay(100)
+            items.setModule(spaceId, itemId, Assignment.ToMembers(setOf("ana@orbit.app")))
+        }
+        received().handle(assigned(spaceId, itemId))
+        assertEquals("Bo assigned you Dinner", scheduler.pending.getValue("assigned-$itemId").title)
+    }
+
+    @Test
+    fun anAssignmentWithoutAChangeIdentityShowsNothingButStillResyncs() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        received().handle(assigned(spaceId, itemId) - "changeId")
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+        assertTrue("reminder-$itemId-30" in scheduler.pending)
+    }
+
+    @Test
+    fun incompleteOrUnsupportedMessagesAreIgnored() = runTest {
+        val data = change("space1", "item1")
+        for (key in listOf("spaceId", "itemId", "actor")) received().handle(data - key)
+        received().handle(data + ("event" to "unknown"))
+        assertTrue(scheduler.pending.isEmpty())
+    }
+
+    @Test
+    fun aSignedOutPhoneShowsNoNotice() = runTest {
+        received().handle(change("space1", "item1"))
+        assertTrue(scheduler.pending.isEmpty())
+    }
+
+    @Test
+    fun aSpaceNoLongerReadableShowsNoNotice() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        received().handle(change("old-space", "item1"))
+        assertTrue(scheduler.pending.isEmpty())
+    }
+
+    @Test
+    fun aMissingItemOrActorShowsNoNotice() = runTest {
+        val spaceId = spaceWithBo()
+        received().handle(change(spaceId, "gone-item"))
+        val itemId = items.create(spaceId, NewItem("Dinner"))
+        received().handle(change(spaceId, itemId, actor = "gone-member"))
+        assertTrue(notices.isEmpty())
     }
 }

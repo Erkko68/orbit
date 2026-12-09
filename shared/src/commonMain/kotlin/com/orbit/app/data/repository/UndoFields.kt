@@ -12,7 +12,10 @@ import com.orbit.app.data.mapper.ReminderDocument
 import com.orbit.app.data.mapper.STATUS_OPEN
 import com.orbit.app.data.mapper.ScheduleDocument
 import com.orbit.app.data.mapper.AssignmentDocument
+import com.orbit.app.data.mapper.assignmentOf
 import com.orbit.app.data.mapper.moduleKey
+import com.orbit.app.domain.model.ActivityAction
+import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.ModuleType
 import dev.gitlive.firebase.firestore.Timestamp
 import kotlinx.serialization.KSerializer
@@ -83,6 +86,21 @@ internal fun restoredFields(changes: Map<String, String>): List<RestoredField> =
 
 private fun <T : Any> Map<String, String>.read(path: String, serializer: KSerializer<T>): T? =
     this[path]?.let { activityJson.decodeFromString(serializer.nullable, it) }
+
+/** Responsibility restored by an undo, decoded from the same history fields the write restores. */
+internal fun undoAssignmentPushChange(
+    itemId: String,
+    before: Assignment?,
+    action: ActivityAction,
+    changes: Map<String, String>,
+): ItemPushChange {
+    val after = when (action) {
+        ActivityAction.DELETE -> changes.read(MODULES, ModulesDocument.serializer())?.assignment?.let(::assignmentOf)
+        ActivityAction.EDIT -> changes.read("$MODULES.assignment", AssignmentDocument.serializer())?.let(::assignmentOf)
+        else -> null
+    }
+    return assignmentPushChange(itemId, before, after)
+}
 
 /**
  * The item a delete took away, made again by [userId]: open and theirs, because that is all the rules let anyone

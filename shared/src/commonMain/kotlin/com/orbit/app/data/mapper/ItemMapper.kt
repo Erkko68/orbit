@@ -173,7 +173,7 @@ private fun recurrenceOf(document: RecurrenceDocument): Recurrence? {
 }
 
 /** Older items have one `assigneeId`, and first to claim is gone: a claimed item is that member's, the rest anyone's. */
-private fun assignmentOf(document: AssignmentDocument): Assignment? {
+internal fun assignmentOf(document: AssignmentDocument): Assignment? {
     val members = (document.assigneeIds ?: listOfNotNull(document.assigneeId)).toSet()
     return when (document.mode) {
         "member" -> Assignment.ToMembers(members).takeIf { members.isNotEmpty() }

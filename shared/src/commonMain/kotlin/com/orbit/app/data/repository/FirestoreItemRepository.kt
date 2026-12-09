@@ -99,7 +99,11 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.CREATE, ActivityTarget.ITEM, document.id, item.title),
         )
-        push.writePushed("Item ${document.id}", spaceId, listOf(document.id)) { batch.commit() }
+        push.writePushed(
+            "Item ${document.id}",
+            spaceId,
+            listOf(assignmentPushChange(document.id, null, item.modules.assignment))
+        ) { batch.commit() }
         return document.id
     }
 
@@ -114,7 +118,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.DELETE, ActivityTarget.ITEM, itemId, titleOf(before), before.removedItem()),
         )
-        push.writePushed("Deleting item $itemId", spaceId, listOf(itemId)) { batch.commit() }
+        push.writePushed("Deleting item $itemId", spaceId, listOf(ItemPushChange(itemId))) { batch.commit() }
     }
 
     override suspend fun deleteProposed(spaceId: String, itemIds: List<String>) {
@@ -132,7 +136,10 @@ class FirestoreItemRepository(
                 ),
             )
         }
-        push.writePushed("Deleting ${itemIds.size} items the assistant proposed", spaceId, itemIds.distinct()) { batch.commit() }
+        push.writePushed(
+            "Deleting ${itemIds.size} items the assistant proposed",
+            spaceId,
+            itemIds.distinct().map { ItemPushChange(it) }) { batch.commit() }
     }
 
     override suspend fun rename(spaceId: String, itemId: String, title: String) =
@@ -150,7 +157,13 @@ class FirestoreItemRepository(
         }
 
     override suspend fun setModule(spaceId: String, itemId: String, module: Module) =
-        update(spaceId, itemId, pushed = true, { mapOf(it.previousModule(module.type)) }) {
+        update(
+            spaceId,
+            itemId,
+            pushed = true,
+            { mapOf(it.previousModule(module.type)) },
+            assignment = module as? Assignment
+        ) {
             val path = FieldPath(MODULES, moduleKey(module.type))
             when (module) {
                 is Schedule -> path.to(ScheduleDocument.serializer(), scheduleDocument(module))
@@ -290,7 +303,12 @@ class FirestoreItemRepository(
                 activityDocument(userId, ActivityAction.CREATE, ActivityTarget.EXPENSE, charge.id, expense.title),
             )
         }
-        push.writePushed("Completing item $itemId", spaceId, listOf(itemId), completed = true) { batch.commit() }
+        val change = assignmentPushChange(
+            itemId,
+            rotation,
+            turn?.let { rotation?.copy(current = it) } ?: rotation,
+            completed = true)
+        push.writePushed("Completing item $itemId", spaceId, listOf(change)) { batch.commit() }
     }
 
     /** Like [complete], the item, the entry in its history and the one in the space's activity go in one batch. */
@@ -310,7 +328,7 @@ class FirestoreItemRepository(
             firestore, spaceId,
             activityDocument(userId, ActivityAction.REOPEN, ActivityTarget.ITEM, itemId, titleOf(before)),
         )
-        push.writePushed("Reopening item $itemId", spaceId, listOf(itemId)) { batch.commit() }
+        push.writePushed("Reopening item $itemId", spaceId, listOf(ItemPushChange(itemId))) { batch.commit() }
     }
 
     private fun items(spaceId: String) = firestore.collection(SPACES).document(spaceId).collection(ITEMS)
@@ -348,6 +366,7 @@ class FirestoreItemRepository(
         pushed: Boolean,
         changes: (DocumentSnapshot) -> Map<String, String>,
         title: String? = null,
+        assignment: Assignment? = null,
         fields: FieldsAndValuesUpdateDSL.() -> Unit,
     ) {
         val userId = auth.requireUser().id
@@ -365,7 +384,12 @@ class FirestoreItemRepository(
             ),
         )
         val what = "A change to item $itemId"
-        if (pushed) push.writePushed(what, spaceId, listOf(itemId)) { batch.commit() } else writeLocally(what) { batch.commit() }
+        val change = assignmentPushChange(itemId, toItem(before)?.modules?.assignment, assignment)
+        if (pushed) push.writePushed(
+            what,
+            spaceId,
+            listOf(change)
+        ) { batch.commit() } else writeLocally(what) { batch.commit() }
     }
 
     private fun titleOf(document: DocumentSnapshot): String = document.field<String>("title").orEmpty()
