@@ -33,7 +33,7 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel

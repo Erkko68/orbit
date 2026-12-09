@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText

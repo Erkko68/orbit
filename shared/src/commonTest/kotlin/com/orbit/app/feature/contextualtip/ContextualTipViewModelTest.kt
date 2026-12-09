@@ -1,7 +1,7 @@
 package com.orbit.app.feature.contextualtip
 
 import com.orbit.app.data.repository.SettingsContextualTipRepository
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.testing.FailingContextualTipRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.russhwolf.settings.MapSettings

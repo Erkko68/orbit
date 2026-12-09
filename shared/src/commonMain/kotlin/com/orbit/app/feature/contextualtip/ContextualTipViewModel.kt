@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.domain.repository.AuthRepository
-import com.orbit.app.domain.repository.ContextualTip
 import com.orbit.app.domain.repository.ContextualTipRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,43 +17,35 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** One contextual [tip]: whether its card shows for the signed-in user, and its dismissal. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ContextualTipViewModel(
     private val tip: ContextualTip,
     auth: AuthRepository,
     private val tips: ContextualTipRepository,
 ) : ViewModel() {
-    private val dismissing = MutableStateFlow<String?>(null)
-    private val dismissFailed = MutableStateFlow<String?>(null)
+    /** The dismissal's flags. Its user stays empty: [uiState] fills it from the session. */
+    private val form = MutableStateFlow(ContextualTipUiState())
     private val eligibleUser = auth.session.map { it?.id }.distinctUntilChanged().flatMapLatest { userId ->
         if (userId == null) flowOf(null) else tips.observeDismissed(userId, tip)
             .orOnFailure("Reading contextual tip preference", true)
             .map { dismissed -> userId.takeUnless { dismissed } }
     }
 
-    val uiState: StateFlow<ContextualTipUiState> =
-        combine(eligibleUser, dismissing, dismissFailed) { userId, writing, failed ->
-            ContextualTipUiState(
-                userId = userId,
-                dismissing = writing != null,
-                dismissFailed = userId != null && userId == failed,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContextualTipUiState())
+    val uiState: StateFlow<ContextualTipUiState> = combine(eligibleUser, form) { userId, form ->
+        form.copy(userId = userId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContextualTipUiState())
 
     fun dismiss() {
         val userId = uiState.value.userId ?: return
-        if (!dismissing.compareAndSet(null, userId)) return
-        dismissFailed.value = null
+        if (form.value.dismissing) return
+        form.update { it.copy(dismissing = true, dismissFailed = false) }
         viewModelScope.launch {
-            try {
-                if (attempt("Dismissing contextual tip") { tips.dismiss(userId, tip) }.isFailure) {
-                    dismissFailed.value = userId
-                }
-            } finally {
-                dismissing.value = null
-            }
+            val failed = attempt("Dismissing contextual tip") { tips.dismiss(userId, tip) }.isFailure
+            form.update { it.copy(dismissing = false, dismissFailed = failed) }
         }
     }
 }

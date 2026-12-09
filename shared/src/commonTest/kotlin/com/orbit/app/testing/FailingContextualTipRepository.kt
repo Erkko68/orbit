@@ -1,6 +1,6 @@
 package com.orbit.app.testing
 
-import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.domain.repository.ContextualTipRepository
 import kotlinx.coroutines.flow.flow
 
