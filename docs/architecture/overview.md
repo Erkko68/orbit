@@ -123,6 +123,8 @@ before completing it. Projections show current item fields, without predicting f
 | `item` | One item: its modules as cards, "Add detail", and the schedule editor |
 | `expense` | A full-screen create/edit form: payer, date, equal or exact shares, explicit Save, and role-checked deletion |
 
+Empty Calendar days and the Tasks and Expenses destinations offer the existing create flow when it is available. The member list uses the existing invitation flow for someone allowed to invite. Space activity explains what Orbit records automatically. Contextual tips for rotations, item costs, and settling up can be dismissed independently. `SettingsContextualTipRepository` stores each dismissal in local `Settings` by account and tip, so it applies to the account's spaces on that device.
+
 `spacehome/expenses/` owns the space's Expenses destination, laid out as Tricount does: every member's balance, the
 user's own first and the only vivid one, under a line that says what a balance is; the payments that settle up the ones
 the signed-in user is in (`myPayments`; only who pays can record one, as the rules require); then the ledger, latest
@@ -145,6 +147,12 @@ custom amounts, so tapping a member includes or excludes them. Save stays at the
 the saved exact shares, including former participants, so opening it never redistributes money. Inputs live
 in `ExpenseUiState`; no write happens before Save. Reads expose retry, and writes expose failure and an
 in-flight flag. The ledger and form use the existing offline-capable `ExpenseRepository`.
+
+A new expense can start from a photo of its receipt (#78): a "Scan receipt" row above the amount opens a sheet with the camera and the
+gallery. The text is recognised on the phone (`ReceiptTextRecognizer`) and `findReceiptTotal` / `findReceiptMerchant` read
+the total and the merchant from its lines, in Spanish, Catalan and English. The total replaces the amount, the merchant becomes the title only
+while there is none, and nothing is saved until Save. A photo with no text, no total or no camera app says so under the
+row and the form works by hand as ever. An edit, a planned cost and a phone that cannot read text have no row.
 
 An existing item with a checklist offers "Add as expense" below its entries (#60). It opens the same expense form
 with the item's title, the signed-in payer, today's date and equal shares among all current members. The amount is
@@ -279,5 +287,15 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Share sheet | `ACTION_SEND` chooser | `UIActivityViewController` |
 | Device language | `Locale.getDefault()` | `NSLocale.currentLocale` |
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
+| Receipt photo | The system camera (`TakePicture`) and photo picker (`PickVisualMedia`): no camera permission, because the user takes or chooses the photo. It is written to the cache through the exports `FileProvider` and deleted once read (`rememberReceiptImagePicker`) | Not yet (#334): `isAvailable()` is false and the form does not offer it |
+| Receipt text recognition | ML Kit Text Recognition with the model bundled in the app (`AndroidReceiptTextRecognizer`) | Vision, in #334 |
 
 iOS is built and tested on the simulator only; see the README for why.
+
+## Reminder repeats (#101)
+
+Reminder follows the same confirmation pattern as When and Effort: its sheet edits a ViewModel draft. Add reminder returns to the list without writing; Save persists the complete reminder module and closes the sheet. Closing without Save discards the draft, a failed Save keeps it for retry, and an in-progress write disables another Save. On a new item, Save only updates the local form until Create. Only confirmed reminders reach notification sync.
+
+The item form keeps the existing independently removable offsets and adds one optional repeat after the deadline: hourly or daily at the same local time. `NextReminder` calculates the next future slot, skipping missed ones; `ReminderSync` selects open items assigned to the signed-in user or to anyone. Completing/deleting an item, removing the reminder, leaving the space or signing out cancels its notifications. A completed recurring occurrence follows its new schedule instead.
+
+Android persists and rearms a single alarm for each repeat, restores it after reboot or a clock/time-zone change, and uses the existing FCM resync for remote edits. iOS renews a bounded queue of one-shot notifications whenever reminder sync runs, including app launch and foreground entry: remaining slots below 60 pending requests go to the earliest repetitions. `OrbitNavHost` forwards resume to `SessionViewModel`, which refreshes the reminder reads even when the process stayed alive. This queue may run out while the app stays closed, and iOS learns remote changes when Orbit next opens. The sheet explains the limitation; [ADR 0023](../adr/0023-reminder-repeats-and-ios-queue.md) records the choice. System permissions and power restrictions still apply.

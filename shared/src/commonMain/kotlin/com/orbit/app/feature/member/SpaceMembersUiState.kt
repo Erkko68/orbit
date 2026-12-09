@@ -32,6 +32,8 @@ data class SpaceMembersUiState(
     /** The user ticked that only the new owner can give the space back. */
     val transferAcknowledged: Boolean = false,
 ) {
+    val hasNoOtherMembers: Boolean get() = !loading && !loadFailed && members.none { !it.isYou }
+
     val canTransfer: Boolean get() = transferTo != null && transferAcknowledged && !busy
 
     /** Changing the role of [memberId] failed, which their screen says. */

@@ -26,12 +26,16 @@ import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.calendar.SpaceCalendarTab
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesTab
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
+import com.orbit.app.feature.spacehome.quickadd.QuickAddResult
+import com.orbit.app.feature.spacehome.quickadd.QuickAddSheet
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.expense_add
+import orbit.shared.generated.resources.quick_add
 import orbit.shared.generated.resources.ic_sparkle
+import orbit.shared.generated.resources.ic_edit
 import orbit.shared.generated.resources.ic_task
 import orbit.shared.generated.resources.ic_tune
 import orbit.shared.generated.resources.space_assistant
@@ -52,7 +56,8 @@ import org.koin.core.parameter.parametersOf
  * and its destinations in the bottom bar. Beside the name the members' faces and a settings button open the space's
  * settings through [onOpenSettings]. Calendar says where the user stands, with the month or the agenda under it. Tasks has the items, and
  * Expenses has the ledger. The components load themselves. The add button opens an expense on Expenses; elsewhere it opens a menu: a new item
- * by hand, which starts on the day picked in Calendar's month, or the assistant through [onOpenAssistant]. The account avatar calls [onOpenAccount].
+ * by hand, which starts on the day picked in Calendar's month, quick add (#93), whose proposals open through
+ * [onQuickAdded], or the assistant through [onOpenAssistant]. The account avatar calls [onOpenAccount].
  */
 @Composable
 fun SpaceHomeScreen(
@@ -65,6 +70,7 @@ fun SpaceHomeScreen(
     onOpenSettings: () -> Unit,
     onOpenExpense: (String) -> Unit = {},
     onNewExpense: () -> Unit = {},
+    onQuickAdded: (QuickAddResult) -> Unit = {},
     viewModel: SpaceHomeViewModel = koinViewModel { parametersOf(spaceId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +117,13 @@ fun SpaceHomeScreen(
                             onClick = { onNewItem(state.newItemDay) },
                         ),
                         OrbitAddMenuAction(
+                            label = stringResource(Res.string.quick_add),
+                            icon = Res.drawable.ic_edit,
+                            enabled = state.assistantUnavailable == null,
+                            supportingText = state.assistantUnavailable?.let { stringResource(it) },
+                            onClick = viewModel::openQuickAdd,
+                        ),
+                        OrbitAddMenuAction(
                             label = stringResource(Res.string.space_assistant),
                             icon = Res.drawable.ic_sparkle,
                             enabled = state.assistantUnavailable == null,
@@ -134,13 +147,34 @@ fun SpaceHomeScreen(
                     datum = state.today?.let { dateLabel(it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                SpaceCalendarTab(spaceId, onOpenItem, viewModel::pickDay, Modifier.fillMaxWidth())
+                SpaceCalendarTab(
+                    spaceId,
+                    onOpenItem,
+                    viewModel::pickDay,
+                    Modifier.fillMaxWidth(),
+                    onNewItem = onNewItem
+                )
             }
 
-            SpaceHomeTab.TASKS -> SpaceItemsTab(spaceId, onOpenItem, Modifier.fillMaxWidth())
+            SpaceHomeTab.TASKS -> SpaceItemsTab(
+                spaceId, onOpenItem, Modifier.fillMaxWidth(), onNewItem = { onNewItem(null) },
+            )
 
-            SpaceHomeTab.EXPENSES -> SpaceExpensesTab(spaceId, onOpenExpense, Modifier.fillMaxWidth())
+            SpaceHomeTab.EXPENSES -> SpaceExpensesTab(
+                spaceId,
+                onOpenExpense,
+                Modifier.fillMaxWidth(),
+                onNewExpense = onNewExpense.takeIf { state.canAddExpense },
+            )
         }
+    }
+    if (state.quickAddOpen) {
+        QuickAddSheet(
+            spaceId = spaceId,
+            onDismiss = viewModel::closeQuickAdd,
+            onAddByHand = { viewModel.closeQuickAdd(); onNewItem(state.newItemDay) },
+            onResult = { result -> viewModel.closeQuickAdd(); onQuickAdded(result) },
+        )
     }
 }
 

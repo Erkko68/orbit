@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
@@ -33,6 +34,21 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionViewModelTest {
+    @Test
+    fun resumingTheSessionRenewsRemindersWithoutSigningInAgain() = runTest {
+        val scheduler = RecordingNotificationScheduler()
+        val model = SessionViewModel(
+            auth, spaces, lastSpace,
+            ReminderSync(auth, spaces, InMemoryItemRepository(auth), scheduler, MapSettings()),
+            SpaceTopicSync(auth, spaces, RecordingPushTopics(), MapSettings())
+        )
+        runCurrent()
+        val first = scheduler.repeatRefreshes
+        model.onResume()
+        runCurrent()
+        assertEquals(first + 1, scheduler.repeatRefreshes)
+    }
+
     private val auth = InMemoryAuthRepository()
     private val spaces = InMemorySpaceRepository(auth)
     private val lastSpace = InMemoryLastSpaceRepository()

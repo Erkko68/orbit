@@ -155,6 +155,8 @@
     <string name="space_items_loading">Cargando los elementos…</string>
     <string name="space_items_load_failed">No se han podido cargar los elementos</string>
     <string name="space_items_empty_title">Todavía no hay elementos</string>
+    <string name="space_items_nothing_to_do">Nada por hacer</string>
+    <string name="space_items_all_completed">Todas las tareas de aquí están completadas.</string>
     <string name="space_items_empty_body">Lo que añadas aparecerá aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Añadir a la lista</string>
@@ -171,7 +173,7 @@
     <string name="calendar_marked">Tiene elementos</string>
     <string name="calendar_overdue">Vencidas</string>
     <string name="calendar_day_empty_title">Nada este día</string>
-    <string name="calendar_day_empty_body">Elige otro día, o añade algo con +.</string>
+    <string name="calendar_day_empty_body">Aquí aparecen las tareas y los eventos programados para este día.</string>
     <string name="calendar_completed">Completadas</string>
     <string name="calendar_move_title">Mover a otro día</string>
     <string name="calendar_move_named">Mover %1$s a otro día</string>
@@ -307,6 +309,12 @@
     <string name="duration_unit_hours">Horas</string>
     <string name="duration_unit_days">Días</string>
     <string name="reminder_remove">Quitar %1$s</string>
+    <string name="reminder_summary">%1$s · %2$s</string>
+    <string name="reminder_repeat">Repetir hasta completar</string>
+    <string name="reminder_repeat_none">No repetir</string>
+    <string name="reminder_repeat_hourly">Cada hora</string>
+    <string name="reminder_repeat_daily">Cada día a la misma hora local</string>
+    <string name="reminder_repeat_help">Empieza después del vencimiento. Se omiten los avisos atrasados. En iOS, los avisos futuros son limitados y se renuevan al abrir Orbit.</string>
     <string name="reminder_add">Añadir recordatorio</string>
     <string name="invite_title">Invitar personas</string>
     <string name="invite_code_label">Código de invitación</string>
@@ -352,6 +360,20 @@
     <string name="interview_error_unavailable">No responde ahora mismo. Vuelve a intentarlo en un momento o cierra el chat y añade cosas a mano.</string>
     <string name="interview_error_unknown_title">Algo ha fallado</string>
     <string name="interview_error_unknown">Vuelve a intentarlo o cierra el chat y añade cosas a mano.</string>
+    <!-- Quick add (#93) -->
+    <string name="quick_add">Añadir rápido</string>
+    <string name="quick_add_body">Escribe en una línea lo que quieres añadir. El asistente rellena los detalles y los revisas antes de guardar nada.</string>
+    <string name="quick_add_placeholder">Pagar el alquiler el día 1 de cada mes, 650 €</string>
+    <string name="quick_add_action">Añadir</string>
+    <string name="quick_add_sending">Leyendo…</string>
+    <string name="quick_add_nothing">El asistente no ha encontrado nada que añadir. Dilo de otra forma o añádelo a mano.</string>
+    <string name="quick_add_by_hand">Añadir a mano</string>
+    <string name="quick_add_error_network">Revisa tu internet y vuelve a intentarlo.</string>
+    <string name="quick_add_error_quota">Has usado el asistente todo lo que puedes por ahora. Aun así puedes añadirlo a mano.</string>
+    <string name="quick_add_error_quota_until">Podrás volver a usar el asistente el %1$s. Hasta entonces, añádelo a mano.</string>
+    <string name="quick_add_error_disabled">Está apagado para todos por ahora. Aun así puedes añadirlo a mano.</string>
+    <string name="quick_add_error_unavailable">No responde ahora mismo. Vuelve a intentarlo en un momento o añádelo a mano.</string>
+    <string name="quick_add_error_unknown">Vuelve a intentarlo o añádelo a mano.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">¿Quitar estos?</string>
     <string name="removal_body">El asistente propone borrar estos elementos. Desmarca los que quieras conservar.</string>
@@ -411,7 +433,7 @@
     <string name="activity_loading">Cargando la actividad…</string>
     <string name="activity_load_failed">No se ha podido cargar la actividad</string>
     <string name="activity_empty_title">Todavía no ha cambiado nada</string>
-    <string name="activity_empty_body">Lo que cualquiera añada, edite, complete o elimine en este espacio aparece aquí durante 30 días.</string>
+    <string name="activity_empty_body">Orbit registra automáticamente las altas, cambios, finalizaciones y eliminaciones y los muestra aquí durante 30 días.</string>
     <string name="activity_create">%1$s añadió %2$s</string>
     <string name="activity_edit">%1$s editó %2$s</string>
     <string name="activity_complete">%1$s completó %2$s</string>
@@ -549,6 +571,19 @@
     <string name="cost_remove_body">Completar el elemento ya no añadirá un gasto. Los gastos que ya añadió se mantienen.</string>
     <string name="expense_source_item">Actividad de origen</string>
     <string name="expense_open_item">Abrir la actividad que creó este gasto</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Escanear ticket</string>
+    <string name="expense_scan_receipt_hint">Rellena el importe a partir de una foto</string>
+    <string name="expense_scan_take_photo">Hacer una foto</string>
+    <string name="expense_scan_take_photo_hint">Usa la cámara</string>
+    <string name="expense_scan_choose_photo">Elegir de la galería</string>
+    <string name="expense_scan_choose_photo_hint">Elige una foto del ticket</string>
+    <string name="expense_scan_privacy">La foto se lee en tu móvil y no sale de él.</string>
+    <string name="expense_scanning">Leyendo el ticket…</string>
+    <string name="expense_scan_no_camera">No hay ninguna app de cámara. Elige una foto de la galería o escribe el importe.</string>
+    <string name="expense_scan_no_text">No se ha encontrado texto en la foto. Prueba con el ticket plano y bien iluminado, o escribe el importe.</string>
+    <string name="expense_scan_no_total">Se ha leído la foto, pero no aparece el total. Escribe el importe.</string>
+    <string name="expense_scan_failed">No se ha podido leer la foto. Inténtalo de nuevo o escribe el importe.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->
@@ -629,4 +664,16 @@
     <string name="items_filter_person_value">Persona: %1$s</string>
     <string name="items_filter_kind_value">Tipo: %1$s</string>
     <string name="items_filters_done">Listo</string>
+    <string name="space_add_task_row">Añadir una tarea</string>
+    <string name="items_filtered_empty">Ningún elemento coincide con estos filtros. Cámbialos para ver más resultados.</string>
+    <string name="members_empty_title">Aún no hay otros miembros</string>
+    <string name="members_empty_body">Aquí verás a las personas que se unan a este espacio.</string>
+    <string name="tip_rotation_title">Cómo funcionan los turnos</string>
+    <string name="tip_rotation_body">Cuando completas una tarea recurrente, el turno pasa a la siguiente persona disponible.</string>
+    <string name="tip_item_cost_title">Coste de una tarea</string>
+    <string name="tip_item_cost_body">Cuando alguien completa la tarea, Orbit registra el coste en Gastos con la persona que paga y el reparto indicados aquí.</string>
+    <string name="tip_settlement_title">Cómo saldar cuentas</string>
+    <string name="tip_settlement_body">Paga a la otra persona fuera de Orbit. Si tienes una deuda, usa Marcar como pagado después de pagar para actualizar los saldos.</string>
+    <string name="tip_dismiss">Entendido</string>
+    <string name="tip_dismiss_failed">No se ha podido guardar esta preferencia. Inténtalo de nuevo.</string>
 </resources>

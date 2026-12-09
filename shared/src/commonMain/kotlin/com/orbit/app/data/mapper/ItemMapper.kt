@@ -13,6 +13,7 @@ import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import dev.gitlive.firebase.firestore.Timestamp
 import kotlinx.datetime.DayOfWeek
@@ -89,7 +90,7 @@ internal fun checklistDocument(checklist: Checklist) = ChecklistDocument(
 )
 
 internal fun reminderDocument(reminder: Reminder) =
-    ReminderDocument(reminder.offsets.map { it.inWholeMinutes.toInt() })
+    ReminderDocument(reminder.offsets.map { it.inWholeMinutes.toInt() }, reminder.repeat?.name?.lowercase())
 
 internal fun costDocument(cost: Cost) = CostDocument(cost.paidBy, cost.split, cost.customAllocation)
 
@@ -200,4 +201,7 @@ private fun checklistOf(document: ChecklistDocument) = Checklist(
         },
 )
 
-private fun reminderOf(document: ReminderDocument) = Reminder(document.offsetsMinutes.map { it.minutes })
+private fun reminderOf(document: ReminderDocument) = Reminder(
+    document.offsetsMinutes.map { it.minutes },
+    ReminderRepeat.entries.firstOrNull { it.name.lowercase() == document.repeat },
+)

@@ -4,6 +4,8 @@ import com.orbit.app.core.deviceMoneyLocale
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
+import com.orbit.app.core.receipt.ReceiptImage
+import com.orbit.app.core.receipt.ReceiptPick
 import com.orbit.app.domain.model.*
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Space
@@ -42,8 +44,12 @@ class ExpenseViewModelTest {
     private fun people(role: Role = Role.OWNER) =
         FakeSpaceRepository.withMembers("ana" to role, "bea" to Role.MEMBER, "marc" to Role.MEMBER)
 
-    private fun TestScope.open(id: String = "", spaces: SpaceRepository = people()): ExpenseViewModel {
-        val vm = ExpenseViewModel("space-1", id, "", "", controlled, spaces, auth, InMemoryItemRepository(auth))
+    private fun TestScope.open(
+        id: String = "",
+        spaces: SpaceRepository = people(),
+        receipts: FakeReceiptTextRecognizer = FakeReceiptTextRecognizer(),
+    ): ExpenseViewModel {
+        val vm = ExpenseViewModel("space-1", id, "", "", controlled, spaces, auth, InMemoryItemRepository(auth), receipts)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         return vm
     }
@@ -55,7 +61,7 @@ class ExpenseViewModelTest {
     }
 
     private fun TestScope.purchase(itemId: String, repository: ItemRepository = items): ExpenseViewModel {
-        val vm = ExpenseViewModel("space-1", "", "", "", controlled, people(), auth, repository, sourceItemId = itemId)
+        val vm = ExpenseViewModel("space-1", "", "", "", controlled, people(), auth, repository, FakeReceiptTextRecognizer(), sourceItemId = itemId)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         return vm
     }
@@ -126,7 +132,7 @@ class ExpenseViewModelTest {
                 LocalDate(2026, 11, 13), itemId = itemId,
             )
         )
-        val vm = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, items)
+        val vm = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, items, FakeReceiptTextRecognizer())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         assertEquals(ExpenseSplit.EXACT, vm.uiState.value.mode)
         vm.selectSplit(ExpenseSplit.EQUAL)
@@ -702,7 +708,7 @@ class ExpenseViewModelTest {
             controlled,
             people(),
             brokenAuth,
-            InMemoryItemRepository(brokenAuth)
+            InMemoryItemRepository(brokenAuth), FakeReceiptTextRecognizer()
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { form.uiState.collect() }
         assertTrue(form.uiState.value.loadFailed)
@@ -725,7 +731,7 @@ class ExpenseViewModelTest {
     private val items = InMemoryItemRepository(auth)
 
     private fun TestScope.plan(itemId: String, repository: ItemRepository = items): ExpenseViewModel {
-        val vm = ExpenseViewModel("space-1", "", itemId, "", controlled, people(), auth, repository)
+        val vm = ExpenseViewModel("space-1", "", itemId, "", controlled, people(), auth, repository, FakeReceiptTextRecognizer())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         return vm
     }
@@ -774,7 +780,7 @@ class ExpenseViewModelTest {
         signIn()
         val planned = Cost("bea", mapOf("ana" to 700L, "bea" to 300L))
         fun TestScope.draft(cost: Cost?) =
-            ExpenseViewModel("space-1", "", "", encodePlannedCost(cost), controlled, people(), auth, items)
+            ExpenseViewModel("space-1", "", "", encodePlannedCost(cost), controlled, people(), auth, items, FakeReceiptTextRecognizer())
                 .also { vm -> backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() } }
 
         val fresh = draft(null)
@@ -831,16 +837,226 @@ class ExpenseViewModelTest {
             "space-1",
             NewExpense("Detergent", "ana", mapOf("ana" to 100L), LocalDate(2026, 11, 1), itemId = itemId)
         )
-        val linked = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, items)
+        val linked = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, items, FakeReceiptTextRecognizer())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { linked.uiState.collect() }
         assertEquals("Detergent", linked.uiState.value.sourceItemTitle)
         val broken = object : ItemRepository by items {
             override fun observeItems(spaceId: String) = flow<List<Item>> { error("Items unavailable") }
         }
-        val vm = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, broken)
+        val vm = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, broken, FakeReceiptTextRecognizer())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         assertFalse(vm.uiState.value.loadFailed)
         assertNull(vm.uiState.value.sourceItemTitle)
         assertTrue(vm.uiState.value.canSave)
+    }
+
+    private val receiptImage = ReceiptImage("file:///receipt.jpg")
+    private val receiptLines = listOf("MERCADONA S.A.", "PAN 1,20", "TOTAL 12,40")
+
+    private fun ExpenseViewModel.scan() {
+        scanReceipt()
+        onReceiptPick(ReceiptPick.Picked(receiptImage))
+    }
+
+    @Test
+    fun aScannedReceiptFillsTheAmountAndAnEmptyTitleButSavesNothing() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(lines = receiptLines)
+        val vm = open(receipts = receipts)
+        assertTrue(vm.uiState.value.canScan)
+
+        vm.scanReceipt()
+        assertTrue(vm.uiState.value.choosingReceipt)
+        vm.onReceiptPick(ReceiptPick.Picked(receiptImage))
+
+        val state = vm.uiState.value
+        assertFalse(state.choosingReceipt)
+        assertFalse(state.scanning)
+        assertNull(state.scanFailure)
+        assertEquals("MERCADONA S.A.", state.title)
+        assertEquals(moneyInput(1240, locale), state.amount)
+        assertEquals(1240L, state.cents)
+        assertEquals(listOf(receiptImage), receipts.recognised)
+        assertEquals(0, controlled.writes)
+    }
+
+    @Test
+    fun aScanKeepsTheTitleAlreadyTypedAndReplacesTheAmount() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = receiptLines))
+        vm.onTitleChange("Groceries")
+        vm.onAmountChange(moneyInput(500, locale))
+
+        vm.scan()
+
+        assertEquals("Groceries", vm.uiState.value.title)
+        assertEquals(1240L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun aScannedTotalSavesLikeATypedOne() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = receiptLines))
+        vm.scan()
+        vm.pickDate(LocalDate(2026, 11, 4))
+        assertTrue(vm.uiState.value.canSave)
+        vm.save()
+        val saved = ledger.observeExpenses("space-1").first().single()
+        assertEquals("MERCADONA S.A.", saved.title)
+        assertEquals(1240L, saved.total)
+    }
+
+    @Test
+    fun aPhotoWithoutTextSaysSoAndLeavesTheFormAlone() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = emptyList()))
+        vm.onTitleChange("Lunch")
+        vm.scan()
+        assertEquals(ReceiptScanFailure.NO_TEXT, vm.uiState.value.scanFailure)
+        assertEquals("Lunch", vm.uiState.value.title)
+        assertEquals("", vm.uiState.value.amount)
+        assertFalse(vm.uiState.value.scanning)
+    }
+
+    @Test
+    fun aReceiptWithoutATotalFillsOnlyTheMerchantAndSaysWhatIsMissing() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = listOf("MERCADONA S.A.", "PAN 1,20", "LECHE 0,95")))
+        vm.scan()
+        assertEquals(ReceiptScanFailure.NO_TOTAL, vm.uiState.value.scanFailure)
+        assertEquals("MERCADONA S.A.", vm.uiState.value.title)
+        assertEquals("", vm.uiState.value.amount)
+        assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun aRecogniserThatFailsIsReportedAndTheNextEditClearsIt() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(failure = IllegalStateException("No model")))
+        vm.onTitleChange("Lunch")
+        vm.scan()
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
+        assertFalse(vm.uiState.value.scanning)
+        assertEquals("Lunch", vm.uiState.value.title)
+
+        vm.onTitleChange("Lunch with Bea")
+        assertNull(vm.uiState.value.scanFailure)
+    }
+
+    @Test
+    fun aFailedScanCanBeTriedAgain() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(failure = IllegalStateException("No model"))
+        val vm = open(receipts = receipts)
+        vm.scan()
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
+
+        receipts.failure = null
+        receipts.lines = receiptLines
+        vm.scan()
+        assertNull(vm.uiState.value.scanFailure)
+        assertEquals(1240L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun closingTheCameraOrTheGalleryChangesNothing() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(lines = receiptLines)
+        val vm = open(receipts = receipts)
+        vm.scanReceipt()
+        vm.onReceiptPick(ReceiptPick.Cancelled)
+        assertFalse(vm.uiState.value.choosingReceipt)
+        assertNull(vm.uiState.value.scanFailure)
+        assertEquals("", vm.uiState.value.amount)
+        assertTrue(receipts.recognised.isEmpty())
+
+        vm.scanReceipt()
+        vm.dismissScan()
+        assertFalse(vm.uiState.value.choosingReceipt)
+    }
+
+    @Test
+    fun aPhoneWithoutACameraAppSaysSoAndTheNextEditClearsIt() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = receiptLines))
+        vm.scanReceipt()
+        vm.onReceiptPick(ReceiptPick.NoCamera)
+        assertFalse(vm.uiState.value.choosingReceipt)
+        assertEquals(ReceiptScanFailure.NO_CAMERA, vm.uiState.value.scanFailure)
+
+        vm.onAmountChange(moneyInput(100, locale))
+        assertNull(vm.uiState.value.scanFailure)
+    }
+
+    @Test
+    fun aReceiptIsReadOnceAtATimeAndTypingWhileItReadsIsKept() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(lines = receiptLines).apply { hold = CompletableDeferred() }
+        val vm = open(receipts = receipts)
+        vm.scan()
+        assertTrue(vm.uiState.value.scanning)
+        assertFalse(vm.uiState.value.canScan)
+
+        vm.scanReceipt()
+        assertFalse(vm.uiState.value.choosingReceipt)
+        vm.onReceiptPick(ReceiptPick.Picked(ReceiptImage("file:///second.jpg")))
+        assertEquals(listOf(receiptImage), receipts.recognised)
+
+        vm.onTitleChange("Dinner")
+        receipts.hold?.complete(Unit)
+
+        assertFalse(vm.uiState.value.scanning)
+        assertEquals("Dinner", vm.uiState.value.title)
+        assertEquals(1240L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun scanningIsOfferedOnlyForANewEntryOnAPhoneThatCanRead() = runTest {
+        signIn()
+        val unavailable = FakeReceiptTextRecognizer(available = false, lines = receiptLines)
+        val phone = open(receipts = unavailable)
+        assertFalse(phone.uiState.value.canScan)
+        phone.scanReceipt()
+        assertFalse(phone.uiState.value.choosingReceipt)
+        phone.onReceiptPick(ReceiptPick.Picked(receiptImage))
+        assertTrue(unavailable.recognised.isEmpty())
+
+        val id = ledger.add("space-1", NewExpense("Lunch", "ana", mapOf("ana" to 100L), LocalDate(2026, 11, 1)))
+        assertFalse(open(id).uiState.value.canScan)
+
+        val itemId = items.create("space-1", NewItem("Rent"))
+        assertFalse(plan(itemId).uiState.value.canScan)
+    }
+
+    @Test
+    fun aCameraOrGalleryThatCannotOpenIsReportedAndTheFormStaysAsItWas() = runTest {
+        signIn()
+        val vm = open(receipts = FakeReceiptTextRecognizer(lines = receiptLines))
+        vm.onTitleChange("Lunch")
+        vm.scanReceipt()
+        vm.onReceiptPick(ReceiptPick.Failed)
+        assertFalse(vm.uiState.value.choosingReceipt)
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
+        assertEquals("Lunch", vm.uiState.value.title)
+    }
+
+    @Test
+    fun theFormCannotBeSavedWhileAPhotoIsBeingRead() = runTest {
+        signIn()
+        val receipts = FakeReceiptTextRecognizer(lines = receiptLines).apply { hold = CompletableDeferred() }
+        val vm = open(receipts = receipts)
+        vm.onTitleChange("Lunch")
+        vm.onAmountChange(moneyInput(700, locale))
+        vm.pickDate(LocalDate(2026, 11, 4))
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.scan()
+        assertFalse(vm.uiState.value.canSave)
+        vm.save()
+        assertEquals(0, controlled.writes)
+
+        receipts.hold?.complete(Unit)
+        assertTrue(vm.uiState.value.canSave)
+        assertEquals(1240L, vm.uiState.value.cents)
     }
 }

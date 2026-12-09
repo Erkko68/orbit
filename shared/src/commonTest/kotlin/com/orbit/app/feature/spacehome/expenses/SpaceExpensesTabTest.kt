@@ -18,11 +18,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.test.Test
+import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.koin.core.context.stopKoin
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceExpensesTabTest : ComposeTest() {
+    @AfterTest
+    fun stopDi() = stopKoin()
+
     private fun currentDate(day: Int): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()).let {
         LocalDate(it.year, it.month, day)
     }
@@ -70,11 +75,15 @@ class SpaceExpensesTabTest : ComposeTest() {
             ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), currentDate(4)))
         }
         val controlled = ControlledExpenseRepository(ledger)
+        startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
         onNode(hasText("Ana") and hasText("You owe")).performScrollTo().assertIsDisplayed()
         onNode(hasText("Bea") and hasText("Gets back")).performScrollTo().assertIsDisplayed()
         onNodeWithText("You owe Bea").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Settling up").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Got it").performScrollTo().performClick()
+        onNodeWithText("Settling up").assertDoesNotExist()
         onNodeWithContentDescription("Mark as paid: You owe Bea").performScrollTo().performClick()
         onNodeWithText("Record this payment?").assertIsDisplayed()
         runOnIdle { assertEquals(0, controlled.writes) }
@@ -115,6 +124,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             ledger.add("space-1", NewExpense("Food", "bea", mapOf("ana" to 1240L), currentDate(4)))
         }
         val controlled = ControlledExpenseRepository(ledger).apply { failWrites = true }
+        startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
         onNodeWithContentDescription("Mark as paid: You owe Bea").performScrollTo().performClick()
@@ -167,11 +177,20 @@ class SpaceExpensesTabTest : ComposeTest() {
             spaces.createSpace("Flat", 0)
         }
         val vm = SpaceExpensesViewModel("space-1", InMemoryExpenseRepository(auth), spaces, auth)
-        setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
+        var added = false
+        setContent {
+            OrbitTheme {
+                OrbitScreen(scrollable = true) {
+                    SpaceExpensesTab("space-1", {}, viewModel = vm, onNewExpense = { added = true })
+                }
+            }
+        }
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
         onNodeWithText(formatMoney(0, "EUR")).assertIsDisplayed()
         onNodeWithText("Everyone is settled up.").performScrollTo().assertIsDisplayed()
         onNodeWithText("No expenses yet").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Add expense").performScrollTo().performClick()
+        assertTrue(added)
         onNodeWithContentDescription("Mark as paid", substring = true).assertDoesNotExist()
     }
 
@@ -186,6 +205,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             spaces.addMember("space-1", Member("bea", "Bea", null, Role.MEMBER))
             ledger.add("space-1", NewExpense("Food", "ana", mapOf("bea" to 1240L), currentDate(4)))
         }
+        startTestKoin(auth, spaces, expenses = ledger)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceExpensesTab("space-1", {}, viewModel = vm) } } }
         onNodeWithText("Bea owes you").performScrollTo().assertIsDisplayed()

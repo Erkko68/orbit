@@ -24,6 +24,7 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
@@ -59,7 +60,8 @@ private val ENTRY_SETTLE = 450.milliseconds
  *
  * With a [proposalId] it is a proposal of the assistant's plan under review (#75): a new item filled in from it, whose
  * Done hands it back to the [plan] instead of writing it, and whose delete takes it out of the plan. Its space may not
- * exist yet (an empty [spaceId]): then the user is its only member, and it has no cost, which needs a ledger.
+ * exist yet (an empty [spaceId]): then the user is its only member, and it has no cost, which needs a ledger. With
+ * [quickAdd] the proposal is the one item a quick add proposed (#93): a new item filled in from it, which Create writes.
  */
 class ItemViewModel(
     private val spaceId: String,
@@ -70,9 +72,10 @@ class ItemViewModel(
     auth: AuthRepository,
     private val plan: PlanDraft,
     date: String = "",
+    quickAdd: Boolean = false,
 ) : ViewModel() {
     private val isNew = itemId.isEmpty()
-    private val proposing = proposalId.isNotEmpty()
+    private val proposing = proposalId.isNotEmpty() && !quickAdd
     private val proposal = plan.review.value?.proposals?.firstOrNull { it.id == proposalId }?.item
 
     /** What the user is doing on the screen. The rest stays empty: [uiState] fills it from the repositories. */
@@ -126,7 +129,7 @@ class ItemViewModel(
             modules = (loaded?.modules ?: draft).all,
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
-            notFound = (!isNew && load is Load.Loaded && loaded == null) || (proposing && proposal == null),
+            notFound = (!isNew && load is Load.Loaded && loaded == null) || (proposalId.isNotEmpty() && proposal == null),
             spaceName = context.spaceName,
             currency = context.currency,
             memberNames = context.members.associate { it.userId to it.displayName },
@@ -272,10 +275,29 @@ class ItemViewModel(
 
     /** A reminder counts back from a date, so there is nothing to open without one. */
     fun openReminder() {
-        if (uiState.value.canEdit && uiState.value.showsReminder) form.update { it.copy(editingReminder = true, addingReminder = false, failed = false) }
+        if (uiState.value.canSubmit && uiState.value.showsReminder) {
+            val reminder = uiState.value.reminder ?: Reminder(emptyList())
+            form.update {
+                it.copy(
+                    editingReminder = true,
+                    reminderDraft = reminder,
+                    addingReminder = false,
+                    failed = false
+                )
+            }
+        }
     }
 
-    fun dismissReminder() = form.update { it.copy(editingReminder = false, addingReminder = false, customReminder = CustomDuration()) }
+    fun dismissReminder() {
+        form.update {
+            it.copy(
+                editingReminder = false,
+                reminderDraft = Reminder(emptyList()),
+                addingReminder = false,
+                customReminder = CustomDuration()
+            )
+        }
+    }
 
     fun openAddReminder() = form.update { it.copy(addingReminder = true, customReminder = CustomDuration(), failed = false) }
 
@@ -283,11 +305,12 @@ class ItemViewModel(
 
     /** Adds the moment to the list, which the sheet then shows again. */
     fun addReminderOffset(offset: Duration) {
+        if (!uiState.value.canSaveReminder) return
         form.update { it.copy(addingReminder = false) }
         setReminderOffsets(uiState.value.reminderOffsets + offset)
     }
 
-    /** Takes the moment off the list. Without any left the reminder goes. */
+    /** Takes a moment off the draft list; Save confirms its removal. */
     fun removeReminderOffset(offset: Duration) = setReminderOffsets(uiState.value.reminderOffsets - offset)
 
     fun onCustomReminderAmountChange(amount: Int) = updateCustomReminder { it.copy(amount = amount) }
@@ -297,18 +320,49 @@ class ItemViewModel(
     /** Adds the moment on the wheels. */
     fun addCustomReminder() = form.value.customReminder.length?.let(::addReminderOffset)
 
-    /** Without any moments the reminder goes. The first one asks for notifications. */
+    /** Changes only the sheet's draft. */
     private fun setReminderOffsets(offsets: List<Duration>) {
-        val first = uiState.value.reminderOffsets.isEmpty() && offsets.isNotEmpty()
-        val reminder = Reminder(offsets.distinct().sorted())
-        edit(
-            local = { if (offsets.isEmpty()) it.without(ModuleType.REMINDER) else it.with(reminder) },
-            onSuccess = { if (first) form.update { it.copy(askNotifications = true) } },
-        ) {
-            if (offsets.isEmpty()) {
-                items.removeModule(spaceId, itemId, ModuleType.REMINDER)
-            } else {
-                items.setModule(spaceId, itemId, reminder)
+        if (!uiState.value.canSaveReminder) return
+        form.update {
+            it.copy(
+                reminderDraft = it.reminderDraft.copy(offsets = offsets.distinct().sorted()),
+                failed = false
+            )
+        }
+    }
+
+    fun selectReminderRepeat(repeat: ReminderRepeat?) {
+        if (!uiState.value.canSaveReminder) return
+        form.update { it.copy(reminderDraft = it.reminderDraft.copy(repeat = repeat), failed = false) }
+    }
+
+    fun saveReminder() {
+        if (!uiState.value.canSaveReminder) return
+        val value = form.value.reminderDraft
+        val reminder = value.takeIf { it.offsets.isNotEmpty() || it.repeat != null }
+        val previous = uiState.value.reminder
+        val hadReminders = previous != null && (previous.offsets.isNotEmpty() || previous.repeat != null)
+        val first = !hadReminders && reminder != null
+        val success = {
+            form.update {
+                it.copy(
+                    editingReminder = false,
+                    addingReminder = false,
+                    reminderDraft = Reminder(emptyList()),
+                    customReminder = CustomDuration(),
+                    askNotifications = it.askNotifications || first
+                )
+            }; Unit
+        }
+        if (isNew) {
+            edit(
+                local = { if (reminder == null) it.without(ModuleType.REMINDER) else it.with(reminder) },
+                onSuccess = success
+            ) {}
+        } else {
+            submit(onSuccess = success) {
+                if (reminder == null) items.removeModule(spaceId, itemId, ModuleType.REMINDER)
+                else items.setModule(spaceId, itemId, reminder)
             }
         }
     }

@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.ItemRepository
@@ -61,6 +62,120 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ItemViewModelTest {
+    @Test
+    fun enablingAnOldEmptyReminderRequestsPermissionOnlyAfterSave() = runTest {
+        val id = createItem(ItemModules(schedule = Schedule(monday), reminder = Reminder(emptyList())))
+        val model = loadedModel(id)
+        model.openReminder()
+        model.selectReminderRepeat(ReminderRepeat.HOURLY)
+        assertFalse(model.uiState.value.askNotifications)
+        model.saveReminder()
+        assertTrue(model.uiState.value.askNotifications)
+    }
+
+    @Test
+    fun reminderEditsAreOnlyPersistedBySave() = runTest {
+        val original = Reminder(listOf(10.minutes))
+        val id = createItem(ItemModules(schedule = Schedule(monday), reminder = original))
+        val model = loadedModel(id)
+        model.openReminder()
+        model.selectReminderRepeat(ReminderRepeat.DAILY)
+        model.removeReminderOffset(10.minutes)
+        model.addReminderOffset(60.minutes)
+        assertEquals(original, items.observeItems("space-1").first().single().modules.reminder)
+        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminderDraft)
+        model.saveReminder()
+        assertFalse(model.uiState.value.editingReminder)
+        assertEquals(Reminder(listOf(60.minutes), ReminderRepeat.DAILY), model.uiState.value.reminder)
+        model.openReminder()
+        model.selectReminderRepeat(null)
+        model.removeReminderOffset(60.minutes)
+        model.saveReminder()
+        assertNull(model.uiState.value.reminder)
+    }
+
+    @Test
+    fun dismissingReminderDiscardsAllChangesAndReopeningLoadsSavedValues() = runTest {
+        val original = Reminder(listOf(10.minutes), ReminderRepeat.DAILY)
+        val id = createItem(ItemModules(schedule = Schedule(monday), reminder = original))
+        val controlled = ControlledItemRepository(items)
+        val model = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.openReminder()
+        model.selectReminderRepeat(ReminderRepeat.HOURLY)
+        model.removeReminderOffset(10.minutes)
+        model.dismissReminder()
+        model.openReminder()
+        assertEquals(original, model.uiState.value.reminderDraft)
+        assertTrue(controlled.writes.isEmpty())
+        assertFalse(model.uiState.value.askNotifications)
+    }
+
+    @Test
+    fun reminderSaveFailureKeepsTheDraftForRetry() = runTest {
+        val id = createItem(ItemModules(schedule = Schedule(monday)))
+        val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Denied") } }
+        val model = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.openReminder()
+        model.selectReminderRepeat(ReminderRepeat.HOURLY)
+        assertTrue(controlled.writes.isEmpty())
+        model.saveReminder()
+        assertTrue(model.uiState.value.failed)
+        assertTrue(model.uiState.value.editingReminder)
+        assertNull(model.uiState.value.reminder)
+        assertEquals(ReminderRepeat.HOURLY, model.uiState.value.reminderRepeat)
+        controlled.beforeWrite = {}
+        model.saveReminder()
+        assertFalse(model.uiState.value.failed)
+        assertFalse(model.uiState.value.editingReminder)
+        assertEquals(ReminderRepeat.HOURLY, model.uiState.value.reminderRepeat)
+        assertTrue(model.uiState.value.askNotifications)
+    }
+
+    @Test
+    fun reminderSaveCannotRunTwiceAndRemovalFailureKeepsSavedValues() = runTest {
+        val original = Reminder(emptyList(), ReminderRepeat.DAILY)
+        val id = createItem(ItemModules(schedule = Schedule(monday), reminder = original))
+        val waiting = CompletableDeferred<Unit>()
+        val controlled = ControlledItemRepository(items).apply { beforeWrite = { waiting.await() } }
+        val model = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.openReminder()
+        model.selectReminderRepeat(ReminderRepeat.HOURLY)
+        model.saveReminder()
+        assertTrue(model.uiState.value.submitting)
+        model.saveReminder()
+        assertTrue(model.uiState.value.editingReminder)
+        assertEquals(1, controlled.writes.size)
+        waiting.complete(Unit)
+        model.openReminder()
+        controlled.beforeWrite = { error("Denied") }
+        model.selectReminderRepeat(null)
+        model.saveReminder()
+        assertTrue(model.uiState.value.failed)
+        assertEquals(ReminderRepeat.HOURLY, model.uiState.value.reminder?.repeat)
+        assertNull(model.uiState.value.reminderRepeat)
+    }
+
+    @Test
+    fun newItemReminderNeedsSaveThenCreateAndRequiresADate() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val model = loadedModel("")
+        model.openReminder()
+        assertFalse(model.uiState.value.editingReminder)
+        val dated = loadedModel("", date = monday.toString())
+        dated.openReminder()
+        dated.selectReminderRepeat(ReminderRepeat.DAILY)
+        assertNull(dated.uiState.value.reminder)
+        dated.saveReminder()
+        assertEquals(ReminderRepeat.DAILY, dated.uiState.value.reminderRepeat)
+        assertTrue(items.observeItems("space-1").first().isEmpty())
+        dated.onTitleChange("Bins")
+        dated.create()
+        assertEquals(ReminderRepeat.DAILY, items.observeItems("space-1").first().single().modules.reminder?.repeat)
+    }
+
     private val auth = InMemoryAuthRepository()
     private val items = InMemoryItemRepository(auth)
     private val spaces = FakeSpaceRepository.withMembers("ana@orbit.app" to Role.OWNER, "mika@orbit.app" to Role.MEMBER)
@@ -115,6 +230,52 @@ class ItemViewModelTest {
         assertEquals(NewItem("Take the bins out", modules = ItemModules(assignment = Assignment.Anyone)), edited.item)
         assertTrue(model.uiState.value.created)
         assertTrue(items.observeItems("space-1").first().isEmpty())
+    }
+
+    private fun TestScope.quickAdded(plan: PlanDraft, repository: ItemRepository = items) =
+        track(ItemViewModel("space-1", "", "proposal-0", repository, spaces, auth, plan, quickAdd = true)).also { model ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        }
+
+    @Test
+    fun aQuickAddedItemOpensFilledInAndCreateWritesIt() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val rent = NewItem("Rent", modules = ItemModules(assignment = Assignment.Anyone))
+        val plan = proposed(rent)
+        val model = quickAdded(plan)
+
+        val state = model.uiState.first { it.members.isNotEmpty() }
+        assertFalse(state.proposing)
+        assertTrue(state.isNew)
+        assertEquals("Rent", state.shownTitle)
+        assertTrue(state.isAnyones)
+
+        model.create()
+
+        assertTrue(model.uiState.value.created)
+        val written = items.observeItems("space-1").first().single()
+        assertEquals("Rent", written.title)
+        assertEquals(Assignment.Anyone, written.modules.assignment)
+    }
+
+    @Test
+    fun aQuickAddedItemThatFailsToSaveKeepsTheFormAndFlagsIt() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val model = quickAdded(proposed(NewItem("Rent")), FailingItemRepository())
+
+        model.create()
+
+        assertTrue(model.uiState.value.failed)
+        assertFalse(model.uiState.value.created)
+        assertEquals("Rent", model.uiState.value.shownTitle)
+    }
+
+    @Test
+    fun aQuickAddedItemNoLongerInThePlanIsNotFound() = runTest {
+        val state = quickAdded(PlanDraft()).uiState.value
+
+        assertTrue(state.notFound)
+        assertFalse(state.canCreate)
     }
 
     @Test
@@ -939,7 +1100,9 @@ class ItemViewModelTest {
         model.toggleAnyone()
         assertFalse(model.uiState.value.askNotifications)
 
+        model.openReminder()
         model.addReminderOffset(Duration.ZERO)
+        model.saveReminder()
         assertTrue(model.uiState.first { it.askNotifications }.askNotifications)
 
         model.onNotificationsAnswered()
@@ -990,9 +1153,10 @@ class ItemViewModelTest {
         model.removeReminderOffset(Duration.ZERO)
         model.uiState.first { it.reminderOffsets == listOf(10.minutes) }
         model.removeReminderOffset(10.minutes)
+        model.saveReminder()
 
         val state = model.uiState.first { it.reminder == null }
-        assertTrue(state.editingReminder)
+        assertFalse(state.editingReminder)
         assertTrue(state.reminderOffsets.isEmpty())
     }
 
@@ -1501,9 +1665,12 @@ class ItemViewModelTest {
         model.openReminder()
         assertTrue(model.uiState.value.editingReminder)
         model.addReminderOffset(10.minutes)
+        model.saveReminder()
         assertTrue(model.uiState.first { it.reminder != null }.askNotifications)
 
+        model.openReminder()
         model.removeReminderOffset(10.minutes)
+        model.saveReminder()
         assertNull(model.uiState.first { it.reminder == null }.reminder)
     }
 
@@ -1531,6 +1698,7 @@ class ItemViewModelTest {
 
         model.openReminder()
         model.addReminderOffset(Duration.ZERO)
+        model.saveReminder()
 
         val state = model.uiState.first { it.failed }
         assertTrue(state.editingReminder)

@@ -36,11 +36,13 @@ import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
+import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.testing.ControlledItemRepository
+import com.orbit.app.testing.FakeReceiptTextRecognizer
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -69,6 +71,44 @@ import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalTestApi::class)
 class ItemScreenTest : ComposeTest() {
+    @Test
+    fun repeatCanBeSelectedAndRemovedWithoutRemovingOffsets() = runComposeUiTest {
+        val id = createItem(
+            NewItem(
+                "Task",
+                modules = ItemModules(
+                    schedule = Schedule(LocalDate(2099, 1, 1)),
+                    reminder = Reminder(listOf(10.minutes))
+                )
+            )
+        )
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+        onNodeWithText("10 min before").performScrollTo().performClick()
+        onNodeWithText("Every day at the same local time").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(
+            Reminder(listOf(10.minutes)),
+            runBlocking { items.observeItems("space-1").first().single().modules.reminder })
+        onNodeWithContentDescription("Close").performScrollTo().performClick()
+        waitUntil { !viewModel.uiState.value.editingReminder }
+        waitForIdle()
+        onNodeWithText("10 min before").performScrollTo().performClick()
+        onNodeWithText("Every day at the same local time").performScrollTo().performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(
+            ReminderRepeat.DAILY,
+            runBlocking { items.observeItems("space-1").first().single().modules.reminder?.repeat })
+        runOnIdle { viewModel.openReminder() }
+        onNodeWithText("Do not repeat").performScrollTo().performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(
+            Reminder(listOf(10.minutes)),
+            runBlocking { items.observeItems("space-1").first().single().modules.reminder })
+    }
+
     private val auth = InMemoryAuthRepository().apply {
         runBlocking { signIn("ana", "secret") }
     }
@@ -105,7 +145,7 @@ class ItemScreenTest : ComposeTest() {
         val itemModel = model(id, items)
         val ledger = InMemoryExpenseRepository(auth)
         val expenseModel = ExpenseViewModel(
-            "space-1", "", "", "", ledger, spaces, auth, items, sourceItemId = id,
+            "space-1", "", "", "", ledger, spaces, auth, items, FakeReceiptTextRecognizer(), sourceItemId = id,
         )
         var expenseOpen by mutableStateOf(false)
         setContent {
@@ -713,16 +753,23 @@ class ItemScreenTest : ComposeTest() {
         val viewModel = model(id, items)
         setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
 
-        onNodeWithText("At the due time").performClick()
+        onNodeWithText("At the due time").performScrollTo().performClick()
         onNodeWithText("Add reminder").performScrollTo().performClick()
         onNodeWithText("10 min before").performScrollTo().performClick()
         waitForIdle()
 
         val reminded = runBlocking { items.observeItems("space-1").first().single { it.id == id } }
-        assertEquals(Reminder(listOf(Duration.ZERO, 10.minutes)), reminded.modules.reminder)
+        assertEquals(Reminder(listOf(Duration.ZERO)), reminded.modules.reminder)
         onNodeWithText("10 min before").assertIsDisplayed()
+        onNodeWithText("Save").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(
+            Reminder(listOf(Duration.ZERO, 10.minutes)),
+            runBlocking { items.observeItems("space-1").first().single { it.id == id }.modules.reminder })
+        runOnIdle { viewModel.openReminder() }
 
         onNodeWithContentDescription("Remove At the due time").performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
         waitForIdle()
         val removed = runBlocking { items.observeItems("space-1").first().single { it.id == id } }
         assertEquals(Reminder(listOf(10.minutes)), removed.modules.reminder)

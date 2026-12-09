@@ -214,6 +214,7 @@ internal fun toSpaceItem(item: Item, members: List<Member>): SpaceItem {
         id = item.id,
         title = item.title,
         done = item.status is ItemStatus.Done,
+        rotating = assignment is Assignment.Rotation,
         summary = item.description?.lineSequence()?.firstOrNull { it.isNotBlank() },
         faces = if (assignment == Assignment.Anyone) faces else faces.filter { it.id in assigneeIds },
         dueDate = item.modules.schedule?.deadline,

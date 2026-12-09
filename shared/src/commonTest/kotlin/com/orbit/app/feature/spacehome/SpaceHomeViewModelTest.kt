@@ -186,6 +186,19 @@ class SpaceHomeViewModelTest {
     }
 
     @Test
+    fun quickAddOpensFromTheMenuWhichClosesAndThenCloses() = runTest {
+        val viewModel = collected(SpaceHomeViewModel("space-1", spaces, items, lastSpace, auth, connectivity))
+        viewModel.openAddMenu()
+
+        viewModel.openQuickAdd()
+        assertTrue(viewModel.uiState.value.quickAddOpen)
+        assertFalse(viewModel.uiState.value.addMenuOpen)
+
+        viewModel.closeQuickAdd()
+        assertFalse(viewModel.uiState.value.quickAddOpen)
+    }
+
+    @Test
     fun followsTheConnectionAndFallsBackOnlineOnFailure() = runTest {
         connectivity.setOnline(false)
         val viewModel = collected(SpaceHomeViewModel("space-1", spaces, items, lastSpace, auth, connectivity))

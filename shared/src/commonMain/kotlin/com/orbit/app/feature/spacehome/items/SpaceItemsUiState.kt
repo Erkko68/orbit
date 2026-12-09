@@ -29,6 +29,10 @@ data class SpaceItemsUiState(
     val todo: List<SpaceItem> get() = items.filterNot { it.done }
     val done: List<SpaceItem> get() = items.filter { it.done }
 
+    val showNothingToDo: Boolean
+        get() = !loading && !loadFailed && filters.activeCount == 0 && !isEmpty &&
+            todo.isEmpty() && turn?.done != false
+
     val isEmpty: Boolean get() = items.isEmpty() && turn == null
 }
 
@@ -49,6 +53,7 @@ data class SpaceItem(
     val canDo: Boolean = true,
     /** The user may change it, such as moving it to another day. */
     val canPlan: Boolean = true,
+    val rotating: Boolean = false,
 ) {
     val rowKey: String get() = completionId?.let { "completion-$it" } ?: id
 

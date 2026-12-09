@@ -25,6 +25,7 @@ import com.orbit.app.testing.InMemorySpaceRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.minus
@@ -35,6 +36,33 @@ import kotlin.time.Clock
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceCalendarTabTest : ComposeTest() {
+    @Test
+    fun emptyDayAddRowPassesTheSelectedDate() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = InMemorySpaceRepository(auth)
+        val items = InMemoryItemRepository(auth)
+        val spaceId = runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        val viewModel = SpaceCalendarViewModel(spaceId, items, spaces, auth)
+        var date: LocalDate? = null
+        setContent {
+            OrbitTheme {
+                OrbitScreen(scrollable = true) {
+                    SpaceCalendarTab(spaceId, {}, {}, viewModel = viewModel, onNewItem = { date = it })
+                }
+            }
+        }
+        val selected = Clock.System.todayIn(TimeZone.currentSystemDefault()).plus(1, DateTimeUnit.DAY)
+        runOnIdle {
+            if (selected.month != viewModel.uiState.value.selected?.month) viewModel.nextMonth()
+            viewModel.selectDay(selected)
+        }
+        onNodeWithText("Add a task").performScrollTo().performClick()
+        assertEquals(selected, date)
+    }
+
     @Test
     fun agendaKeepsOverdueItemsAndCompletesTheStoredRecurringOccurrence() = runComposeUiTest {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())

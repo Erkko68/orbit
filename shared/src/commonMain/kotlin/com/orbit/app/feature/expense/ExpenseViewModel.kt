@@ -11,6 +11,9 @@ import com.orbit.app.core.moneyInput
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.receipt.ReceiptImage
+import com.orbit.app.core.receipt.ReceiptPick
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
@@ -25,6 +28,8 @@ import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
+import com.orbit.app.domain.usecase.findReceiptMerchant
+import com.orbit.app.domain.usecase.findReceiptTotal
 import com.orbit.app.domain.usecase.splitByWeights
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +60,7 @@ class ExpenseViewModel(
     spaces: SpaceRepository,
     auth: AuthRepository,
     private val items: ItemRepository,
+    private val receipts: ReceiptTextRecognizer,
     private val sourceItemId: String = "",
 ) : ViewModel() {
     private val drafting = draftCost.isNotEmpty()
@@ -63,6 +69,7 @@ class ExpenseViewModel(
     private val retries = Channel<Unit>(Channel.CONFLATED)
     private val form = MutableStateFlow<ExpenseUiState?>(null)
     private val locale = deviceMoneyLocale()
+    private val scanAvailable = receipts.isAvailable()
     private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     private val loaded = combine(
         spaces.observeSpaces(),
@@ -145,13 +152,14 @@ class ExpenseViewModel(
             sourceItemTitle = context?.sourceItemTitle,
             member = context?.member,
             may = context?.may ?: state.may,
+            scanAvailable = scanAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseUiState())
 
     private fun edit(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value
         if (!current.submitting && !current.loading && !current.loadFailed && !current.closed) {
-            form.value = change(current.copy(conversionFailed = false)).copy(failed = false)
+            form.value = change(current.copy(conversionFailed = false, scanFailure = null)).copy(failed = false)
         }
     }
 
@@ -171,6 +179,52 @@ class ExpenseViewModel(
     fun dismissDatePicker() = edit { it.copy(pickingDate = false) }
 
     fun pickDate(day: LocalDate) = edit { it.copy(date = day, pickingDate = false) }
+
+    fun scanReceipt() = edit { if (it.canScan) it.copy(choosingReceipt = true, scanFailure = null) else it }
+    fun dismissScan() = edit { it.copy(choosingReceipt = false) }
+
+    /**
+     * The camera or the gallery answered. A photo is read on the phone, and what is found only fills in the form:
+     * the total always replaces the amount, the merchant becomes the title only while there is none, and nothing
+     * is saved until Save. Whatever goes wrong is said, and the form stays as it was to fill in by hand.
+     */
+    fun onReceiptPick(pick: ReceiptPick) {
+        when (pick) {
+            ReceiptPick.Cancelled -> edit { it.copy(choosingReceipt = false) }
+            ReceiptPick.NoCamera ->
+                edit { it.copy(choosingReceipt = false, scanFailure = ReceiptScanFailure.NO_CAMERA) }
+
+            ReceiptPick.Failed -> edit { it.copy(choosingReceipt = false, scanFailure = ReceiptScanFailure.FAILED) }
+
+            is ReceiptPick.Picked -> recognise(pick.image)
+        }
+    }
+
+    private fun recognise(image: ReceiptImage) {
+        if (!uiState.value.canScan) return
+        edit { it.copy(choosingReceipt = false, scanning = true, scanFailure = null) }
+        viewModelScope.launch {
+            val lines = attempt("Reading a receipt for $spaceId") { receipts.recognise(image) }
+            // What was typed while it read stays; the scan only replaces the amount and fills in an empty title.
+            form.value = requireNotNull(form.value).let { current ->
+                val decimals = currencyDecimals(current.currency)
+                val total = lines.getOrNull()?.let { findReceiptTotal(it, decimals) }
+                val merchant = lines.getOrNull()?.let { findReceiptMerchant(it) }
+                current.copy(
+                    scanning = false,
+                    scanFailure = when {
+                        lines.isFailure -> ReceiptScanFailure.FAILED
+                        lines.getOrThrow().isEmpty() -> ReceiptScanFailure.NO_TEXT
+                        total == null -> ReceiptScanFailure.NO_TOTAL
+                        else -> null
+                    },
+                    title = if (current.title.isBlank() && merchant != null) merchant else current.title,
+                    amount = total?.let { moneyInput(it, current.locale, decimals) } ?: current.amount,
+                    allocationChanged = current.allocationChanged || total != null,
+                )
+            }
+        }
+    }
 
     /**
      * Custom amounts and percentages start from the split on screen (#55's simple conversion, so a round trip may move

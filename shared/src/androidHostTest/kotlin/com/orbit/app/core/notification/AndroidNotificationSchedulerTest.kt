@@ -20,8 +20,99 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import com.orbit.app.domain.model.ReminderRepeat
+import com.orbit.app.domain.usecase.nextReminder
+import kotlinx.datetime.TimeZone
 
 class AndroidNotificationSchedulerTest : ComposeTest() {
+    @Test
+    fun changingTimeZoneKeepsTheChosenLocalClockTime() {
+        val oldZone = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+            scheduler.replaceRepeats(
+                listOf(
+                    RepeatingNotification(
+                        "repeat-bins", Instant.parse("2099-01-02T09:00:00Z"), ReminderRepeat.DAILY, "Bins", "Home",
+                    )
+                )
+            )
+            assertEquals(
+                Instant.parse("2099-01-03T09:00:00Z").toEpochMilliseconds(),
+                alarms.scheduledAlarms.single().triggerAtMs
+            )
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Paris"))
+            BootReceiver().onReceive(app, Intent(Intent.ACTION_TIMEZONE_CHANGED))
+            assertEquals(
+                Instant.parse("2099-01-03T08:00:00Z").toEpochMilliseconds(),
+                alarms.scheduledAlarms.single().triggerAtMs
+            )
+        } finally {
+            java.util.TimeZone.setDefault(oldZone)
+        }
+    }
+
+    @Test
+    fun aRepeatSurvivesDeliveryAndRebootAndCancelsCompletely() {
+        val reminder = RepeatingNotification("repeat-bins", at, ReminderRepeat.DAILY, "Bins", "Home")
+        scheduler.replaceRepeats(listOf(reminder))
+        val first = alarms.scheduledAlarms.single().triggerAtMs
+        scheduler.replaceRepeats(listOf(reminder))
+        assertEquals(first, alarms.scheduledAlarms.single().triggerAtMs)
+        fireNextAlarm()
+        assertNotNull(notifications.getNotification("repeat-bins", 0))
+        val next = alarms.scheduledAlarms.single().triggerAtMs
+        assertEquals(
+            nextReminder(
+                at,
+                ReminderRepeat.DAILY,
+                Instant.fromEpochMilliseconds(first),
+                TimeZone.currentSystemDefault()
+            ).toEpochMilliseconds(), next
+        )
+        scheduler.rescheduleAll()
+        assertEquals(1, alarms.scheduledAlarms.size)
+        scheduler.cancel("repeat-bins")
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        assertTrue(store.keys.isEmpty())
+        assertNull(notifications.getNotification("repeat-bins", 0))
+    }
+
+    @Test
+    fun repeatsStillAdvanceWhenNotificationsAreRefusedAndReplacementDropsOldOnes() {
+        notifications.setNotificationsEnabled(false)
+        scheduler.replaceRepeats(
+            listOf(
+                RepeatingNotification(
+                    "repeat-bins",
+                    at,
+                    ReminderRepeat.HOURLY,
+                    "Bins",
+                    "Home"
+                )
+            )
+        )
+        fireNextAlarm()
+        assertEquals(0, notifications.size())
+        assertEquals(1, alarms.scheduledAlarms.size)
+        scheduler.replaceRepeats(emptyList())
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun changingAnOccurrenceDismissesItsAlreadyShownReminder() {
+        val reminder = RepeatingNotification("repeat-bins", at, ReminderRepeat.HOURLY, "Bins", "Home")
+        scheduler.replaceRepeats(listOf(reminder))
+        fireNextAlarm()
+        assertNotNull(notifications.getNotification("repeat-bins", 0))
+        scheduler.replaceRepeats(listOf(reminder.copy(due = Instant.parse("2099-01-01T09:00:00Z"))))
+        assertNull(notifications.getNotification("repeat-bins", 0))
+        assertEquals(
+            Instant.parse("2099-01-01T10:00:00Z").toEpochMilliseconds(),
+            alarms.scheduledAlarms.single().triggerAtMs
+        )
+    }
+
     private val app = RuntimeEnvironment.getApplication()
     private val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
     private val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))

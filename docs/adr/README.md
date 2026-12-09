@@ -27,6 +27,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0020](0020-one-currency-per-space.md) | A space has one currency, and changing it converts nothing | Proposed |
 | [0021](0021-undo-from-the-history.md) | Undo is the opposite write, offered while nothing changed its target after the entry | Proposed |
 | [0022](0022-what-members-may-do.md) | The owner and admins decide what members may do | Proposed |
+| [0023](0023-reminder-repeats-and-ios-queue.md) | Repeat after the deadline, keeping daily local time and a bounded iOS queue | Proposed |
 
 ## Writing one
 

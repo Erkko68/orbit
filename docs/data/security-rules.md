@@ -126,6 +126,8 @@ One batch of three writes by the owner (ADR 0004), each refused on its own:
 
 A `modules.cost` written or changed (`keepsCost`) has an expense's shape: only `paidBy`, `split` and an optional `customAllocation` map, a payer among `memberIds` and a non-empty `split` whose keys are all in `memberIds`, as the write leaves them, so an item in the batch that creates its space can have one. Its amounts are the app's to check, as for an expense (ADR 0003). An unchanged cost is not checked again, so an item whose cost names someone who left can still be edited. The expense a completion adds goes through the expense rules, in the completion's batch; nothing more is enforced, since any member can edit an expense afterwards anyway ([ADR 0014](../adr/0014-item-cost-per-occurrence.md)).
 
+Reminder writes (`keepsReminder`) require a schedule, an `offsetsMinutes` list and only the optional `repeat` value `hourly` or `daily`. A missing repeat keeps the previous one-shot behaviour. Removing the schedule requires removing its reminder too. Element types and nonnegative offsets remain domain validation, since rules cannot iterate the list. Reminder changes follow the same planning permissions as other item modules.
+
 ### `spaces/{spaceId}/completions/{completionId}`
 
 Effort (#50, [ADR 0016](../adr/0016-effort-per-occurrence.md)) adds optional `effortPoints` and `effortCredited`.
@@ -170,7 +172,7 @@ is a non-empty map of booleans that covers every `split` key, and its keys are c
 
 Rules cannot loop, and some checks cost a document read per write. These are left to the app, where the domain validates before writing (`validateItem`, `validateExpense`):
 
-- The shape of the other modules (dates, modes, entries), apart from the cost and effort checks above. An unknown or malformed module is skipped when read, never trusted.
+- The shape of the other modules (dates, modes, entries), apart from the cost, effort and reminder checks. An unknown or malformed module is skipped when read, never trusted.
 - That `assignment.assigneeIds` are members, and that a `rotation` holds two or more different members with the current one among them.
 - That a member without `plan` keeps the text of a checklist entry on an item they only do: rules cannot iterate the entries, so they only check that none disappears (ADR 0022).
 - That an expense's payer and shares belong to members, and that each share is above zero. Rules cannot loop over a split, and members who left keep their shares. Balances credit the payer with the sum of the shares, so a bad document cannot create money (ADR 0003).

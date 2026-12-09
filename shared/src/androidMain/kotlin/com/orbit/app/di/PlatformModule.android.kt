@@ -10,6 +10,8 @@ import com.orbit.app.core.notification.FirebasePushTopics
 import com.orbit.app.core.notification.NotificationAccess
 import com.orbit.app.core.notification.NotificationScheduler
 import com.orbit.app.core.notification.PushTopics
+import com.orbit.app.core.receipt.AndroidReceiptTextRecognizer
+import com.orbit.app.core.receipt.ReceiptTextRecognizer
 import com.orbit.app.core.share.AndroidTextSharer
 import com.orbit.app.core.share.JsonFileSharer
 import com.orbit.app.core.share.PlatformJsonFileSharer
@@ -52,5 +54,6 @@ actual val platformModule = module {
     single<NotificationAccess> { AndroidNotificationAccess(androidContext()) }
     single<PushTopics> { FirebasePushTopics() }
     single<Dictation> { AndroidDictation(androidContext()) }
+    single<ReceiptTextRecognizer> { AndroidReceiptTextRecognizer(androidContext()) }
     single<Connectivity> { AndroidConnectivity(androidContext()) }
 }

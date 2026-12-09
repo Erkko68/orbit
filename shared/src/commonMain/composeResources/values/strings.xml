@@ -155,6 +155,8 @@
     <string name="space_items_loading">Loading the items…</string>
     <string name="space_items_load_failed">Could not load the items</string>
     <string name="space_items_empty_title">No items yet</string>
+    <string name="space_items_nothing_to_do">Nothing to do</string>
+    <string name="space_items_all_completed">All tasks here are complete.</string>
     <string name="space_items_empty_body">What you add will show up here.</string>
     <string name="space_item_entry_count">%1$d of %2$d</string>
     <string name="list_add_entry">Add to the list</string>
@@ -171,7 +173,7 @@
     <string name="calendar_marked">Has items</string>
     <string name="calendar_overdue">Overdue</string>
     <string name="calendar_day_empty_title">Nothing on this day</string>
-    <string name="calendar_day_empty_body">Pick another day, or add something with +.</string>
+    <string name="calendar_day_empty_body">Tasks and events scheduled for this day appear here.</string>
     <string name="calendar_completed">Completed</string>
     <string name="calendar_move_title">Move to another day</string>
     <string name="calendar_move_named">Move %1$s to another day</string>
@@ -307,6 +309,12 @@
     <string name="duration_unit_hours">Hours</string>
     <string name="duration_unit_days">Days</string>
     <string name="reminder_remove">Remove %1$s</string>
+    <string name="reminder_summary">%1$s · %2$s</string>
+    <string name="reminder_repeat">Repeat until done</string>
+    <string name="reminder_repeat_none">Do not repeat</string>
+    <string name="reminder_repeat_hourly">Every hour</string>
+    <string name="reminder_repeat_daily">Every day at the same local time</string>
+    <string name="reminder_repeat_help">Starts after the deadline. Missed reminders are skipped. On iOS, future reminders are limited and renewed when you open Orbit.</string>
     <string name="reminder_add">Add reminder</string>
     <string name="invite_title">Invite people</string>
     <string name="invite_code_label">Invitation code</string>
@@ -352,6 +360,20 @@
     <string name="interview_error_unavailable">It is not answering right now. Try again in a moment, or close the chat and add things by hand.</string>
     <string name="interview_error_unknown_title">Something went wrong</string>
     <string name="interview_error_unknown">Try again, or close the chat and add things by hand.</string>
+    <!-- Quick add (#93) -->
+    <string name="quick_add">Quick add</string>
+    <string name="quick_add_body">Write what to add in one line. The assistant fills in the details, and you check them before anything is saved.</string>
+    <string name="quick_add_placeholder">Pay the rent on the 1st every month, 650 €</string>
+    <string name="quick_add_action">Add</string>
+    <string name="quick_add_sending">Reading…</string>
+    <string name="quick_add_nothing">The assistant found nothing to add in that. Say it another way, or add it by hand.</string>
+    <string name="quick_add_by_hand">Add by hand</string>
+    <string name="quick_add_error_network">Check your internet and try again.</string>
+    <string name="quick_add_error_quota">You have used the assistant all you can for now. You can still add it by hand.</string>
+    <string name="quick_add_error_quota_until">You can use the assistant again on %1$s. Until then, add it by hand.</string>
+    <string name="quick_add_error_disabled">It is off for everyone for now. You can still add it by hand.</string>
+    <string name="quick_add_error_unavailable">It is not answering right now. Try again in a moment, or add it by hand.</string>
+    <string name="quick_add_error_unknown">Try again, or add it by hand.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Remove these?</string>
     <string name="removal_body">The assistant proposes deleting these items. Untick any you want to keep.</string>
@@ -411,7 +433,7 @@
     <string name="activity_loading">Loading the activity…</string>
     <string name="activity_load_failed">Could not load the activity</string>
     <string name="activity_empty_title">Nothing has changed yet</string>
-    <string name="activity_empty_body">What anyone adds, edits, completes or deletes in this space shows here for 30 days.</string>
+    <string name="activity_empty_body">Orbit records additions, edits, completions and deletions automatically and shows them here for 30 days.</string>
     <string name="activity_create">%1$s added %2$s</string>
     <string name="activity_edit">%1$s edited %2$s</string>
     <string name="activity_complete">%1$s completed %2$s</string>
@@ -549,6 +571,19 @@
     <string name="cost_remove_body">Completing the item will no longer add an expense. Expenses it already added stay.</string>
     <string name="expense_source_item">Source activity</string>
     <string name="expense_open_item">Open the activity that created this expense</string>
+    <!-- Scan a receipt (#78) -->
+    <string name="expense_scan_receipt">Scan receipt</string>
+    <string name="expense_scan_receipt_hint">Fill in the amount from a photo</string>
+    <string name="expense_scan_take_photo">Take a photo</string>
+    <string name="expense_scan_take_photo_hint">Use the camera</string>
+    <string name="expense_scan_choose_photo">Choose from gallery</string>
+    <string name="expense_scan_choose_photo_hint">Pick a photo of the receipt</string>
+    <string name="expense_scan_privacy">The photo is read on your phone and never leaves it.</string>
+    <string name="expense_scanning">Reading the receipt…</string>
+    <string name="expense_scan_no_camera">No camera app found. Choose a photo from the gallery or type the amount.</string>
+    <string name="expense_scan_no_text">No text found in the photo. Try again with the receipt flat and well lit, or type the amount.</string>
+    <string name="expense_scan_no_total">The photo was read, but there is no total in it. Type the amount.</string>
+    <string name="expense_scan_failed">Could not read the photo. Try again or type the amount.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Add as expense</string>
     <!-- Plan review board (#75) -->
@@ -629,4 +664,16 @@
     <string name="items_filter_person_value">Person: %1$s</string>
     <string name="items_filter_kind_value">Type: %1$s</string>
     <string name="items_filters_done">Done</string>
+    <string name="space_add_task_row">Add a task</string>
+    <string name="items_filtered_empty">No items match these filters. Change the filters to see more.</string>
+    <string name="members_empty_title">No other members yet</string>
+    <string name="members_empty_body">People who join this space will appear here.</string>
+    <string name="tip_rotation_title">How turns work</string>
+    <string name="tip_rotation_body">For a repeating task, completing it passes the turn to the next available person.</string>
+    <string name="tip_item_cost_title">Cost on an item</string>
+    <string name="tip_item_cost_body">When someone completes the item, Orbit records its cost in Expenses using the payer and split shown here.</string>
+    <string name="tip_settlement_title">Settling up</string>
+    <string name="tip_settlement_body">Pay the other person outside Orbit. If you owe money, use Mark as paid after paying to update the balances.</string>
+    <string name="tip_dismiss">Got it</string>
+    <string name="tip_dismiss_failed">Couldn’t save this preference. Try again.</string>
 </resources>

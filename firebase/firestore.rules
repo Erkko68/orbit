@@ -339,6 +339,18 @@ service cloud.firestore {
             && after.points is int && after.points >= 1 && after.points <= 5);
         }
 
+        // Existing reminders remain readable; a changed repeat is absent, hourly or daily and needs a date.
+        function keepsReminder() {
+          let modules = request.resource.data.get('modules', {});
+          let reminder = modules.get('reminder', null);
+          let before = resource == null ? null : resource.data.get('modules', {}).get('reminder', null);
+          return !('reminder' in modules) || (reminder != null && reminder == before && 'schedule' in modules)
+            || (reminder is map && 'schedule' in modules
+              && reminder.keys().hasOnly(['offsetsMinutes', 'repeat'])
+              && reminder.keys().hasAll(['offsetsMinutes']) && reminder.offsetsMinutes is list
+              && (!('repeat' in reminder) || reminder.repeat in ['hourly', 'daily']));
+        }
+
         // Once an occurrence was completed, editing or reopening it cannot make its effort count again.
         function keepsEffortRecord() {
           let before = resource.data.get('effortRecorded', false);
@@ -430,6 +442,7 @@ service cloud.firestore {
           && request.resource.data.status == 'open'
           && !request.resource.data.get('effortRecorded', false)
           && keepsEffort()
+          && keepsReminder()
           && keepsCost()
           && (allowsAfter('plan') || keepsToSelf(request.resource.data))
           && (!('cost' in request.resource.data.get('modules', {})) || allowsAfter('expenses'));
@@ -439,6 +452,7 @@ service cloud.firestore {
           && request.resource.data.status in ['open', 'done']
           && completesAsSelf()
           && keepsEffort()
+          && keepsReminder()
           && keepsEffortRecord()
           && keepsCost()
           && (allows(spaceId, 'plan') || plansOwn() || onlyDoes())

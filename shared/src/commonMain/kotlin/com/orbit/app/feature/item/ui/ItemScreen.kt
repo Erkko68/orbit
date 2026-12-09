@@ -33,6 +33,8 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.notification.permission.RequireNotificationPermission
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.repository.ContextualTip
+import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.feature.item.history.ItemHistory
@@ -105,7 +107,8 @@ fun ItemScreen(
     onBack: () -> Unit,
     proposalId: String = "",
     date: String = "",
-    viewModel: ItemViewModel = koinViewModel { parametersOf(spaceId, itemId, proposalId, date) },
+    quickAdd: Boolean = false,
+    viewModel: ItemViewModel = koinViewModel { parametersOf(spaceId, itemId, proposalId, date, quickAdd) },
     onOpenCost: (draftCost: String) -> Unit = {},
     plannedCost: String = "",
     onPlannedCostTaken: () -> Unit = {},
@@ -262,6 +265,11 @@ private fun LazyListScope.itemBody(
                 (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
             }
             orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
+            if (state.costShown && state.cost != null && itemId.isNotEmpty()) {
+                item(key = "cost-tip") {
+                    ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
+                }
+            }
             gap("description")
             item(key = "description") {
                 OrbitDetailsField(
@@ -330,6 +338,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
         ItemRow.REMINDER -> OrbitActionRow(
             title = stringResource(Res.string.item_reminder),
             supporting = itemReminderSummary(state.reminder) ?: stringResource(Res.string.item_add_reminder),
+            wrapText = true,
             icon = Res.drawable.ic_notifications,
             onClick = if (state.canEdit) viewModel::openReminder else null,
             modifier = modifier,
