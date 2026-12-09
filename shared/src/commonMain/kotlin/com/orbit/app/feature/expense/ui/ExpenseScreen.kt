@@ -38,7 +38,7 @@ import org.koin.core.parameter.parametersOf
  * cost (#300): the same form without a title or a date, which come from the item and the day it is done. With a
  * [draftCost] the item is not created yet: Save gives the cost to [onCostPlanned] instead of writing it. A new
  * expense can start from a photo of its receipt (#78), whose lines are listed under the amount for review (#98, see
- * `ExpenseReceipt.kt`); [picker] is the system's camera and gallery, made only while the sheet that offers them is
+ * `ExpenseReceipt.kt`), straight away with [scan]; [picker] is the system's camera and gallery, made only while the sheet that offers them is
  * open, and tests, which have no system to ask, replace it.
  */
 @Composable
@@ -51,7 +51,8 @@ fun ExpenseScreen(
     onOpenItem: (String) -> Unit = {},
     onCostPlanned: (String) -> Unit = {},
     sourceItemId: String = "",
-    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, sourceItemId) },
+    scan: Boolean = false,
+    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, sourceItemId, scan) },
     picker: @Composable () -> ReceiptImagePicker = { rememberReceiptImagePicker(viewModel::onReceiptPick) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

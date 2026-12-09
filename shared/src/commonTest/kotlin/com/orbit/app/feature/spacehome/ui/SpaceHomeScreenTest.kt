@@ -29,6 +29,7 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.testing.FakeConnectivity
+import com.orbit.app.testing.FakeReceiptTextRecognizer
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryLastSpaceRepository
@@ -56,7 +57,7 @@ class SpaceHomeScreenTest : ComposeTest() {
     private val items = InMemoryItemRepository(auth)
     private val connectivity = FakeConnectivity()
     private val viewModel =
-        SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, connectivity)
+        SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, connectivity, FakeReceiptTextRecognizer())
     private var settingsOpened = 0
 
     // The items get their view models from Koin.
@@ -127,6 +128,8 @@ class SpaceHomeScreenTest : ComposeTest() {
             }
         }
 
+        // A calendar row only opens its item: it has no check to complete it by mistake.
+        onNodeWithContentDescription("Complete Take the bins out").assertDoesNotExist()
         onNodeWithText("Take the bins out").performScrollTo().performClick()
         onNodeWithText("List").performScrollTo().performClick()
         onNodeWithText("Take the bins out").performScrollTo().assertIsDisplayed()
@@ -155,17 +158,17 @@ class SpaceHomeScreenTest : ComposeTest() {
             spaces.createSpace("Flat 4B", accent = 0)
         }
         showTheSpace()
-        onNodeWithContentDescription("Add").assertIsDisplayed()
+        onNodeWithContentDescription("Add on", substring = true).assertIsDisplayed()
 
         onAllNodesWithText("Tasks")[0].performClick()
         onNodeWithText("No items yet").assertIsDisplayed()
-        onNodeWithContentDescription("Add").assertIsDisplayed()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
 
         onNode(hasText("Expenses") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
             .performClick().assertIsSelected()
-        onNode(hasText("Ana López") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
+        onNodeWithText("You're settled up").performScrollTo().assertIsDisplayed()
         onNodeWithText("No expenses yet").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Add expense").assertIsDisplayed()
+        onNodeWithContentDescription("New expense").assertIsDisplayed()
 
         onNodeWithText("Calendar").performClick().assertIsSelected()
         onNodeWithText("No expenses yet").assertDoesNotExist()
@@ -175,13 +178,14 @@ class SpaceHomeScreenTest : ComposeTest() {
     fun theItemsKeepTheirFilterAcrossDestinations() = runComposeUiTest {
         showTheSpace()
         onAllNodesWithText("Tasks")[0].performClick()
-        onNodeWithText("Type: All").performScrollTo().performClick()
+        onNodeWithContentDescription("Filters").performScrollTo().performClick()
         onNodeWithText("Lists").performScrollTo().performClick()
+        onNodeWithText("Done").performClick()
 
         onNodeWithText("Expenses").performClick()
         onAllNodesWithText("Tasks")[0].performClick()
 
-        onNodeWithText("Type: Lists").performScrollTo().assertIsSelected()
+        onNodeWithContentDescription("Filters · 1").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -247,107 +251,88 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
-    fun theAddButtonOpensANewItem() = runComposeUiTest {
+    fun theAddButtonSaysWhatItAddsAndAddsInOneTap() = runComposeUiTest {
         runBlocking {
             auth.register("ana@orbit.app", "secret", displayName = "Ana López")
             spaces.createSpace("Flat 4B", accent = 0)
         }
         var added = 0
-        setContent {
-            OrbitTheme {
-                SpaceHomeScreen(
-                    "space-1",
-                    onBack = {},
-                    onOpenAccount = {},
-                    onOpenItem = {},
-                    onNewItem = { added++ },
-                    onOpenAssistant = {},
-                    onOpenSettings = {},
-                    viewModel = viewModel,
-                )
-            }
-        }
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("New task").performClick()
+        showTheSpaceWith { added++ }
 
-        assertEquals(1, added)
+        onNodeWithContentDescription("Add on", substring = true).performClick()
+        onNodeWithText("Tasks").performClick()
+        onNodeWithContentDescription("New task").performClick()
+
+        assertEquals(2, added)
     }
 
     @Test
-    fun theAddMenuOpensTheAssistant() = runComposeUiTest {
+    fun theSmallButtonOpensQuickAddWithTheAssistantUnderIt() = runComposeUiTest {
         runBlocking {
             auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            auth.acceptAiConsent()
             spaces.createSpace("Flat 4B", accent = 0)
         }
         var opened = 0
-        setContent {
-            OrbitTheme {
-                SpaceHomeScreen(
-                    "space-1",
-                    onBack = {},
-                    onOpenAccount = {},
-                    onOpenItem = {},
-                    onNewItem = {},
-                    onOpenAssistant = { opened++ },
-                    onOpenSettings = {},
-                    viewModel = viewModel,
-                )
-            }
-        }
-        onNodeWithText("Plan with the assistant").assertDoesNotExist()
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("Plan with the assistant").performClick()
+        showTheSpaceWith(onOpenAssistant = { opened++ }) {}
+
+        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
+        onNodeWithText("Pay the rent on the 1st every month, 650 €").assertIsDisplayed()
+        onNodeWithText("Plan with the assistant").performScrollTo().performClick()
 
         assertEquals(1, opened)
+        assertFalse(viewModel.uiState.value.quickAddOpen)
     }
 
     @Test
-    fun theAddMenuDisablesTheAssistantOfflineAndKeepsNewTaskAvailable() = runComposeUiTest {
-        runBlocking {
-            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
-            spaces.createSpace("Flat 4B", accent = 0)
-        }
-        connectivity.setOnline(false)
-        var added = 0
-        var assistantOpened = 0
-        setContent {
-            OrbitTheme {
-                SpaceHomeScreen(
-                    "space-1",
-                    onBack = {},
-                    onOpenAccount = {},
-                    onOpenItem = {},
-                    onNewItem = { added++ },
-                    onOpenAssistant = { assistantOpened++ },
-                    onOpenSettings = {},
-                    viewModel = viewModel,
-                )
-            }
-        }
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("Plan with the assistant").assertIsNotEnabled().performClick()
-        // Quick add and the assistant each say why they are off.
-        onAllNodesWithText("The assistant needs a connection. You can still add items by hand.").assertCountEquals(2)
-        assertEquals(0, assistantOpened)
-
-        onNodeWithText("New task").assertIsEnabled().performClick()
-        assertEquals(1, added)
-
-        connectivity.setOnline(true)
-        onNodeWithContentDescription("Add").performClick()
-        onAllNodesWithText("The assistant needs a connection. You can still add items by hand.").assertCountEquals(0)
-        onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
-        assertEquals(1, assistantOpened)
-    }
-
-    @Test
-    fun theAddMenuOffersQuickAddAndDisablesItOffline() = runComposeUiTest {
+    fun offlineTheAssistantSaysWhyAndNewTaskStillAdds() = runComposeUiTest {
         runBlocking {
             auth.register("ana@orbit.app", "secret", displayName = "Ana López")
             auth.acceptAiConsent()
             spaces.createSpace("Flat 4B", accent = 0)
         }
         connectivity.setOnline(false)
+        var added = 0
+        var opened = 0
+        showTheSpaceWith(onOpenAssistant = { opened++ }) { added++ }
+
+        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
+        onNodeWithText("The assistant needs a connection. You can still add items by hand.")
+            .performScrollTo().assertIsDisplayed()
+        onNodeWithText("Plan with the assistant").performScrollTo().performClick()
+        assertEquals(0, opened)
+        onNodeWithContentDescription("Close").performClick()
+
+        onNodeWithContentDescription("Add on", substring = true).performClick()
+        assertEquals(1, added)
+    }
+
+    @Test
+    fun theAssistantTurnedOffLeavesOnlyTheButtonThatAdds() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+            auth.setAssistantEnabled(false)
+        }
+        var added = 0
+        showTheSpaceWith { added++ }
+
+        onNodeWithContentDescription("Quick add or plan with the assistant").assertDoesNotExist()
+        onNodeWithContentDescription("Add on", substring = true).performClick()
+        assertEquals(1, added)
+
+        runBlocking { auth.setAssistantEnabled(true) }
+        onNodeWithContentDescription("Quick add or plan with the assistant").assertIsDisplayed()
+    }
+
+    @Test
+    fun expensesAddAnExpenseOrStartFromAReceipt() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        var expenses = 0
+        var scans = 0
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -358,68 +343,24 @@ class SpaceHomeScreenTest : ComposeTest() {
                     onNewItem = {},
                     onOpenAssistant = {},
                     onOpenSettings = {},
+                    onNewExpense = { expenses++ },
+                    onScanReceipt = { scans++ },
                     viewModel = viewModel,
                 )
             }
         }
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("New task").assertIsEnabled()
-        onNodeWithText("Quick add").assertIsNotEnabled().performClick()
-        assertFalse(viewModel.uiState.value.quickAddOpen, "A disabled quick add opens nothing")
-        onNodeWithContentDescription("Close").performClick()
+        onNodeWithText("Expenses").performClick()
+        onNodeWithContentDescription("New expense").performClick()
+        onNodeWithContentDescription("Scan receipt").performClick()
 
-        connectivity.setOnline(true)
-        onNodeWithContentDescription("Add").performClick()
-        // The menu fans out upwards: the first way to add sits lowest, next to the button.
-        val task = onNodeWithText("New task").getUnclippedBoundsInRoot().top
-        val quick = onNodeWithText("Quick add").getUnclippedBoundsInRoot().top
-        val assistant = onNodeWithText("Plan with the assistant").getUnclippedBoundsInRoot().top
-        assertTrue(task > quick && quick > assistant, "New task sits lowest, then Quick add, then the assistant")
-        onNodeWithText("Quick add").assertIsEnabled().performClick()
-
-        onNodeWithText("Pay the rent on the 1st every month, 650 €").assertIsDisplayed()
-        assertTrue(viewModel.uiState.value.quickAddOpen, "Quick add opens once online")
+        assertEquals(1, expenses)
+        assertEquals(1, scans)
     }
 
-    @Test
-    fun theAddMenuDisablesTheAssistantWhileTheAccountHasItOffAndKeepsNewTaskAvailable() = runComposeUiTest {
-        runBlocking {
-            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
-            spaces.createSpace("Flat 4B", accent = 0)
-            auth.setAssistantEnabled(false)
-        }
-        var added = 0
-        var assistantOpened = 0
-        setContent {
-            OrbitTheme {
-                SpaceHomeScreen(
-                    "space-1",
-                    onBack = {},
-                    onOpenAccount = {},
-                    onOpenItem = {},
-                    onNewItem = { added++ },
-                    onOpenAssistant = { assistantOpened++ },
-                    onOpenSettings = {},
-                    viewModel = viewModel,
-                )
-            }
-        }
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("Plan with the assistant").assertIsNotEnabled().performClick()
-        onAllNodesWithText("The assistant is turned off in your account. You can still add items by hand.").assertCountEquals(2)
-        assertEquals(0, assistantOpened)
-
-        onNodeWithText("New task").assertIsEnabled().performClick()
-        assertEquals(1, added)
-
-        runBlocking { auth.setAssistantEnabled(true) }
-        onNodeWithContentDescription("Add").performClick()
-        onAllNodesWithText("The assistant is turned off in your account. You can still add items by hand.").assertCountEquals(0)
-        onNodeWithText("Plan with the assistant").assertIsEnabled().performClick()
-        assertEquals(1, assistantOpened)
-    }
-
-    private fun ComposeUiTest.showTheSpaceWith(onNewItem: (LocalDate?) -> Unit) = setContent {
+    private fun ComposeUiTest.showTheSpaceWith(
+        onOpenAssistant: () -> Unit = {},
+        onNewItem: (LocalDate?) -> Unit,
+    ) = setContent {
         OrbitTheme {
             SpaceHomeScreen(
                 "space-1",
@@ -427,7 +368,7 @@ class SpaceHomeScreenTest : ComposeTest() {
                 onOpenAccount = {},
                 onOpenItem = {},
                 onNewItem = onNewItem,
-                onOpenAssistant = {},
+                onOpenAssistant = onOpenAssistant,
                 onOpenSettings = {},
                 viewModel = viewModel,
             )
@@ -444,52 +385,17 @@ class SpaceHomeScreenTest : ComposeTest() {
         return today
     }
 
-    /** The host window is small and the add button floats over the end of a row: press the button by its action. */
-    private fun ComposeUiTest.moveTheBinsOut() {
-        onNodeWithContentDescription("Move Take the bins out to another day")
-            .performSemanticsAction(SemanticsActions.OnClick)
-    }
-
     @Test
     fun theAddButtonCreatesOnTheDayPickedInTheMonthAndOnNoneFromTheList() = runComposeUiTest {
         val today = addTaskDueToday()
         val days = mutableListOf<LocalDate?>()
         showTheSpaceWith { days += it }
 
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("New task").performClick()
+        onNodeWithContentDescription("Add on", substring = true).performClick()
         onNodeWithText("List").performScrollTo().performClick()
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("New task").performClick()
+        onNodeWithContentDescription("New task").performClick()
 
         assertEquals(listOf(today, null), days)
-    }
-
-    @Test
-    fun aRowMovesToAnotherDayFromItsOwnButton() = runComposeUiTest {
-        val today = addTaskDueToday()
-        showTheSpaceWith {}
-
-        moveTheBinsOut()
-        waitForIdle()
-        onNodeWithText("Move to another day").assertExists()
-        onNodeWithText("Choose").performScrollTo().performClick()
-        waitForIdle()
-
-        onNodeWithText("Move to another day").assertDoesNotExist()
-        assertEquals(today, runBlocking { items.observeItems("space-1").first().single().modules.schedule?.date })
-    }
-
-    @Test
-    fun closingTheMoveSheetLeavesTheRowWhereItWas() = runComposeUiTest {
-        addTaskDueToday()
-        showTheSpaceWith {}
-
-        moveTheBinsOut()
-        onNodeWithContentDescription("Close").performClick()
-        waitForIdle()
-
-        onNodeWithText("Move to another day").assertDoesNotExist()
     }
 
     @Test

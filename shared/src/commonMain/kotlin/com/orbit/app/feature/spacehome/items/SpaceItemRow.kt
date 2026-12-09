@@ -8,7 +8,6 @@ import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.calendar_move_named
 import orbit.shared.generated.resources.item_complete_named
 import orbit.shared.generated.resources.item_completed_on
 import orbit.shared.generated.resources.item_reopen_named
@@ -17,9 +16,9 @@ import orbit.shared.generated.resources.space_item_entry_count
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * An item as a row of the Tasks list, a task or a list alike: what, the first line of its description, when it is due,
- * how far along a list is and who has it. The check completes or reopens it, except on a list, which it opens instead:
- * a list finishes by ticking its entries (ADR 0008). With [onMove] the row offers to move the item to another day.
+ * An item as a row of the Tasks list, a task or a list alike: what, when it is due, how far along a list is and who has
+ * it. The check completes or reopens it, except on a list, which it opens instead: a list finishes by ticking its
+ * entries (ADR 0008).
  */
 @Composable
 internal fun SpaceItemRow(
@@ -29,7 +28,6 @@ internal fun SpaceItemRow(
     onDoneChange: (Boolean) -> Unit,
     submitting: Boolean,
     modifier: Modifier = Modifier,
-    onMove: (() -> Unit)? = null,
 ) {
     OrbitTaskRow(
         title = item.title,
@@ -41,14 +39,11 @@ internal fun SpaceItemRow(
         ),
         onClick = onClick,
         modifier = modifier,
-        summary = item.summary,
         label = spaceItemLabel(item, today)?.uppercase(),
         faces = item.faces.map { it.face() },
         enabled = !submitting,
         overdue = item.isOverdue(today),
         labelMaxLines = if (item.completedOn == null) 1 else Int.MAX_VALUE,
-        onMove = onMove,
-        moveDescription = stringResource(Res.string.calendar_move_named, item.title),
     )
 }
 

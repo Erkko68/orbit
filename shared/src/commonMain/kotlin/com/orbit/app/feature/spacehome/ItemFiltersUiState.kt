@@ -10,13 +10,17 @@ import com.orbit.app.feature.item.ItemFace
 data class ItemFiltersUiState(
     val selection: ItemFilters = ItemFilters(),
     val members: List<ItemFace> = emptyList(),
-    val picker: ItemFilterPicker? = null,
+    /** The filter sheet is open. */
+    val open: Boolean = false,
 ) {
     val activeCount: Int
         get() = (if (selection.member == ItemMemberFilter.All) 0 else 1) +
                 (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
-    val hasPersonFilter: Boolean get() = selection.member != ItemMemberFilter.All
-    val hasKindFilter: Boolean get() = selection.kind != ItemKindFilter.ALL
+
+    /** The filters only the sheet shows, for a list whose switch already says Mine or everyone's. */
+    val sheetCount: Int
+        get() = (if (selection.member is ItemMemberFilter.Member) 1 else 0) +
+                (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
     val selectedMemberId: String? get() = (selection.member as? ItemMemberFilter.Member)?.id
     val selectedMemberName: String?
         get() = selectedMemberId?.let { id ->
@@ -27,13 +31,8 @@ data class ItemFiltersUiState(
 
     internal fun selectKind(kind: ItemKindFilter) = select(selection.copy(kind = kind))
 
-    private fun select(selection: ItemFilters) = copy(
-        selection = selection,
-        picker = picker.takeIf { it == ItemFilterPicker.ALL },
-    )
+    private fun select(selection: ItemFilters) = copy(selection = selection)
 }
-
-enum class ItemFilterPicker { PERSON, KIND, ALL }
 
 internal fun List<Member>.filterFaces(): List<ItemFace> = mapIndexed { index, member ->
     ItemFace(member.userId, member.displayName, index, member.photoUrl)

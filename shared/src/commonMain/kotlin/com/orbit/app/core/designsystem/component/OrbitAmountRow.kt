@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,7 +35,7 @@ private val SignIcon = 16.dp
 enum class OrbitAmountSign { Plus, Minus }
 
 /**
- * A row of an [OrbitGroup] about money, as Tricount lists it: [title] over [supporting], the [amount] at the end in the
+ * A row of an [OrbitGroup] about money, as Tricount lists it: [title] over [supporting], if any, the [amount] at the end in the
  * data type, and a [leading] face when it is about a person. With a [sign] the whole row is a vivid fill, teal for money
  * to get back (+) and coral for money owed (−), with the sign before the amount, so colour never says it alone. A
  * [quiet] row keeps the sign but not the fill, for a balance that is not the user's own. Tapping
@@ -44,7 +45,7 @@ enum class OrbitAmountSign { Plus, Minus }
 @Composable
 fun OrbitAmountRow(
     title: String,
-    supporting: String,
+    supporting: String?,
     amount: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
@@ -62,29 +63,36 @@ fun OrbitAmountRow(
     }
     OrbitGroupRow(modifier.semantics(mergeDescendants = true) {}, onClick = onClick, done = done, fill = fill) {
         leading?.invoke()
-        Column(Modifier.weight(1f).padding(vertical = OrbitSpacing.xs)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (fill != null) Ink else scheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (fill != null) InkSoft else scheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            modifier = Modifier.padding(end = OrbitSpacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
+        // A long name or a large text size takes the whole width: the amount then goes under it, never squeezing it.
+        FlowRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
         ) {
-            sign?.let { AmountSign(it, onFill = fill != null) }
-            Text(text = amount, style = OrbitTheme.data.large, color = if (fill != null) Ink else scheme.onSurface, softWrap = false)
+            Column(Modifier.padding(vertical = OrbitSpacing.xs)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (fill != null) Ink else scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (supporting != null) Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (fill != null) InkSoft else scheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                modifier = Modifier.align(Alignment.CenterVertically).padding(end = OrbitSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                sign?.let { AmountSign(it, onFill = fill != null) }
+                Text(text = amount, style = OrbitTheme.data.large, color = if (fill != null) Ink else scheme.onSurface, softWrap = false)
+            }
         }
     }
 }

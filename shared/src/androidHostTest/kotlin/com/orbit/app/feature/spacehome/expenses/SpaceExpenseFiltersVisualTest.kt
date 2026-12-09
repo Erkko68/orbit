@@ -141,7 +141,10 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
             startTestKoin(auth, spaces, expenses = ledger)
             val expenses = runBlocking { getString(Res.string.space_tab_expenses) }
             val mine = runBlocking { getString(Res.string.filter_mine) }
-            val member = runBlocking { getString(Res.string.expenses_filter_choose_person) }
+            val filters = runBlocking { getString(Res.string.items_filters) }
+            val filtersOne = runBlocking { getString(Res.string.items_filters_active, 1) }
+            val done = runBlocking { getString(Res.string.items_filters_done) }
+            val balances = runBlocking { getString(Res.string.expenses_balances) }
             val allKinds = runBlocking { getString(Res.string.expenses_filter_all_kinds) }
             val previous = runBlocking { getString(Res.string.calendar_previous_month) }
             val empty = runBlocking { getString(Res.string.expenses_filters_empty) }
@@ -157,31 +160,33 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
                     SemanticsRole.Tab
                 )
             ).performClick()
-            onNodeWithText(mine).performScrollTo().performClick().assertIsSelected()
             save("$label-initial")
-            readable(mine)
-            readable(member)
-            readable(allKinds)
             onNodeWithText("Spesa supermercato").performScrollTo().assertIsDisplayed()
             aboveAddButton("Spesa supermercato")
             save("$label-ledger")
-            onNodeWithText(member).performScrollTo().performClick()
+            onNodeWithContentDescription(filters).performScrollTo().performClick()
+            readable(mine, dialog = true)
+            readable(allKinds, dialog = true)
+            onNode(hasText(mine) and hasAnyAncestor(isDialog())).performScrollTo().performClick().assertIsSelected()
             save("$label-member", dialog = true)
             readable("Alessandra Maria Rossi", dialog = true)
             onNode(hasContentDescription("Alessandra Maria Rossi") and isToggleable()).performScrollTo().performClick()
-            onNode(hasText("Alessandra Maria Rossi") and isSelectable()).performScrollTo().assertIsSelected()
-            readable("Alessandra Maria Rossi", selectable = true)
+            onNodeWithText(done).performScrollTo().performClick()
+            onNodeWithContentDescription(filtersOne).performScrollTo().assertIsDisplayed()
             onNodeWithContentDescription(previous).performScrollTo().performClick()
             readable(empty)
             aboveAddButton(empty)
             save("$label-empty")
+            onNode(hasText(balances) and isSelectable()).performScrollTo().performClick().assertIsSelected()
+            save("$label-balances")
+            readable("Alessandra Maria Rossi")
         }
     }
 
     /** The floating add action may cover content during a scroll, but it must be possible to clear it. */
     private fun ComposeUiTest.aboveAddButton(text: String) {
         val add = runBlocking { getString(Res.string.expense_add) }
-        val button = onNodeWithContentDescription(add).fetchSemanticsNode().boundsInRoot
+        val button = onNode(hasClickAction() and hasContentDescription(add)).fetchSemanticsNode().boundsInRoot
         val target = onNodeWithText(text)
         val overlap = target.fetchSemanticsNode().boundsInRoot.bottom - button.top
         if (overlap >= 0f) {

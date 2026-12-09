@@ -6,7 +6,9 @@ import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewExpense
-import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Role as MemberRole
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryExpenseRepository
@@ -38,7 +40,7 @@ class SpaceExpenseFiltersTest : ComposeTest() {
         runBlocking {
             auth.register("ana", "secret", "Ana")
             spaces.createSpace("Flat", 0)
-            spaces.addMember("space-1", Member("bea", "Bea", null, Role.MEMBER))
+            spaces.addMember("space-1", Member("bea", "Bea", null, MemberRole.MEMBER))
             ledger.add("space-1", NewExpense("Ana current", "ana", mapOf("ana" to 100L), month))
             ledger.add("space-1", NewExpense("Bea current", "bea", mapOf("bea" to 200L), month))
             ledger.add(
@@ -52,32 +54,39 @@ class SpaceExpenseFiltersTest : ComposeTest() {
                 SpaceHomeScreen("space-1", {}, {}, {}, {}, {}, {})
             }
         }
-        // The navigation destination and the kind chip both say Expenses once the tab is open.
-        onNodeWithText("Expenses").performClick()
+        val destination = hasText("Expenses") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        onNode(destination).performClick()
         onNodeWithText("Ana current").performScrollTo().assertIsDisplayed()
         onNodeWithText("Bea current").performScrollTo().assertIsDisplayed()
         onNodeWithText("Ana previous").assertDoesNotExist()
-        onNodeWithText("Mine").performScrollTo().performClick().assertIsSelected()
+        onNodeWithContentDescription("Filters").performScrollTo().performClick()
+        onNodeWithText("Mine").performClick().assertIsSelected()
+        onNodeWithText("Done").performClick()
         onNodeWithText("Bea current").assertDoesNotExist()
         onNodeWithContentDescription("Previous month").performScrollTo().performClick()
         onNodeWithText("Ana previous").performScrollTo().assertIsDisplayed()
         onNodeWithText("Ana current").assertDoesNotExist()
+
+        // The filters stay when the user goes to another destination and comes back.
         onNodeWithText("Tasks").performClick()
-        onAllNodesWithText("Expenses").onFirst().performClick()
-        onNodeWithText("Mine").performScrollTo().assertIsSelected()
+        onNode(destination).performClick()
         onNodeWithText("Ana previous").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Choose person").performScrollTo().performClick()
+        onNodeWithContentDescription("Filters · 1").performScrollTo().performClick()
+        onNodeWithText("Mine").assertIsSelected()
         onNodeWithContentDescription("Close").performClick()
-        onNodeWithText("Mine").performScrollTo().assertIsSelected()
-        onNodeWithText("Choose person").performScrollTo().performClick()
+
+        onNodeWithContentDescription("Filters · 1").performScrollTo().performClick()
         onNode(hasContentDescription("Bea") and isToggleable()).performScrollTo().performClick()
+        onNodeWithText("Done").performClick()
         onNodeWithText("No entries match this month and these filters.").performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("Next month").performScrollTo().performClick()
         onNodeWithText("Bea current").performScrollTo().assertIsDisplayed()
         onNodeWithText("Ana current").assertDoesNotExist()
-        onNode(hasText("Bea") and hasClickAction()).assertIsSelected()
+
+        onNodeWithContentDescription("Filters · 1").performScrollTo().performClick()
         onNodeWithText("Reimbursements").performScrollTo().performClick()
+        onNodeWithText("Done").performClick()
         onNodeWithText("No entries match this month and these filters.").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Next month").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("Filters · 2").performScrollTo().assertIsDisplayed()
     }
 }

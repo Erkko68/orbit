@@ -29,14 +29,14 @@ data class SpaceHomeUiState(
     val today: LocalDate? = null,
     /** What Calendar opens with. Null until the items load, or if they could not. */
     val headline: SpaceHeadline? = null,
-    /** The add button's menu, new task, quick add or the assistant, is open. */
-    val addMenuOpen: Boolean = false,
-    /** The quick add sheet is open (#93). */
+    /** The quick add sheet, which also leads to the assistant, is open (#93). */
     val quickAddOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
     /** The assistant is turned on in the user's account (#112). */
     val assistantEnabled: Boolean = true,
+    /** The phone can read a receipt, so Expenses offers to start an expense from one. */
+    val scanAvailable: Boolean = false,
     /** The day picked in Calendar's month, which its add button creates on (#332). Null when Calendar picks none. */
     val pickedDay: LocalDate? = null,
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
@@ -45,13 +45,19 @@ data class SpaceHomeUiState(
     /** The shared add button creates an expense on Expenses, an item elsewhere. */
     val canAddItem: Boolean get() = tab != SpaceHomeTab.EXPENSES
 
-    /** The assistant plans for everyone, so it is a way to add only for who may (ADR 0022). Anyone adds by hand. */
-    val offersAssistant: Boolean get() = canAddItem && may.plan
+    /**
+     * The assistant plans for everyone, so it is a way to add only for who may (ADR 0022), and only while it is turned on
+     * in their account (#112). Anyone adds by hand.
+     */
+    val offersAssistant: Boolean get() = canAddItem && may.plan && assistantEnabled
 
     /** Why the assistant's entry is disabled, or null when it opens. */
     val assistantUnavailable: StringResource? get() = assistantUnavailable(online, assistantEnabled)
 
     val canAddExpense: Boolean get() = tab == SpaceHomeTab.EXPENSES && may.expenses
+
+    /** Expenses' small button starts an expense from a photo of its receipt. */
+    val offersScan: Boolean get() = canAddExpense && scanAvailable
 
     /** The day a new item starts on: the one picked in Calendar's month. Tasks and the list have none. */
     val newItemDay: LocalDate? get() = pickedDay.takeIf { tab == SpaceHomeTab.CALENDAR }

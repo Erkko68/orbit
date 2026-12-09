@@ -111,6 +111,7 @@ fun OrbitNavHost(
                     onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
                     onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
                     onNewExpense = { navController.navigate(ExpenseRoute(spaceId)) },
+                    onScanReceipt = { navController.navigate(ExpenseRoute(spaceId, scan = true)) },
                     onQuickAdded = { result ->
                         when (result) {
                             is QuickAddResult.One ->
@@ -173,6 +174,7 @@ fun OrbitNavHost(
                     itemId = route.itemId,
                     draftCost = route.draftCost,
                     sourceItemId = route.sourceItemId,
+                    scan = route.scan,
                     onOpenItem = { itemId -> navController.navigate(ItemRoute(route.spaceId, itemId)) },
                     onCostPlanned = { navController.previousBackStackEntry?.savedStateHandle?.set(PLANNED_COST, it) },
                 )

@@ -174,8 +174,7 @@ class OrbitNavHostTest : ComposeTest() {
         }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Flat 4B").performScrollTo().performClick()
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("Quick add").performClick()
+        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
         onNodeWithText("Pay the rent on the 1st every month, 650 €").performTextInput("rent and milk")
         onNodeWithText("Add").performScrollTo().performClick()
         return spaceId
@@ -363,7 +362,7 @@ class OrbitNavHostTest : ComposeTest() {
         onNodeWithText("Mark as done").performClick()
         onNodeWithText("Reopen").assertIsDisplayed()
         onNodeWithContentDescription("Back to space").performClick()
-        onNodeWithContentDescription("Add").assertIsDisplayed()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
         onNodeWithText("Show").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Book plumber").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Book plumber").performScrollTo().assertIsDisplayed()

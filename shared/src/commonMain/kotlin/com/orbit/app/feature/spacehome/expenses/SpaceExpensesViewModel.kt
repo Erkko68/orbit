@@ -40,7 +40,8 @@ private data class LedgerFilters(
     val kind: ExpenseFilter = ExpenseFilter.ALL,
     val month: LocalDate = currentMonth(),
     val member: ExpenseMemberFilter = ExpenseMemberFilter.All,
-    val pickingMember: Boolean = false,
+    val open: Boolean = false,
+    val tab: ExpensesTab = ExpensesTab.EXPENSES,
 )
 
 private data class SettlementState(
@@ -94,7 +95,8 @@ class SpaceExpensesViewModel(
             filter = filters.kind,
             month = filters.month,
             memberFilter = filters.member,
-            pickingMember = filters.pickingMember,
+            filtering = filters.open,
+            tab = filters.tab,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceExpensesUiState())
 
@@ -110,17 +112,21 @@ class SpaceExpensesViewModel(
         filters.update { it.copy(member = ExpenseMemberFilter.Mine) }
     }
 
-    fun openMemberPicker() {
-        filters.update { it.copy(pickingMember = true) }
+    fun selectTab(tab: ExpensesTab) {
+        filters.update { it.copy(tab = tab) }
     }
 
-    fun dismissMemberPicker() {
-        filters.update { it.copy(pickingMember = false) }
+    fun openFilters() {
+        filters.update { it.copy(open = true) }
+    }
+
+    fun dismissFilters() {
+        filters.update { it.copy(open = false) }
     }
 
     fun selectMember(id: String) {
         if (id !in uiState.value.faces) return
-        filters.update { it.copy(member = ExpenseMemberFilter.Member(id), pickingMember = false) }
+        filters.update { it.copy(member = ExpenseMemberFilter.Member(id)) }
     }
 
     fun previousMonth() {

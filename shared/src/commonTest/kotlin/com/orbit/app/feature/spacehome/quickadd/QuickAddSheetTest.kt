@@ -52,6 +52,8 @@ class QuickAddSheetTest : ComposeTest() {
                     onDismiss = {},
                     onAddByHand = { byHand++ },
                     onResult = { results += it },
+                    onOpenAssistant = {},
+                    assistantUnavailable = null,
                     viewModel = QuickAddViewModel("space-1", assistant, draft),
                 )
             }

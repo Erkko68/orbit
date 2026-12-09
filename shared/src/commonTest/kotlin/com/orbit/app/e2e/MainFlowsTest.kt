@@ -1,7 +1,9 @@
 package com.orbit.app.e2e
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -106,8 +108,7 @@ class MainFlowsTest : ComposeTest() {
         openFlat()
 
         onAllNodesWithText("Tasks").onFirst().performClick()
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("New task").performClick()
+        onNodeWithContentDescription("New task").performClick()
         onNodeWithContentDescription("Name").performTextInput("Take the bins out")
         onNodeWithText("Create").performClick()
 
@@ -127,7 +128,7 @@ class MainFlowsTest : ComposeTest() {
         openFlat()
 
         onNodeWithText("Expenses").performClick()
-        onNodeWithContentDescription("Add expense").performClick()
+        onNodeWithContentDescription("New expense").performClick()
         onNode(hasSetTextAction() and hasContentDescription("Title")).performTextInput("Groceries")
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
             .performTextInput(moneyInput(4000, deviceMoneyLocale()))
@@ -137,8 +138,11 @@ class MainFlowsTest : ComposeTest() {
 
         // Ben paid and the cost is split evenly, so Ana owes him half, and she is the one who says she paid it.
         onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Balances").performClick()
         onNodeWithText("You owe Ben").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Mark as paid: You owe Ben").performScrollTo().performClick()
+        // In the small test window the row sits under the add buttons: a person scrolls it clear, the test taps it.
+        onNodeWithContentDescription("Mark as paid: You owe Ben").performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
 
         onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
@@ -155,8 +159,8 @@ class MainFlowsTest : ComposeTest() {
         openFlat()
 
         onAllNodesWithText("Tasks").onFirst().performClick()
-        onNodeWithContentDescription("Add").performClick()
-        onNodeWithText("Plan with the assistant").performClick()
+        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
+        onNodeWithText("Plan with the assistant").performScrollTo().performClick()
         onNodeWithText("Roommates").performClick()
         onNodeWithContentDescription("Send").performClick()
 

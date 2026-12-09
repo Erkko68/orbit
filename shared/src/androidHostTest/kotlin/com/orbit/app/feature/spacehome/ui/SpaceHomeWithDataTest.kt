@@ -24,6 +24,7 @@ import com.orbit.app.domain.model.Space
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
 import com.orbit.app.testing.FakeConnectivity
+import com.orbit.app.testing.FakeReceiptTextRecognizer
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -64,7 +65,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         val items = InMemoryItemRepository(auth)
         startTestKoin(auth, spaces, items)
         val viewModel =
-            SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity())
+            SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -86,7 +87,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
     }
 
     @Test
-    fun listsTheItemsAndFiltersThemWithTheChips() = runComposeUiTest {
+    fun listsTheItemsAndFiltersThemInTheSheet() = runComposeUiTest {
         auth.signIn("ana@orbit.app", "secret")
         val spaces = InMemorySpaceRepository(auth)
         val items = InMemoryItemRepository(auth)
@@ -98,7 +99,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         )
         val opened = mutableListOf<String>()
         startTestKoin(auth, spaces, items)
-        val viewModel = SpaceHomeViewModel(id, spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity())
+        val viewModel = SpaceHomeViewModel(id, spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -117,8 +118,9 @@ class SpaceHomeWithDataTest : ComposeTest() {
         onNodeWithText("Book plumber").assertExists()
         onNodeWithText("Groceries").assertExists()
 
-        onNodeWithText("Type: All").performScrollTo().performClick()
+        onNodeWithContentDescription("Filters").performScrollTo().performClick()
         onNode(hasText("Lists") and hasClickAction()).performScrollTo().performClick()
+        onNodeWithText("Done").performClick()
         onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
         onNodeWithText("Book plumber").assertDoesNotExist()
         onNodeWithText("Groceries").performScrollTo().performClick()

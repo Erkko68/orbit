@@ -71,7 +71,8 @@ class SpaceItemRowTest : ComposeTest() {
         )
         showRow(item, onClick = { opens++ })
 
-        onNodeWithText("Sink leaking").assertIsDisplayed()
+        // The list stays one line per task: the description is in the item, not under its title.
+        onNodeWithText("Sink leaking").assertDoesNotExist()
         onNodeWithText("TODAY · 18:00").assertIsDisplayed()
         onNodeWithContentDescription("Ana López", useUnmergedTree = true).assertExists()
         onNodeWithText("Book the plumber").performClick()

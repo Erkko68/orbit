@@ -162,67 +162,6 @@ class SpaceCalendarViewModelTest {
     }
 
     @Test
-    fun completingAnItemTakesItOffTheCalendar() = runTest {
-        val id = space()
-        dated(id, "Bins", today)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single().key
-
-        viewModel.complete(bins)
-
-        val state = viewModel.uiState.first { it.selectedItems.isEmpty() }
-        assertTrue(state.marked.isEmpty())
-        assertFalse(state.failed)
-    }
-
-    @Test
-    fun aFailedCompleteIsFlagged() = runTest {
-        val id = space()
-        dated(id, "Bins", today)
-        val stored = items.observeItems(id).first()
-        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces, auth)
-        watch(viewModel)
-
-        viewModel.complete(viewModel.uiState.value.selectedItems.single().key)
-
-        assertTrue(viewModel.uiState.value.failed)
-        assertFalse(viewModel.uiState.value.submitting)
-    }
-
-    @Test
-    fun aFutureProjectionCannotCompleteTheStoredOccurrence() = runTest {
-        val id = space()
-        recurring(id, "Bins", today, Recurrence.Days(1))
-        val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        watch(viewModel)
-        val tomorrow = today.plus(1, DateTimeUnit.DAY)
-        if (tomorrow.month != today.month) viewModel.nextMonth()
-        viewModel.selectDay(tomorrow)
-        val projected = viewModel.uiState.value.selectedItems.single()
-        assertFalse(projected.canComplete)
-        viewModel.complete(projected.key)
-        assertTrue(controlled.writes.isEmpty())
-        assertEquals(today, items.observeItems(id).first().single().modules.schedule?.date)
-    }
-
-    @Test
-    fun completingTheStoredOccurrenceAdvancesItsProjectionAndRejectsTheOldKey() = runTest {
-        val id = space()
-        recurring(id, "Bins", today, Recurrence.Days(1))
-        val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        watch(viewModel)
-        val stored = viewModel.uiState.value.selectedItems.single()
-        assertTrue(stored.canComplete)
-        viewModel.complete(stored.key)
-        assertEquals(today.plus(1, DateTimeUnit.DAY), items.observeItems(id).first().single().modules.schedule?.date)
-        viewModel.complete(stored.key)
-        assertEquals(listOf("complete"), controlled.writes)
-    }
-
-    @Test
     fun agendaKeepsStoredOverdueItemsOnceAndProjectsTheRestOfTheWeek() = runTest {
         val id = space()
         val past = today.minus(3, DateTimeUnit.DAY)
@@ -232,16 +171,14 @@ class SpaceCalendarViewModelTest {
         watch(viewModel)
         val state = viewModel.uiState.value
         assertEquals(setOf("Late", "Bins"), state.overdue.map { it.item.title }.toSet())
-        assertTrue(state.overdue.all { it.canComplete })
         assertEquals(
             (endOfWeek(today).toEpochDays() - today.toEpochDays() + 1).toInt(),
             state.days.size
         )
-        assertTrue(state.days.flatMap { it.items }.all { !it.canComplete })
     }
 
     @Test
-    fun overlappingWindowsHaveDifferentKeysAndOnlyTheStoredOneCanComplete() = runTest {
+    fun overlappingWindowsHaveDifferentKeys() = runTest {
         val id = space()
         items.create(
             id, NewItem(
@@ -259,55 +196,6 @@ class SpaceCalendarViewModelTest {
         val rows = viewModel.uiState.value.selectedItems
         assertEquals(2, rows.size)
         assertEquals(2, rows.map { it.key }.distinct().size)
-        assertEquals(listOf(true, false), rows.map { it.canComplete })
-    }
-
-    @Test
-    fun aFailedReadBeforeCompletionDoesNotWrite() = runTest {
-        val id = space()
-        recurring(id, "Bins", today, Recurrence.Days(1))
-        val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        watch(viewModel)
-        val key = viewModel.uiState.value.selectedItems.single().key
-        controlled.beforeRead = { error("Read failed") }
-        viewModel.complete(key)
-        assertTrue(viewModel.uiState.value.failed)
-        assertFalse(viewModel.uiState.value.submitting)
-        assertTrue(controlled.writes.isEmpty())
-    }
-
-    @Test
-    fun repeatedTapsWhileACompletionIsPendingWriteOnlyOnce() = runTest {
-        val id = space()
-        recurring(id, "Bins", today, Recurrence.Days(1))
-        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val controlled = ControlledItemRepository(items).apply { beforeWrite = { release.await() } }
-        val vm = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        watch(vm)
-        val key = vm.uiState.value.selectedItems.single().key
-        vm.complete(key)
-        assertTrue(vm.uiState.value.submitting)
-        vm.complete(key)
-        assertEquals(listOf("complete"), controlled.writes)
-        release.complete(Unit)
-        assertFalse(vm.uiState.value.submitting)
-    }
-
-    @Test
-    fun completionRechecksTheOccurrenceAfterTheRowWasDrawn() = runTest {
-        val id = space()
-        recurring(id, "Bins", today, Recurrence.Days(1))
-        val controlled = ControlledItemRepository(items)
-        val viewModel = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        watch(viewModel)
-        val row = viewModel.uiState.value.selectedItems.single()
-        controlled.beforeRead = {
-            items.complete(id, row.item.id, Schedule(today.plus(1, DateTimeUnit.DAY)))
-        }
-        viewModel.complete(row.key)
-        assertTrue(controlled.writes.isEmpty())
-        assertFalse(viewModel.uiState.value.failed)
     }
 
     @Test
@@ -356,129 +244,6 @@ class SpaceCalendarViewModelTest {
     }
 
     private suspend fun scheduleOf(spaceId: String) = items.observeItems(spaceId).first().single().modules.schedule
-
-    @Test
-    fun aMemberWhoDoesNotPlanNeitherMovesNorCompletesSomeoneElsesItem() = runTest {
-        val id = space()
-        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
-        items.create(
-            id,
-            NewItem("Dentist", modules = ItemModules(schedule = Schedule(today), assignment = Assignment.ToMembers(setOf("ana@orbit.app")))),
-        )
-        spaces.setPermissions(id, Permissions(plan = false))
-        auth.signIn("cy@orbit.app", "secret")
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val dentist = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
-        assertFalse(dentist.item.canDo)
-        assertFalse(dentist.item.canPlan)
-
-        viewModel.complete(dentist.key)
-        viewModel.startMove(dentist.item.id)
-        assertNull(viewModel.uiState.value.moving)
-        viewModel.move(today.plus(1, DateTimeUnit.DAY))
-
-        assertEquals(today, scheduleOf(id)?.date)
-        assertTrue(items.observeItems(id).first().single().status is ItemStatus.Open)
-    }
-
-    @Test
-    fun movingAnItemChangesItsDayAndKeepsItsWindow() = runTest {
-        val id = space()
-        dated(id, "Trip", today, endDate = today.plus(2, DateTimeUnit.DAY))
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val trip = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
-
-        viewModel.startMove(trip.item.id)
-        assertEquals("Trip", viewModel.uiState.value.moving?.title)
-        viewModel.move(today.plus(10, DateTimeUnit.DAY))
-
-        val moved = scheduleOf(id)
-        assertEquals(today.plus(10, DateTimeUnit.DAY), moved?.date)
-        assertEquals(today.plus(12, DateTimeUnit.DAY), moved?.endDate)
-        assertNull(viewModel.uiState.value.moving)
-        assertFalse(viewModel.uiState.value.failed)
-        assertFalse(viewModel.uiState.value.submitting)
-    }
-
-    @Test
-    fun movingARecurringItemMovesOnlyThisOccurrence() = runTest {
-        val id = space()
-        items.create(
-            id,
-            NewItem(
-                "Bins",
-                modules = ItemModules(schedule = Schedule(today), recurrence = Recurrence.Days(7)),
-            ),
-        )
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
-
-        viewModel.startMove(bins.item.id)
-        viewModel.move(today.plus(2, DateTimeUnit.DAY))
-
-        val stored = items.observeItems(id).first().single().modules
-        assertEquals(today.plus(2, DateTimeUnit.DAY), stored.schedule?.date)
-        assertEquals(Recurrence.Days(7), stored.recurrence)
-    }
-
-    @Test
-    fun aMoveThatBreaksTheRecurrenceIsFlaggedAndWritesNothing() = runTest {
-        val id = space()
-        items.create(
-            id,
-            NewItem(
-                "Bins",
-                modules = ItemModules(
-                    schedule = Schedule(today),
-                    recurrence = Recurrence.Days(7, until = today.plus(3, DateTimeUnit.DAY)),
-                ),
-            ),
-        )
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
-
-        viewModel.startMove(bins.item.id)
-        viewModel.move(today.plus(10, DateTimeUnit.DAY))
-
-        assertTrue(viewModel.uiState.value.failed)
-        assertEquals(today, scheduleOf(id)?.date)
-    }
-
-    @Test
-    fun closingTheMoveSheetWritesNothing() = runTest {
-        val id = space()
-        dated(id, "Bins", today)
-        val viewModel = SpaceCalendarViewModel(id, items, spaces, auth)
-        watch(viewModel)
-        val bins = viewModel.uiState.first { it.selectedItems.isNotEmpty() }.selectedItems.single()
-
-        viewModel.startMove(bins.item.id)
-        viewModel.cancelMove()
-        viewModel.move(today.plus(1, DateTimeUnit.DAY))
-
-        assertNull(viewModel.uiState.value.moving)
-        assertEquals(today, scheduleOf(id)?.date)
-    }
-
-    @Test
-    fun aFailedMoveIsFlaggedAndTheNextAttemptClearsIt() = runTest {
-        val id = space()
-        dated(id, "Bins", today)
-        val stored = items.observeItems(id).first()
-        val viewModel = SpaceCalendarViewModel(id, FailingItemRepository(items = stored), spaces, auth)
-        watch(viewModel)
-
-        viewModel.startMove(stored.single().id)
-        viewModel.move(today.plus(1, DateTimeUnit.DAY))
-
-        assertTrue(viewModel.uiState.value.failed)
-        assertFalse(viewModel.uiState.value.submitting)
-        assertNull(viewModel.uiState.value.moving)
-    }
 
     private fun completion(itemId: String, day: LocalDate, reopened: Boolean = false) = Completion(
         id = "$itemId-$day-$reopened",

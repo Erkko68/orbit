@@ -1,5 +1,8 @@
 package com.orbit.app.core.designsystem.component
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,5 +30,22 @@ class OrbitMonthSelectorTest : ComposeTest() {
         onNodeWithContentDescription("Next month").performClick()
         assertEquals(1, previous)
         assertEquals(1, next)
+    }
+
+    @Test
+    fun offersTheWayBackToTodayOnlyWhenAsked() = runComposeUiTest {
+        var today = 0
+        var label by mutableStateOf<String?>(null)
+        setContent {
+            OrbitTheme {
+                OrbitMonthSelector("December 2026", "Previous", {}, "Next", {}, todayLabel = label, onToday = { today++ })
+            }
+        }
+        onNodeWithText("Today").assertDoesNotExist()
+
+        label = "Today"
+        onNodeWithText("Today").performClick()
+
+        assertEquals(1, today)
     }
 }

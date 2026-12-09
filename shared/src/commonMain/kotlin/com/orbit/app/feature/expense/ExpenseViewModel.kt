@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.coroutines.launch
@@ -50,7 +51,8 @@ import kotlin.time.Clock
  * One explicit Save writes a new entry or edits the existing one. Nothing is persisted while typing. With an [itemId]
  * the same form plans that item's cost instead (#300): Save writes it to the item, and completing the item adds it to
  * the ledger (ADR 0014). With a [draftCost] it plans the cost of an item not created yet: Save hands it back to the
- * item screen as [ExpenseUiState.plannedCost], and Create writes it.
+ * item screen as [ExpenseUiState.plannedCost], and Create writes it. With [scanOnOpen] a new entry starts by reading its
+ * receipt, as soon as the form can take one.
  */
 class ExpenseViewModel(
     private val spaceId: String,
@@ -63,6 +65,7 @@ class ExpenseViewModel(
     private val items: ItemRepository,
     private val receipts: ReceiptTextRecognizer,
     private val sourceItemId: String = "",
+    scanOnOpen: Boolean = false,
 ) : ViewModel() {
     private val drafting = draftCost.isNotEmpty()
     private val draft = if (drafting) decodePlannedCost(draftCost) else null
@@ -156,6 +159,16 @@ class ExpenseViewModel(
             scanAvailable = scanAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseUiState())
+
+    init {
+        // Opened from the receipt button: the camera or the gallery as soon as the form can take a scan.
+        if (scanOnOpen) {
+            viewModelScope.launch {
+                uiState.first { it.canScan }
+                scanReceipt()
+            }
+        }
+    }
 
     private fun edit(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value

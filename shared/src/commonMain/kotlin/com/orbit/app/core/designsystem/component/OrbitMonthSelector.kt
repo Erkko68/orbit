@@ -10,7 +10,10 @@ import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.ic_chevron_left
 import orbit.shared.generated.resources.ic_chevron_right
 
-/** A month's [title] with the buttons to the month before and after: the head of [OrbitMonth], and alone where no day is picked. */
+/**
+ * A month's [title] with the buttons to the month before and after: the head of [OrbitMonth], and alone where no day is
+ * picked. With a [todayLabel] it also offers the way back to today.
+ */
 @Composable
 fun OrbitMonthSelector(
     title: String,
@@ -19,9 +22,12 @@ fun OrbitMonthSelector(
     nextLabel: String,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    todayLabel: String? = null,
+    onToday: () -> Unit = {},
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        todayLabel?.let { OrbitTextButton(it, onToday) }
         OrbitIconButton(Res.drawable.ic_chevron_left, previousLabel, onPrevious)
         OrbitIconButton(Res.drawable.ic_chevron_right, nextLabel, onNext)
     }

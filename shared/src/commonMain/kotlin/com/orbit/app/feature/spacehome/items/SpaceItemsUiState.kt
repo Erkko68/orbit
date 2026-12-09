@@ -4,6 +4,14 @@ import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import com.orbit.app.domain.model.endOfWeek
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.calendar_overdue
+import orbit.shared.generated.resources.item_due_today
+import orbit.shared.generated.resources.items_due_later
+import orbit.shared.generated.resources.items_due_no_date
+import orbit.shared.generated.resources.items_due_this_week
+import org.jetbrains.compose.resources.StringResource
 
 data class SpaceItemsUiState(
     val filters: ItemFiltersUiState = ItemFiltersUiState(),
@@ -27,6 +35,14 @@ data class SpaceItemsUiState(
     val showingDone: Boolean = false,
 ) {
     val todo: List<SpaceItem> get() = items.filterNot { it.done }
+
+    /** What is to do, by when it is due, soonest first; a group with nothing in it is left out. */
+    val todoGroups: List<TodoGroup>
+        get() {
+            val byWhen = todo.sortedWith(compareBy<SpaceItem, LocalDate?>(nullsLast()) { it.dueDate }.thenBy(nullsFirst()) { it.dueTime })
+                .groupBy { it.dueWhen(today) }
+            return DueWhen.entries.mapNotNull { due -> byWhen[due]?.let { TodoGroup(due, it) } }
+        }
     val done: List<SpaceItem> get() = items.filter { it.done }
 
     val showNothingToDo: Boolean
@@ -40,7 +56,7 @@ data class SpaceItem(
     val id: String,
     val title: String,
     val done: Boolean = false,
-    /** The first line of its description. */
+    /** The first line of its description, which plan review shows. */
     val summary: String? = null,
     /** Who has it: its assignees, or everyone when it is anyone's. */
     val faces: List<ItemFace> = emptyList(),
@@ -63,3 +79,22 @@ data class SpaceItem(
 
 /** How far along a list is. */
 data class SpaceItemChecklist(val done: Int, val total: Int)
+
+/** When something to do is due, as Tasks groups it. */
+enum class DueWhen(val label: StringResource) {
+    OVERDUE(Res.string.calendar_overdue),
+    TODAY(Res.string.item_due_today),
+    THIS_WEEK(Res.string.items_due_this_week),
+    LATER(Res.string.items_due_later),
+    NO_DATE(Res.string.items_due_no_date),
+}
+
+data class TodoGroup(val due: DueWhen, val items: List<SpaceItem>)
+
+private fun SpaceItem.dueWhen(today: LocalDate?): DueWhen = when {
+    dueDate == null || today == null -> DueWhen.NO_DATE
+    dueDate < today -> DueWhen.OVERDUE
+    dueDate == today -> DueWhen.TODAY
+    dueDate <= endOfWeek(today) -> DueWhen.THIS_WEEK
+    else -> DueWhen.LATER
+}

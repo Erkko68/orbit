@@ -6,8 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitAddButton
-import com.orbit.app.core.designsystem.component.OrbitAddMenu
-import com.orbit.app.core.designsystem.component.OrbitAddMenuAction
 import com.orbit.app.core.designsystem.component.OrbitAvatarButton
 import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitHero
@@ -31,19 +29,17 @@ import com.orbit.app.feature.spacehome.quickadd.QuickAddSheet
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
-import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.expense_add
-import orbit.shared.generated.resources.quick_add
 import orbit.shared.generated.resources.ic_sparkle
-import orbit.shared.generated.resources.ic_edit
-import orbit.shared.generated.resources.ic_task
 import orbit.shared.generated.resources.ic_tune
-import orbit.shared.generated.resources.space_assistant
+import orbit.shared.generated.resources.expense_scan_receipt
+import orbit.shared.generated.resources.ic_receipt
+import orbit.shared.generated.resources.space_add_on_day
+import orbit.shared.generated.resources.space_ask_assistant
 import orbit.shared.generated.resources.space_back
 import orbit.shared.generated.resources.space_headline_clear
 import orbit.shared.generated.resources.space_headline_due
 import orbit.shared.generated.resources.space_headline_empty
-import orbit.shared.generated.resources.space_new_item
 import orbit.shared.generated.resources.space_new_task
 import orbit.shared.generated.resources.space_settings
 import org.jetbrains.compose.resources.pluralStringResource
@@ -55,9 +51,11 @@ import org.koin.core.parameter.parametersOf
  * A space (ADR 0005), painted in its colour: its name in the top bar, which opens the list of spaces through [onBack],
  * and its destinations in the bottom bar. Beside the name the members' faces and a settings button open the space's
  * settings through [onOpenSettings]. Calendar says where the user stands, with the month or the agenda under it. Tasks has the items, and
- * Expenses has the ledger. The components load themselves. The add button opens an expense on Expenses; elsewhere it opens a menu: a new item
- * by hand, which starts on the day picked in Calendar's month, quick add (#93), whose proposals open through
- * [onQuickAdded], or the assistant through [onOpenAssistant]. The account avatar calls [onOpenAccount].
+ * Expenses has the ledger. The components load themselves. The add button says what it adds and adds it in one tap: a
+ * new expense on Expenses, a new item elsewhere, which starts on the day picked in Calendar's month. Its small button
+ * is the other way in: a receipt on Expenses through [onScanReceipt], and elsewhere quick add (#93), whose proposals
+ * open through [onQuickAdded], with the assistant under it through [onOpenAssistant]. The account avatar calls
+ * [onOpenAccount].
  */
 @Composable
 fun SpaceHomeScreen(
@@ -70,6 +68,7 @@ fun SpaceHomeScreen(
     onOpenSettings: () -> Unit,
     onOpenExpense: (String) -> Unit = {},
     onNewExpense: () -> Unit = {},
+    onScanReceipt: () -> Unit = {},
     onQuickAdded: (QuickAddResult) -> Unit = {},
     viewModel: SpaceHomeViewModel = koinViewModel { parametersOf(spaceId) },
 ) {
@@ -104,38 +103,23 @@ fun SpaceHomeScreen(
             )
         },
         floatingActionButton = {
-            if (state.offersAssistant) {
-                OrbitAddMenu(
-                    expanded = state.addMenuOpen,
-                    onExpandedChange = { open -> if (open) viewModel.openAddMenu() else viewModel.closeAddMenu() },
-                    contentDescription = stringResource(Res.string.space_new_item),
-                    closeDescription = stringResource(Res.string.close),
-                    actions = listOf(
-                        OrbitAddMenuAction(
-                            label = stringResource(Res.string.space_new_task),
-                            icon = Res.drawable.ic_task,
-                            onClick = { onNewItem(state.newItemDay) },
-                        ),
-                        OrbitAddMenuAction(
-                            label = stringResource(Res.string.quick_add),
-                            icon = Res.drawable.ic_edit,
-                            enabled = state.assistantUnavailable == null,
-                            supportingText = state.assistantUnavailable?.let { stringResource(it) },
-                            onClick = viewModel::openQuickAdd,
-                        ),
-                        OrbitAddMenuAction(
-                            label = stringResource(Res.string.space_assistant),
-                            icon = Res.drawable.ic_sparkle,
-                            enabled = state.assistantUnavailable == null,
-                            supportingText = state.assistantUnavailable?.let { stringResource(it) },
-                            onClick = onOpenAssistant,
-                        ),
-                    ),
+            if (state.canAddItem) {
+                OrbitAddButton(
+                    label = state.newItemDay?.let { stringResource(Res.string.space_add_on_day, dateLabel(it)) }
+                        ?: stringResource(Res.string.space_new_task),
+                    onClick = { onNewItem(state.newItemDay) },
+                    secondaryIcon = Res.drawable.ic_sparkle.takeIf { state.offersAssistant },
+                    secondaryDescription = stringResource(Res.string.space_ask_assistant),
+                    onSecondary = viewModel::openQuickAdd,
                 )
-            } else if (state.canAddItem) {
-                OrbitAddButton(stringResource(Res.string.space_new_task), { onNewItem(state.newItemDay) })
             } else if (state.canAddExpense) {
-                OrbitAddButton(stringResource(Res.string.expense_add), onNewExpense)
+                OrbitAddButton(
+                    label = stringResource(Res.string.expense_add),
+                    onClick = onNewExpense,
+                    secondaryIcon = Res.drawable.ic_receipt.takeIf { state.offersScan },
+                    secondaryDescription = stringResource(Res.string.expense_scan_receipt),
+                    onSecondary = onScanReceipt,
+                )
             }
         },
         scrollable = true,
@@ -174,6 +158,8 @@ fun SpaceHomeScreen(
             onDismiss = viewModel::closeQuickAdd,
             onAddByHand = { viewModel.closeQuickAdd(); onNewItem(state.newItemDay) },
             onResult = { result -> viewModel.closeQuickAdd(); onQuickAdded(result) },
+            onOpenAssistant = { viewModel.closeQuickAdd(); onOpenAssistant() },
+            assistantUnavailable = state.assistantUnavailable?.let { stringResource(it) },
         )
     }
 }
