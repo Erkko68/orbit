@@ -74,7 +74,7 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 
 **Scanning a receipt (#78, #98, [ADR 0024](../adr/0024-receipt-lines-read-on-the-phone.md)).** A new expense can start from a photo: a "Scan receipt" row above the amount opens a sheet with the camera and the gallery. An edit, a planned cost and a phone that cannot read text have no row.
 
-- Text is recognised on the phone (`ReceiptTextRecognizer`): ML Kit on Android, Vision on iOS (#334). The image never leaves the phone, and there is no network call and no assistant quota.
+- Text is recognised on the phone (`ReceiptTextRecognizer`): ML Kit on Android, Vision on iOS. The image never leaves the phone, and there is no network call and no assistant quota.
 - The recogniser returns each line with its bounding box and angle. `readReceipt` (`domain/usecase/ReadReceipt.kt`) rebuilds the printed rows from the boxes, because a names column and a prices column come back as separate blocks. On a tilted photo the lines are turned back by their median angle first, so a row stays a row. Rules then read the receipt, in Spanish, Catalan and English:
   - The **merchant** is the first of the top five rows with more letters than digits.
   - The **total** is the largest row with a total word, never a subtotal, change or paid row.

@@ -7,7 +7,7 @@ import kotlin.jvm.JvmInline
 @JvmInline
 value class ReceiptImage(val uri: String)
 
-/** Text recognition on the phone: ML Kit on Android, Vision on iOS (#334). The image never leaves the device. */
+/** Text recognition on the phone: ML Kit on Android, Vision on iOS. The image never leaves the device. */
 interface ReceiptTextRecognizer {
     /** The platform can read text from a photo. Where it cannot, the form does not offer to scan. */
     fun isAvailable(): Boolean

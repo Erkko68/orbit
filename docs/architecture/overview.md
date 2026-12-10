@@ -188,7 +188,7 @@ The write shows on Ana's screen at once from the cache, works offline, and reach
 | Dictation | The platform speech recogniser, and its permission | The platform speech recogniser (`IosDictation`), and its permission |
 | Device language | `Locale.getDefault()` | `NSLocale.currentLocale` |
 | Connectivity | `ConnectivityManager` default network callback (`AndroidConnectivity`) | `NWPathMonitor` (`IosConnectivity`) |
-| Receipt photo | The system camera (`TakePicture`) and photo picker (`PickVisualMedia`): no camera permission, because the user takes or chooses the photo. It is written to the cache through the exports `FileProvider` and deleted once read (`rememberReceiptImagePicker`) | Not yet (#334): `isAvailable()` is false and the form does not offer it |
-| Receipt text recognition | ML Kit Text Recognition with the model bundled in the app (`AndroidReceiptTextRecognizer`) | Vision, in #334 |
+| Receipt photo | The system camera (`TakePicture`) and photo picker (`PickVisualMedia`): no camera permission, because the user takes or chooses the photo. It is written to the cache through the exports `FileProvider` and deleted once read (`rememberReceiptImagePicker`) | `UIImagePickerController` for the camera (asks once, `NSCameraUsageDescription`) and `PHPickerViewController` for the library (no permission). The photo is written upright to the temporary folder and deleted once read. The simulator has no camera, so only the library works there |
+| Receipt text recognition | ML Kit Text Recognition with the model bundled in the app (`AndroidReceiptTextRecognizer`) | Vision's `VNRecognizeTextRequest`, accurate, on the phone (`IosReceiptTextRecognizer`). It reads nothing in the standalone simulator the tests run in, so the iOS test covers only how its lines are converted |
 
 iOS is built and tested on the simulator only; see the README for why.
