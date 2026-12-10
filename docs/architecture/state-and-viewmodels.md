@@ -119,13 +119,23 @@ In a list, wrap each component in `key(id) { … }`.
 
 A form that edits one entity through several sheets, such as the item screen (schedule, reminders, who has it, checklist, effort), keeps **one** screen ViewModel. It loads the entity, knows its three modes (a new one kept in a draft, a proposal edited in the plan, a written one saved with the repository), writes through `attempt` and holds the `failed` and `submitting` flags.
 
-An editor is not a ViewModel. Its state and its transitions are a plain immutable class in `feature/<name>/<editor>/` (`feature/item/schedule/ScheduleDraft.kt`):
+An editor is not a ViewModel. Its state and its transitions are a plain immutable class in `feature/<name>/<editor>/` (`feature/item/schedule/ScheduleDraft.kt`, `feature/item/assignment/AssignmentDraft.kt`):
 
 - The draft holds what the editor shows: its open or page flags, the typed values and the derived values (`canSave`) as properties. Its transitions are functions that return a new copy (`draft.withTime(9, 0)`), and it converts to and from the module (`ScheduleDraft.of(schedule, recurrence, today)`, `ReminderDraft.toReminder()`).
 - It has no coroutines, no repository and no Compose, so it is tested on its own (`ScheduleDraftTest`), without a ViewModel.
 - The `UiState` holds the draft as a field, `null` while its sheet is closed. The ViewModel function for an action is one line, `fun onScheduleTimePicked(hour: Int, minute: Int) = updateSchedule { it.withTime(hour, minute) }`, and the screen still calls one function per action.
 
 The editors edit one entity, and the parts of a new entity live in its draft until Create, so a ViewModel each would split what has to be saved together. This follows the Android guidance on [state holders](https://developer.android.com/topic/architecture/ui-layer/stateholders): business logic and repository writes in the screen-level ViewModel, UI logic in plain state holders.
+
+### Confirming and cancelling task details
+
+The Who/rotation, When/recurrence, Reminder, Effort and checklist entry editors change a draft. Save confirms it and closes only after success; X, outside tap, downward swipe and system Back cancel the unconfirmed draft. Reopening starts from the last confirmed value. Who uses AssignmentDraft; task rows continue to show confirmed assignments while its sheet previews the draft.
+
+For a new item, editor Save changes only the form's draft modules; Create is the first repository write. A proposal keeps the same boundary: editor Save updates the form and Done returns it to the plan, without creating an item. A written item's Save writes through submit, retaining the editor and its values on failure. The submitting flag blocks duplicate Save, editor changes and dismissal until the write finishes. Explicit Remove stays a separate action; a failed removal retains its editor too.
+
+Task sheets use OrbitSheet.confirmText for one Save at the end and dismissEnabled = !state.submitting. The ViewModel also guards dismissal, so the draft is protected independently of the UI. Only task editors opt into handleSystemBack; other sheets retain their existing system Back behaviour. Android system Back uses the stable activity-compose handler through the platform-specific OrbitBackHandler; iOS has no system Back button and keeps native sheet dismissal. On a nested date/time/recurrence or reminder-add page, the header Back (and Android system Back) returns to its parent without confirming the editor. X/outside/swipe cancels the entire editor.
+
+Cost stays on the expense form: Save plans a cost, and Back cancels its form. Payer/split/date choices only edit that cost form and may return immediately from their picker; they do not confirm the whole cost or create a ledger entry. A new task receives its cost only after Save and persists it on Create. Checklist entry Save edits that one entry; the inline Add action remains separate and allows further entries.
 
 ## Things that happen once
 

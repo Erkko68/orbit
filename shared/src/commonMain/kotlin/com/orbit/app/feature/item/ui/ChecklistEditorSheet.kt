@@ -5,7 +5,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import com.orbit.app.core.designsystem.component.OrbitButton
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitTextButton
@@ -29,7 +28,12 @@ internal fun ChecklistEditorSheet(editor: EntryDraft, state: ItemUiState, viewMo
     OrbitSheet(
         title = stringResource(Res.string.checklist_edit_title),
         closeDescription = stringResource(Res.string.close),
+        dismissEnabled = !state.submitting,
+        handleSystemBack = true,
         onDismiss = viewModel::dismissChecklistEditor,
+        confirmText = stringResource(Res.string.schedule_save),
+        onConfirm = viewModel::saveChecklistEntry,
+        confirmEnabled = state.canSaveChecklist,
     ) {
         OrbitTextField(
             value = editor.text,
@@ -49,12 +53,6 @@ internal fun ChecklistEditorSheet(editor: EntryDraft, state: ItemUiState, viewMo
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         if (state.failed) OrbitErrorText(stringResource(Res.string.item_action_failed))
-        OrbitButton(
-            text = stringResource(Res.string.schedule_save),
-            onClick = viewModel::saveChecklistEntry,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = state.canSaveChecklist,
-        )
         OrbitTextButton(
             text = stringResource(Res.string.checklist_remove_entry),
             onClick = viewModel::removeChecklistEntry,

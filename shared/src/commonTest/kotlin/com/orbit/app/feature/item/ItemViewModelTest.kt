@@ -226,7 +226,9 @@ class ItemViewModelTest {
         val model = proposal(plan)
 
         model.onTitleChange("Take the bins out")
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         model.create()
 
         val edited = plan.review.value!!.proposals.single()
@@ -237,7 +239,18 @@ class ItemViewModelTest {
     }
 
     private fun TestScope.quickAdded(plan: PlanDraft, repository: ItemRepository = items) =
-        track(ItemViewModel("space-1", "", "proposal-0", repository, spaces, auth, plan, quickAdd = true)).also { model ->
+        track(
+            ItemViewModel(
+                "space-1",
+                "",
+                "proposal-0",
+                repository,
+                spaces,
+                auth,
+                plan,
+                quickAdd = true
+            )
+        ).also { model ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         }
 
@@ -348,7 +361,9 @@ class ItemViewModelTest {
         val viewModel = track(ItemViewModel(spaceId, itemId, "", items, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
 
         val updated = items.observeItems(spaceId).first().first { it.id == itemId }
         assertEquals(Assignment.Anyone, updated.modules.assignment)
@@ -368,7 +383,9 @@ class ItemViewModelTest {
         val viewModel = track(ItemViewModel(spaceId, itemId, "", items, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
 
         val updated = items.observeItems(spaceId).first().first { it.id == itemId }
         assertNull(updated.modules.assignment)
@@ -416,7 +433,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         assertFalse(viewModel.uiState.value.failed)
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertTrue(viewModel.uiState.value.failed)
     }
 
@@ -427,7 +446,9 @@ class ItemViewModelTest {
         val state = viewModel.uiState.first { !it.loading }
         assertTrue(state.notFound)
         assertFalse(state.loadFailed)
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         viewModel.removeSchedule()
         assertTrue(controlled.writes.isEmpty())
     }
@@ -440,7 +461,9 @@ class ItemViewModelTest {
         val viewModel = track(ItemViewModel("space-1", "item-1", "", controlled, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         assertTrue(viewModel.uiState.value.loading)
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertTrue(controlled.writes.isEmpty())
     }
 
@@ -471,7 +494,9 @@ class ItemViewModelTest {
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Write denied") } }
         val viewModel = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertTrue(viewModel.uiState.value.failed)
         assertFalse(viewModel.uiState.value.submitting)
         assertEquals(1, viewModel.uiState.value.modules.size)
@@ -484,10 +509,14 @@ class ItemViewModelTest {
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Write denied") } }
         val viewModel = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertTrue(viewModel.uiState.value.failed)
         controlled.beforeWrite = {}
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertFalse(viewModel.uiState.value.failed)
         assertEquals(ModuleType.ASSIGNMENT, viewModel.uiState.value.modules.single().type)
     }
@@ -532,7 +561,9 @@ class ItemViewModelTest {
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { throw CancellationException() } }
         val viewModel = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.openMemberPicker()
         viewModel.toggleAnyone()
+        viewModel.saveAssignment()
         assertFalse(viewModel.uiState.value.failed)
         assertFalse(viewModel.uiState.value.submitting)
         assertTrue(viewModel.uiState.value.modules.isEmpty())
@@ -688,7 +719,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         val updated = model.uiState.first { it.assignment == Assignment.Anyone }
         assertEquals(Assignment.Anyone, updated.assignment)
         assertEquals(Assignment.Anyone, items.observeItems("space-1").first().single { it.id == id }.modules.assignment)
@@ -716,7 +749,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
 
+        model.openMemberPicker()
         model.toggleAssignee("stranger@orbit.app")
+        model.saveAssignment()
         assertTrue(controlled.writes.isEmpty())
     }
 
@@ -728,7 +763,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         val state = model.uiState.first { it.failed }
         assertTrue(state.failed)
         assertFalse(state.submitting)
@@ -743,7 +780,9 @@ class ItemViewModelTest {
         model.uiState.first { !it.loading }
 
         model.openMemberPicker()
+        model.openMemberPicker()
         model.toggleAssignee("mika@orbit.app")
+        model.saveAssignment()
         val state = model.uiState.first { it.failed }
         assertTrue(state.failed)
         assertFalse(state.submitting)
@@ -795,10 +834,7 @@ class ItemViewModelTest {
 
         viewModel.toggleChecklistEntry("milk")
         viewModel.toggleChecklistEntry("bread")
-        viewModel.toggleAssignee("mika@orbit.app")
-        viewModel.toggleAssignee("ana@orbit.app")
-
-        assertEquals(listOf("checkEntry", "checkEntry", "set:ASSIGNMENT", "set:ASSIGNMENT"), controlled.writes)
+        assertEquals(listOf("checkEntry", "checkEntry"), controlled.writes)
         assertFalse(viewModel.uiState.value.submitting)
         gate.complete(Unit)
     }
@@ -856,7 +892,10 @@ class ItemViewModelTest {
 
         model.editChecklistEntry(added.id)
         model.removeChecklistEntry()
-        assertEquals(listOf(ChecklistEntry("first", "Milk")), model.uiState.value.modules.filterIsInstance<Checklist>().single().entries)
+        assertEquals(
+            listOf(ChecklistEntry("first", "Milk")),
+            model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
+        )
     }
 
     @Test
@@ -899,30 +938,10 @@ class ItemViewModelTest {
         assertTrue(model.uiState.value.failed)
         assertEquals("first", model.uiState.value.checklistDraft.editing?.entryId)
         assertEquals(listOf("updateEntry", "removeEntry"), controlled.writes)
-        assertEquals(listOf(ChecklistEntry("first", "Milk")), model.uiState.value.modules.filterIsInstance<Checklist>().single().entries)
-    }
-
-    @Test
-    fun severalMembersCanHaveTheItemAndThePickerStaysOpen() = runTest {
-        val id = createItem(ItemModules(assignment = Assignment.Anyone))
-        val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
-        model.uiState.first { it.members.isNotEmpty() }
-
-        model.openMemberPicker()
-        model.toggleAssignee("mika@orbit.app")
-        model.toggleAssignee("ana@orbit.app")
-
-        val both = model.uiState.first { it.assigneeIds.size == 2 }
-        assertEquals(setOf("mika@orbit.app", "ana@orbit.app"), both.assigneeIds)
-        assertTrue(both.pickingMember)
-        assertFalse(both.isAnyones)
-
-        model.toggleAssignee("ana@orbit.app")
-        assertEquals(setOf("mika@orbit.app"), model.uiState.first { it.assigneeIds.size == 1 }.assigneeIds)
-
-        model.toggleAssignee("mika@orbit.app")
-        assertNull(model.uiState.first { it.assignment == null }.assignment)
+        assertEquals(
+            listOf(ChecklistEntry("first", "Milk")),
+            model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
+        )
     }
 
     @Test
@@ -932,10 +951,14 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { it.assignment != null }
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         assertTrue(model.uiState.first { it.isAnyones }.assigneeIds.isEmpty())
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         assertNull(model.uiState.first { it.assignment == null }.assignment)
     }
 
@@ -981,7 +1004,9 @@ class ItemViewModelTest {
         assertTrue(state.canEdit)
         assertFalse(state.canCreate)
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         model.onNewEntryChange("Milk")
         model.addNewEntry()
         model.editSchedule()
@@ -1005,7 +1030,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.onTitleChange(" Groceries ")
         model.onDescriptionChange("From the market")
+        model.openMemberPicker()
         model.toggleAssignee("mika@orbit.app")
+        model.saveAssignment()
         model.onNewEntryChange("Milk")
         model.addNewEntry()
         model.onNewEntryChange("Bread")
@@ -1020,7 +1047,9 @@ class ItemViewModelTest {
         assertEquals("Groceries", saved.title)
         assertEquals("From the market", saved.description)
         assertEquals(setOf("mika@orbit.app"), saved.modules.assignment?.assigneeIds)
-        assertEquals(listOf("Milk" to true, "Bread" to false), saved.modules.checklist?.entries?.map { it.text to it.checked })
+        assertEquals(
+            listOf("Milk" to true, "Bread" to false),
+            saved.modules.checklist?.entries?.map { it.text to it.checked })
     }
 
     @Test
@@ -1066,7 +1095,9 @@ class ItemViewModelTest {
         val model = track(ItemViewModel("space-1", "", "", failing, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.onTitleChange("Groceries")
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
 
         model.create()
 
@@ -1101,7 +1132,9 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { it.schedule != null }
 
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         assertFalse(model.uiState.value.askNotifications)
 
         model.openReminder()
@@ -1115,7 +1148,12 @@ class ItemViewModelTest {
 
     @Test
     fun aMomentOnTheWheelsJoinsTheListAndLeavesThePage() = runTest {
-        val id = createItem(ItemModules(schedule = Schedule(LocalDate(2026, 10, 26)), reminder = Reminder(listOf(10.minutes))))
+        val id = createItem(
+            ItemModules(
+                schedule = Schedule(LocalDate(2026, 10, 26)),
+                reminder = Reminder(listOf(10.minutes))
+            )
+        )
         val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { it.reminder != null }
@@ -1147,7 +1185,10 @@ class ItemViewModelTest {
     @Test
     fun removingEveryMomentTakesTheReminderOff() = runTest {
         val id = createItem(
-            ItemModules(schedule = Schedule(LocalDate(2026, 10, 26)), reminder = Reminder(listOf(Duration.ZERO, 10.minutes))),
+            ItemModules(
+                schedule = Schedule(LocalDate(2026, 10, 26)),
+                reminder = Reminder(listOf(Duration.ZERO, 10.minutes))
+            ),
         )
         val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -1181,7 +1222,10 @@ class ItemViewModelTest {
         model.saveSchedule()
 
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules
-        assertEquals(Recurrence.Weeks(2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), LocalDate(2030, 1, 31)), saved.recurrence)
+        assertEquals(
+            Recurrence.Weeks(2, setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), LocalDate(2030, 1, 31)),
+            saved.recurrence
+        )
         assertEquals(saved.recurrence, model.uiState.value.recurrence)
     }
 
@@ -1216,7 +1260,12 @@ class ItemViewModelTest {
 
     @Test
     fun completingARecurringItemMovesItToItsNextDateAndKeepsItOpen() = runTest {
-        val id = createItem(ItemModules(schedule = Schedule(monday), recurrence = Recurrence.Weeks(1, setOf(DayOfWeek.MONDAY))))
+        val id = createItem(
+            ItemModules(
+                schedule = Schedule(monday),
+                recurrence = Recurrence.Weeks(1, setOf(DayOfWeek.MONDAY))
+            )
+        )
         val model = loadedModel(id)
 
         model.complete()
@@ -1285,13 +1334,22 @@ class ItemViewModelTest {
         model.complete()
         model.uiState.first { it.isDone }
         val expense = ledger.observeExpenses("space-1").first().single()
-        assertEquals(listOf("Detergent", "ana@orbit.app", planned.split, id), listOf(expense.title, expense.paidBy, expense.split, expense.itemId))
+        assertEquals(
+            listOf("Detergent", "ana@orbit.app", planned.split, id),
+            listOf(expense.title, expense.paidBy, expense.split, expense.itemId)
+        )
     }
 
     @Test
     fun eachOccurrenceOfARecurringItemIsChargedAgain() = runTest {
         val today = kotlin.time.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
-        val (id, model) = costModel(ItemModules(schedule = Schedule(today), recurrence = Recurrence.Days(1), cost = planned))
+        val (id, model) = costModel(
+            ItemModules(
+                schedule = Schedule(today),
+                recurrence = Recurrence.Days(1),
+                cost = planned
+            )
+        )
         model.complete()
         model.uiState.first { it.schedule?.date != today }
         model.complete()
@@ -1400,7 +1458,9 @@ class ItemViewModelTest {
 
         model.onTitleChange("Mine now")
         model.saveDrafts()
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
         model.editSchedule()
         model.complete()
         val stored = items.observeItems("space-1").first().single { it.id == id }
@@ -1454,11 +1514,19 @@ class ItemViewModelTest {
         assertFalse(state.canPlanCost)
         assertEquals(listOf("mika@orbit.app"), state.pickableFaces.map { it.id })
 
+        model.openMemberPicker()
         model.toggleAssignee("ana@orbit.app")
+        model.saveAssignment()
+        model.openMemberPicker()
         model.toggleAnyone()
+        model.saveAssignment()
+        model.openMemberPicker()
         model.toggleRotation()
+        model.saveAssignment()
         assertNull(model.uiState.value.assignment)
+        model.openMemberPicker()
         model.toggleAssignee("mika@orbit.app")
+        model.saveAssignment()
         assertEquals(Assignment.ToMembers(setOf("mika@orbit.app")), model.uiState.value.assignment)
     }
 
@@ -1526,7 +1594,17 @@ class ItemViewModelTest {
             createdAt = Instant.fromEpochMilliseconds(0),
             modules = ItemModules(checklist = Checklist(emptyList())),
         )
-        val model = track(ItemViewModel("space-1", "item-1", "", FailingItemRepository(items = listOf(item)), spaces, auth, PlanDraft()))
+        val model = track(
+            ItemViewModel(
+                "space-1",
+                "item-1",
+                "",
+                FailingItemRepository(items = listOf(item)),
+                spaces,
+                auth,
+                PlanDraft()
+            )
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
 
@@ -1656,7 +1734,9 @@ class ItemViewModelTest {
 
         assertTrue(state.assigneeFaces.isEmpty())
         assertEquals(2, state.copy(modules = listOf(Assignment.Anyone)).assigneeFaces.size)
-        assertEquals(listOf("mika"), state.copy(modules = listOf(Assignment.ToMembers(setOf("mika")))).assigneeFaces.map { it.id })
+        assertEquals(
+            listOf("mika"),
+            state.copy(modules = listOf(Assignment.ToMembers(setOf("mika")))).assigneeFaces.map { it.id })
     }
 
     @Test
@@ -1739,7 +1819,12 @@ class ItemViewModelTest {
     private suspend fun storedStatus(id: String) = items.observeItems("space-1").first().single { it.id == id }.status
 
     private fun TestScope.listModel(vararg entries: ChecklistEntry): Pair<String, ItemViewModel> {
-        val id = runBlocking { items.create("space-1", NewItem("Groceries", modules = ItemModules(checklist = Checklist(entries.toList())))) }
+        val id = runBlocking {
+            items.create(
+                "space-1",
+                NewItem("Groceries", modules = ItemModules(checklist = Checklist(entries.toList())))
+            )
+        }
         val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         return id to model
@@ -1806,7 +1891,9 @@ class ItemViewModelTest {
     fun takingTurnsStartsOnEveryoneWithTheFirstMemberHavingTheTurn() = runTest {
         val (model, id) = rotationModel()
 
+        model.openMemberPicker()
         model.toggleRotation()
+        model.saveAssignment()
 
         assertEquals(Assignment.Rotation(listOf("ana@orbit.app", "mika@orbit.app"), "ana@orbit.app"), assignmentOf(id))
         assertTrue(model.uiState.value.isRotating)
@@ -1816,7 +1903,9 @@ class ItemViewModelTest {
     fun takingTurnsKeepsTheMemberWhoHasItAtTheFront() = runTest {
         val (model, id) = rotationModel(ItemModules(assignment = Assignment.ToMembers(setOf("mika@orbit.app"))))
 
+        model.openMemberPicker()
         model.toggleRotation()
+        model.saveAssignment()
 
         assertEquals(Assignment.Rotation(listOf("mika@orbit.app", "ana@orbit.app"), "mika@orbit.app"), assignmentOf(id))
     }
@@ -1826,7 +1915,9 @@ class ItemViewModelTest {
         val order = listOf("ana@orbit.app", "mika@orbit.app")
         val (model, id) = rotationModel(ItemModules(assignment = Assignment.Rotation(order, "mika@orbit.app")))
 
+        model.openMemberPicker()
         model.toggleRotation()
+        model.saveAssignment()
 
         assertEquals(Assignment.ToMembers(setOf("mika@orbit.app")), assignmentOf(id))
         assertFalse(model.uiState.value.isRotating)
@@ -1837,7 +1928,9 @@ class ItemViewModelTest {
         val alone = FakeSpaceRepository.withMembers("ana@orbit.app" to Role.OWNER)
         val (model, id) = rotationModel(space = alone)
 
+        model.openMemberPicker()
         model.toggleRotation()
+        model.saveAssignment()
 
         assertNull(assignmentOf(id))
     }
@@ -1847,39 +1940,76 @@ class ItemViewModelTest {
         val order = listOf("ana@orbit.app", "mika@orbit.app")
         val (model, id) = rotationModel(ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")))
 
+        model.openMemberPicker()
         model.giveTurn("mika@orbit.app")
+        model.saveAssignment()
         assertEquals(Assignment.Rotation(order, "mika@orbit.app"), assignmentOf(id))
 
+        model.openMemberPicker()
         model.giveTurn("zoe@orbit.app")
+        model.saveAssignment()
         assertEquals(Assignment.Rotation(order, "mika@orbit.app"), assignmentOf(id))
     }
 
     @Test
     fun aMemberMovesEarlierOrLaterInTheOrderButNotPastItsEnds() = runTest {
-        val team = FakeSpaceRepository.withMembers("ana@orbit.app" to Role.OWNER, "mika@orbit.app" to Role.MEMBER, "cy@orbit.app" to Role.MEMBER)
+        val team = FakeSpaceRepository.withMembers(
+            "ana@orbit.app" to Role.OWNER,
+            "mika@orbit.app" to Role.MEMBER,
+            "cy@orbit.app" to Role.MEMBER
+        )
         val order = listOf("ana@orbit.app", "mika@orbit.app", "cy@orbit.app")
-        val (model, id) = rotationModel(ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")), space = team)
+        val (model, id) = rotationModel(
+            ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")),
+            space = team
+        )
 
+        model.openMemberPicker()
         model.moveInRotation("cy@orbit.app", later = false)
-        assertEquals(listOf("ana@orbit.app", "cy@orbit.app", "mika@orbit.app"), (assignmentOf(id) as Assignment.Rotation).order)
+        model.saveAssignment()
+        assertEquals(
+            listOf("ana@orbit.app", "cy@orbit.app", "mika@orbit.app"),
+            (assignmentOf(id) as Assignment.Rotation).order
+        )
 
+        model.openMemberPicker()
         model.moveInRotation("ana@orbit.app", later = false)
+        model.saveAssignment()
+        model.openMemberPicker()
         model.moveInRotation("mika@orbit.app", later = true)
-        assertEquals(listOf("ana@orbit.app", "cy@orbit.app", "mika@orbit.app"), (assignmentOf(id) as Assignment.Rotation).order)
+        model.saveAssignment()
+        assertEquals(
+            listOf("ana@orbit.app", "cy@orbit.app", "mika@orbit.app"),
+            (assignmentOf(id) as Assignment.Rotation).order
+        )
 
+        model.openMemberPicker()
         model.moveInRotation("ana@orbit.app", later = true)
-        assertEquals(listOf("cy@orbit.app", "ana@orbit.app", "mika@orbit.app"), (assignmentOf(id) as Assignment.Rotation).order)
+        model.saveAssignment()
+        assertEquals(
+            listOf("cy@orbit.app", "ana@orbit.app", "mika@orbit.app"),
+            (assignmentOf(id) as Assignment.Rotation).order
+        )
         assertEquals("ana@orbit.app", (assignmentOf(id) as Assignment.Rotation).current)
     }
 
     @Test
     fun aMemberTheOrderDoesNotHaveIsAddedAtTheEnd() = runTest {
-        val team = FakeSpaceRepository.withMembers("ana@orbit.app" to Role.OWNER, "mika@orbit.app" to Role.MEMBER, "cy@orbit.app" to Role.MEMBER)
+        val team = FakeSpaceRepository.withMembers(
+            "ana@orbit.app" to Role.OWNER,
+            "mika@orbit.app" to Role.MEMBER,
+            "cy@orbit.app" to Role.MEMBER
+        )
         val order = listOf("ana@orbit.app", "mika@orbit.app")
-        val (model, id) = rotationModel(ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")), space = team)
+        val (model, id) = rotationModel(
+            ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")),
+            space = team
+        )
         assertEquals(listOf("cy@orbit.app"), model.uiState.value.outsideRotationFaces.map { it.id })
 
+        model.openMemberPicker()
         model.toggleAssignee("cy@orbit.app")
+        model.saveAssignment()
 
         assertEquals(order + "cy@orbit.app", (assignmentOf(id) as Assignment.Rotation).order)
         assertTrue(model.uiState.value.outsideRotationFaces.isEmpty())
@@ -1889,12 +2019,19 @@ class ItemViewModelTest {
     fun aFailedChangeOfTheRotationIsSaidAndLeavesTheOrderAsItWas() = runTest {
         val order = listOf("ana@orbit.app", "mika@orbit.app")
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Write denied") } }
-        val (model, id) = rotationModel(ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")), controlled)
+        val (model, id) = rotationModel(
+            ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")),
+            controlled
+        )
 
+        model.openMemberPicker()
         model.moveInRotation("mika@orbit.app", later = false)
+        model.saveAssignment()
         assertTrue(model.uiState.value.failed)
 
+        model.openMemberPicker()
         model.giveTurn("mika@orbit.app")
+        model.saveAssignment()
         assertTrue(model.uiState.value.failed)
         assertEquals(Assignment.Rotation(order, "ana@orbit.app"), assignmentOf(id))
     }

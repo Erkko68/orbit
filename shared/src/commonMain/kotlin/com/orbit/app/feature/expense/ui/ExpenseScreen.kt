@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.orbit.app.core.designsystem.component.OrbitBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +53,16 @@ fun ExpenseScreen(
     onCostPlanned: (String) -> Unit = {},
     sourceItemId: String = "",
     scan: Boolean = false,
-    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, sourceItemId, scan) },
+    viewModel: ExpenseViewModel = koinViewModel {
+        parametersOf(
+            spaceId,
+            expenseId,
+            itemId,
+            draftCost,
+            sourceItemId,
+            scan
+        )
+    },
     picker: @Composable () -> ReceiptImagePicker = { rememberReceiptImagePicker(viewModel::onReceiptPick) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -62,12 +72,15 @@ fun ExpenseScreen(
             onBack()
         }
     }
+    // A task cost is confirmed only by Save. Keep its draft visible until the pending write finishes.
+    val leave: () -> Unit = { if (!state.costSubmitting) onBack() }
+    OrbitBackHandler(enabled = state.costSubmitting) {}
     val form = !state.loading && !state.loadFailed && !state.missing
     OrbitScreen(
         verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md),
         topBar = {
             if (form) {
-                ExpenseHeader(state, viewModel, onBack)
+                ExpenseHeader(state, viewModel, leave)
             } else {
                 OrbitTopBar(
                     stringResource(
@@ -78,7 +91,7 @@ fun ExpenseScreen(
                         },
                     ),
                     navigationIcon = {
-                        OrbitIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.back), onBack)
+                        OrbitIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.back), leave)
                     },
                 )
             }
@@ -133,6 +146,7 @@ fun ExpenseScreen(
                 if (state.planning) Res.string.cost_remove_title else Res.string.expense_delete_title,
             ),
             closeDescription = stringResource(Res.string.close),
+            dismissEnabled = !state.costSubmitting,
             onDismiss = viewModel::dismissDelete,
             confirmText = stringResource(
                 if (state.planning) Res.string.member_remove_confirm else Res.string.item_delete,

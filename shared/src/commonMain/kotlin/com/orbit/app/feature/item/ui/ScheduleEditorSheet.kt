@@ -13,6 +13,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.orbit.app.core.dateLabel
 import com.orbit.app.core.designsystem.component.OrbitActionRow
@@ -90,7 +91,13 @@ private const val DURATION = "duration"
 
 private enum class ScheduleStep { FORM, DATE, TIME, REPEAT, CUSTOM_REPEAT }
 
-private class ScheduleRow(val title: String, val icon: DrawableResource, val shape: OrbitShape, val set: Boolean, val onClick: () -> Unit)
+private class ScheduleRow(
+    val title: String,
+    val icon: DrawableResource,
+    val shape: OrbitShape,
+    val set: Boolean,
+    val onClick: () -> Unit
+)
 
 /**
  * Edits an item's schedule in one sheet that changes in place: a due date with an optional time, or a window of dates,
@@ -116,7 +123,12 @@ internal fun ScheduleEditorSheet(editor: ScheduleDraft, state: ItemUiState, view
             },
         ),
         closeDescription = stringResource(Res.string.close),
+        dismissEnabled = !state.submitting,
+        handleSystemBack = true,
         onDismiss = viewModel::dismissScheduleEditor,
+        confirmText = if (step == ScheduleStep.FORM) stringResource(Res.string.schedule_save) else null,
+        onConfirm = viewModel::saveSchedule,
+        confirmEnabled = state.canSaveSchedule,
         backDescription = stringResource(Res.string.back),
         onBack = when (step) {
             ScheduleStep.FORM -> null
@@ -140,7 +152,10 @@ internal fun ScheduleEditorSheet(editor: ScheduleDraft, state: ItemUiState, view
 
 @Composable
 private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: ItemViewModel) {
-    Row(horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+    ) {
         OrbitFilterChip(
             label = stringResource(Res.string.schedule_due),
             selected = !editor.window,
@@ -186,7 +201,11 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
             onClick = viewModel::openRepeat,
         ),
     )
-    OrbitGroup<Any>(rows + DURATION, key = { (it as? ScheduleRow)?.shape ?: DURATION }, modifier = Modifier.fillMaxWidth()) { row ->
+    OrbitGroup<Any>(
+        rows + DURATION,
+        key = { (it as? ScheduleRow)?.shape ?: DURATION },
+        modifier = Modifier.fillMaxWidth()
+    ) { row ->
         if (row is ScheduleRow) {
             OrbitActionRow(
                 title = row.title,
@@ -206,12 +225,6 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
     if (state.failed) {
         OrbitErrorText(stringResource(Res.string.item_action_failed))
     }
-    OrbitButton(
-        text = stringResource(Res.string.schedule_save),
-        onClick = viewModel::saveSchedule,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = state.canSaveSchedule,
-    )
     if (state.schedule != null) {
         OrbitTextButton(
             text = stringResource(Res.string.schedule_remove),
@@ -226,7 +239,11 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
 @Composable
 private fun RepeatPresetsPage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     val custom = editor.isCustomRepeat
-    OrbitGroup<Any>(editor.repeatPresets.map { Preset(it) } + CUSTOM, key = { (it as? Preset)?.recurrence ?: it }, modifier = Modifier.fillMaxWidth()) { row ->
+    OrbitGroup<Any>(
+        editor.repeatPresets.map { Preset(it) } + CUSTOM,
+        key = { (it as? Preset)?.recurrence ?: it },
+        modifier = Modifier.fillMaxWidth()
+    ) { row ->
         if (row is Preset) {
             val picked = !custom && editor.recurrence == row.recurrence
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.pickRepeat(row.recurrence) }) {
@@ -341,26 +358,34 @@ private fun WeekdaysRow(editor: ScheduleDraft, viewModel: ItemViewModel) {
     }
 }
 
-/** How long it takes, as a row like the dates above it, with the wheels where those have their arrow. */
+/** The label has its own row so the duration wheels cannot squeeze it on narrow screens. */
 @Composable
 private fun DurationRow(editor: ScheduleDraft, viewModel: ItemViewModel) {
     OrbitGroupRow(Modifier.fillMaxWidth()) {
-        OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Flower) {
-            Icon(painterResource(Res.drawable.ic_clock), contentDescription = null, tint = Ink)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Flower) {
+                    Icon(painterResource(Res.drawable.ic_clock), contentDescription = null, tint = Ink)
+                }
+                Text(
+                    text = stringResource(Res.string.schedule_how_long),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            OrbitTimeWheel(
+                hours = editor.durationHours,
+                minutes = editor.durationMinutes,
+                onHoursChange = viewModel::onDurationHoursChange,
+                onMinutesChange = viewModel::onDurationMinutesChange,
+                hoursLabel = stringResource(Res.string.duration_unit_hours),
+                minutesLabel = stringResource(Res.string.duration_unit_minutes),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
-        Text(
-            text = stringResource(Res.string.schedule_how_long),
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        OrbitTimeWheel(
-            hours = editor.durationHours,
-            minutes = editor.durationMinutes,
-            onHoursChange = viewModel::onDurationHoursChange,
-            onMinutesChange = viewModel::onDurationMinutesChange,
-            hoursLabel = stringResource(Res.string.duration_unit_hours),
-            minutesLabel = stringResource(Res.string.duration_unit_minutes),
-        )
     }
 }
 

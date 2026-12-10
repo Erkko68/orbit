@@ -40,12 +40,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -84,14 +86,22 @@ fun OrbitTimeWheel(
     minutesLabel: String,
     modifier: Modifier = Modifier,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelMedium
+
+    // Keep unit labels whole when the device enlarges text, while preserving the normal minimum width.
+    fun labelWidth(label: String): Dp = with(density) {
+        maxOf(WheelWidth, measurer.measure(label, style = labelStyle).size.width.toDp())
+    }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
-        Wheel(hours, hoursLabel, onHoursChange)
+        Wheel(hours, hoursLabel, onHoursChange, width = labelWidth(hoursLabel))
         Text(
             text = ":",
             modifier = Modifier.height(WheelHeight).wrapContentHeight(),
             style = OrbitTheme.data.large,
         )
-        Wheel(minutes, minutesLabel, onMinutesChange)
+        Wheel(minutes, minutesLabel, onMinutesChange, width = labelWidth(minutesLabel))
     }
 }
 
@@ -161,7 +171,8 @@ internal fun Wheel(
                     Text(
                         text = words?.get(number) ?: number.twoDigits(),
                         modifier = Modifier.graphicsLayer {
-                            val away = abs(number - pager.currentPage - pager.currentPageOffsetFraction).coerceAtMost(1f)
+                            val away =
+                                abs(number - pager.currentPage - pager.currentPageOffsetFraction).coerceAtMost(1f)
                             scaleX = lerp(1f, AWAY_SCALE, away)
                             scaleY = scaleX
                             alpha = if (picked && !turning && typable) 0f else lerp(1f, AWAY_ALPHA, away)

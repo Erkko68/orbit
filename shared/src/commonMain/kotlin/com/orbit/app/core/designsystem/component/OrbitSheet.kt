@@ -20,12 +20,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -45,7 +48,8 @@ import orbit.shared.generated.resources.ic_close
  * show it while it is, and close it in [onDismiss]. With [confirmText] it ends in one action, in red when [danger].
  * A short task of several steps, such as picking a date and then a time, stays in one sheet: pass [onBack] on the
  * steps after the first, and show them in [OrbitSheetPages], so the sheet changes in place and never opens a second
- * one on top. A section of the app is a screen of its own, never a sheet with pages.
+ * one on top. With [handleSystemBack], Android system Back follows that same parent step; other callers keep
+ * Material's default dismissal. [dismissEnabled] protects a pending write. A section is a screen, never a sheet.
  */
 // M3's ModalBottomSheet is experimental in material3 1.9.0: an exception AGENTS.md allows, here and nowhere else.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,13 +65,25 @@ fun OrbitSheet(
     onConfirm: () -> Unit = {},
     confirmEnabled: Boolean = true,
     danger: Boolean = false,
+    dismissEnabled: Boolean = true,
+    handleSystemBack: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val mayDismiss = rememberUpdatedState(dismissEnabled)
+    val state = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || mayDismiss.value },
+    )
     val scope = rememberCoroutineScope()
-    val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
+    val close: () -> Unit = {
+        if (mayDismiss.value) scope.launch {
+            state.hide()
+            if (!state.isVisible && mayDismiss.value) onDismiss()
+        }
+    }
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (dismissEnabled) onDismiss() },
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !handleSystemBack && dismissEnabled),
         modifier = modifier,
         sheetState = state,
         shape = PanelTopShape,
@@ -75,10 +91,15 @@ fun OrbitSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = null,
     ) {
+        OrbitBackHandler(enabled = handleSystemBack) {
+            if (dismissEnabled) {
+                if (onBack != null) onBack() else close()
+            }
+        }
         CompositionLocalProvider(LocalInsideCard provides true) {
             Column(Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Box {
-                    SheetTitle(title, closeDescription, close, backDescription, onBack)
+                    SheetTitle(title, closeDescription, close, backDescription, onBack, dismissEnabled)
                     SheetHandle(Modifier.align(Alignment.TopCenter))
                 }
                 Column(
@@ -113,20 +134,26 @@ private fun SheetTitle(
     onClose: () -> Unit,
     backDescription: String?,
     onBack: (() -> Unit)?,
+    enabled: Boolean,
 ) {
     Row(
         modifier = Modifier.padding(start = OrbitSpacing.md, top = OrbitSpacing.md, end = OrbitSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null && backDescription != null) {
-            OrbitIconButton(Res.drawable.ic_arrow_back, backDescription, onBack)
+            OrbitIconButton(Res.drawable.ic_arrow_back, backDescription, onBack, enabled = enabled)
         }
         Text(
             text = title,
             modifier = Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
         )
-        OrbitIconButton(icon = Res.drawable.ic_close, contentDescription = closeDescription, onClick = onClose)
+        OrbitIconButton(
+            icon = Res.drawable.ic_close,
+            contentDescription = closeDescription,
+            onClick = onClose,
+            enabled = enabled
+        )
     }
 }
 
@@ -141,7 +168,7 @@ fun <T> OrbitSheetPages(page: T, modifier: Modifier = Modifier, content: @Compos
         modifier = modifier,
         transitionSpec = {
             (fadeIn(OrbitMotion.effects()) + slideInHorizontally(OrbitMotion.spatial()) { it / SLIDE_FRACTION }) togetherWith
-                fadeOut(OrbitMotion.effects())
+                    fadeOut(OrbitMotion.effects())
         },
         contentAlignment = Alignment.TopStart,
     ) { shown ->
