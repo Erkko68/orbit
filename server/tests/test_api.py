@@ -282,3 +282,31 @@ def test_serves_quick_add_over_http(running):
 
     assert status == 503  # the fixture's model answers a question, which is not a quick add
     assert body["error"]["status"] == "UNAVAILABLE"
+
+
+ADJUST = {"text": "forget the groceries", "language": "en", "members": [{"name": "Ana"}], "proposals": [GROCERIES["item"]]}
+
+
+def test_adjust_plan_answers_with_the_adjusted_plan_and_counts_against_the_quota():
+    counted = []
+    body = json.dumps({"data": ADJUST}).encode()
+
+    status, answer = api.respond("POST", "/adjust-plan", "Bearer valid", verify,
+                                 lambda *a: {"version": 1, "items": []}, body, meter=counted.append)
+
+    assert (status, answer) == (200, {"result": {"version": 1, "items": []}})
+    assert counted == ["ana"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [({"authorization": "Bearer forged"}, 401), ({"enabled": False}, 412), ({"body": b"{}"}, 400)],
+)
+def test_adjust_plan_refuses_before_the_model(changes, status):
+    calls = []
+
+    got, _ = ask("/adjust-plan", generate=lambda *args: calls.append(args),
+                 **{"body": json.dumps({"data": ADJUST}).encode(), **changes})
+
+    assert got == status
+    assert calls == []

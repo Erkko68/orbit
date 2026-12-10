@@ -6,12 +6,16 @@ import com.orbit.app.core.PlanDraft
 import com.orbit.app.core.attempt
 import com.orbit.app.core.membersOrYou
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.domain.model.AssistantError
+import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Proposal
+import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.feature.assistant.dictation.DictatedText
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,19 +33,23 @@ import kotlin.time.Instant
 /**
  * The review board of the assistant's plan (#75), for [spaceId], or for the space the plan proposes when it is empty.
  * It changes the [plan] in memory only, until the user confirms the summary: then [plans] saves the accepted proposals
- * (#76). The members and the space's name only decorate the rows.
+ * (#76). The user can also ask the [assistant] for a change in their own words (#88), and the board marks what it
+ * changed. The members and the space's name only decorate the rows.
  */
 class PlanReviewViewModel(
     private val spaceId: String,
     private val plan: PlanDraft,
     private val plans: PlanRepository,
+    private val assistant: AssistantRepository,
     spaces: SpaceRepository,
     auth: AuthRepository,
 ) : ViewModel() {
     private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
-    /** The confirmation's part of the state: the summary, the save and its outcome. */
+    /** The board's own part of the state: the request for a change, the summary, the save and its outcome. */
     private val confirmation = MutableStateFlow(PlanReviewUiState())
+
+    private val dictated = DictatedText()
 
     val uiState: StateFlow<PlanReviewUiState> = combine(
         plan.review,
@@ -53,7 +61,9 @@ class PlanReviewViewModel(
         confirm.copy(
             missing = review == null,
             spaceName = review?.space?.name ?: all.firstOrNull { it.id == spaceId }?.name,
-            proposals = review?.proposals.orEmpty().map { ProposalRow(toSpaceItem(it.asItem(), members), it.accepted) },
+            proposals = review?.proposals.orEmpty().map {
+                ProposalRow(toSpaceItem(it.asItem(), members), it.accepted, it.change)
+            },
             today = today,
             newSpace = spaceId.isEmpty(),
         )
@@ -66,9 +76,44 @@ class PlanReviewViewModel(
 
     fun acceptAll() = plan.update { it.acceptAll() }
 
+    fun onRequestChange(text: String) {
+        if (confirmation.value.adjusting) return
+        dictated.typed(text)
+        confirmation.update { it.copy(request = text.take(ADJUST_MAX_LENGTH), adjustError = null) }
+    }
+
+    fun onDictationStart() = dictated.start(confirmation.value.request)
+
+    fun onDictation(heard: String) {
+        if (confirmation.value.adjusting) return
+        confirmation.update { it.copy(request = dictated.heard(heard).take(ADJUST_MAX_LENGTH), adjustError = null) }
+    }
+
+    /** Asks the assistant for the change the user wrote. The board then marks what was added, changed or removed. */
+    fun adjust() {
+        val proposals = plan.review.value?.current.orEmpty()
+        val current = confirmation.value
+        val request = current.request.trim()
+        if (proposals.isEmpty() || request.isEmpty() || current.adjusting || current.saving) return
+        if (current.adjustError?.retryable == false) return
+        confirmation.update { it.copy(adjusting = true, adjustError = null) }
+        viewModelScope.launch {
+            attempt("Adjusting the plan for space $spaceId") { assistant.adjustPlan(spaceId, proposals, request) }
+                .onSuccess { adjusted ->
+                    plan.update { it.adjust(adjusted) }
+                    dictated.typed("")
+                    confirmation.update { it.copy(adjusting = false, request = "") }
+                }
+                .onFailure { failure ->
+                    val error = (failure as? AssistantException)?.error ?: AssistantError.UNKNOWN
+                    confirmation.update { it.copy(adjusting = false, adjustError = error) }
+                }
+        }
+    }
+
     /** Shows the summary of what confirming creates. */
     fun openConfirm() {
-        if (plan.review.value?.accepted.orEmpty().isEmpty()) return
+        if (plan.review.value?.accepted.orEmpty().isEmpty() || confirmation.value.adjusting) return
         confirmation.update { it.copy(confirming = true, saveFailed = false) }
     }
 

@@ -92,6 +92,7 @@ The assistant interviews the user and proposes a plan; nothing is saved until th
 |---|---|---|
 | Interview (#44, #77) | `InterviewRoute(spaceId)` | One question per `POST /interview` call, typed or dictated ([ADR 0006](../adr/0006-dictation-through-the-platform-recognisers.md)), then a plan. Without a space id it sets up a new space |
 | Review (#75, #76) | `PlanReviewRoute(spaceId)` | A board of the proposals; only what the user confirms is saved |
+| Ask for a change (#88) | `planreview/` | A typed or dictated request under the proposals, through `POST /adjust-plan`. The board marks each proposal new, changed or removed; a removed one stays until the next change, and its check keeps it |
 | Quick add (#93) | `spacehome/quickadd/` | One typed line through `POST /quick-add`. One item opens in the item form, filled in; several go to the review board |
 | Templates (#105) | `TemplatesRoute` | The templates a new space can start from |
 | Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |

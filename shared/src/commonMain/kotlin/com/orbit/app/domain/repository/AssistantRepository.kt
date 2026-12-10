@@ -1,8 +1,10 @@
 package com.orbit.app.domain.repository
 
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Proposal
 
 /** The assistant on our own server (ADR 0007). It only proposes: nothing it returns is saved here. */
 interface AssistantRepository {
@@ -19,4 +21,11 @@ interface AssistantRepository {
      * answer.
      */
     suspend fun quickAdd(spaceId: String, text: String): List<NewItem>
+
+    /**
+     * The [proposals] of the plan under review for [spaceId] (empty for a new space) with the change the user's [text]
+     * asks for (#88): each kept, changed or left out, and new ones added. Checked like a plan's. Throws an
+     * [com.orbit.app.domain.model.AssistantException] when the assistant does not answer.
+     */
+    suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String): List<AdjustedProposal>
 }

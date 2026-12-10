@@ -13,12 +13,13 @@ server/
 │   ├── auth.py          the check of the caller's Firebase ID token
 │   ├── interview.py     the interview and the check of what the model answers, testable without the server
 │   ├── quickadd.py      quick add: one line of text turned into checked item proposals (#93)
+│   ├── adjust.py        plan adjustments: the review board's plan changed as the user asks (#88)
 │   ├── providers.py     the model it asks: Gemma 4 on Ollama, its size by configuration
 │   ├── quota.py         each user's calls a day and a month, counted in SQLite
 │   ├── net.py           JSON over HTTP
 │   ├── push.py          item changes sent to a space's FCM topic, and the OAuth token that sends them
 │   └── proposals.py     the catalogue's schemas, loaded whole for the model
-├── prompts/             the prompts, as versioned files: question.v4.md, plan.v3.md, removal.v1.md, quickadd.v1.md
+├── prompts/             the prompts, as versioned files: question.v4.md, plan.v4.md, removal.v1.md, quickadd.v2.md, adjust.v1.md
 ├── schemas/             what the assistant may propose, as JSON Schemas, and samples/ of each (the app reads them too)
 ├── tests/               pytest, one file per module, with a fake model and a fake token check
 ├── Dockerfile           the server's image (port 8080); installs requirements.txt, hashes required
@@ -73,10 +74,10 @@ The server keeps no state between calls (#64), so each call brings everything th
 }}
 ```
 
-- **Members go by name only**, never uid or email. The server gives each a handle by its place in the list (`m1`, `m2`), which is all the model sees of them, and the app maps a plan's handles back to uids in the same order. The user comes first, so `m1` is always the one talking to the assistant. A new space (`newSpace`) lists only the user; an existing one also sends its name (`space`), the first clue to what it is about. The assistant keeps nothing between conversations: each starts from the space's name, members and items.
+- **Members go by name only**, never uid or email. The server gives each a handle by its place in the list (`m1`, `m2`), and the app maps a plan's handles back to uids in the same order. The user comes first, so `m1` is always the one talking to the assistant. The model never sees a handle: it reads the members by name, the user marked as the one talking, and writes a name wherever the schemas want a member (`by_name` in `proposals.py` turns each handle in the schema it is given into an enum of this request's names, so it cannot invent one). The server turns the names back into handles (`with_handles`) before it checks anything. A small model picks "Ana" for "give it to Ana" far more reliably than a handle it has to look up. Two members with the same name are numbered ("Ana (1)", "Ana (2)"). A new space (`newSpace`) lists only the user; an existing one also sends its name (`space`), the first clue to what it is about. The assistant keeps nothing between conversations: each starts from the space's name, members and items.
 - **`removable`** lists the items the user may delete, as `firestore.rules` decides (their own, or any when they manage the space), for a removal request (#89). Each has its title, `kind` (`task`, `list` or `event`) and the day it was last done, if it is done. The server gives each a handle by its place (`i1`, `i2`), as it does members: the model never sees an item's id, and the app maps the handles back.
 - **`language`** is the phone's (`es`, `ca`, `it`, `en`; anything else is English), and `today` its date, from which the plan's dates start.
-- **The steps.** The first question is always the same, asked without the model: a hello and "What do you want to organise?", in the user's words. The model is then asked with `prompts/question.v4.md` whether it needs to ask anything. It decides `remove` first: the user asks to remove things the space has ("we don't do the plants anymore") rather than add. Then `ready`, before it writes a question: a clear request ("a list with bread, tomatoes and eggs") is proposed straight away, and it asks only what changes the plan and cannot be guessed (for a trip: where and when), and how to share chores that repeat. How many questions it asks is its own call: it never sees a budget. Once `ready`, or past `MAX_QUESTIONS` (10, from the environment, only a safety net), it writes the plan with `prompts/plan.v3.md` and `PLAN_SCHEMA`, which `checked_plan` checks before it leaves. A new space's plan must name the space, and assigns only to the user or anyone; an existing space's never proposes one.
+- **The steps.** The first question is always the same, asked without the model: a hello and "What do you want to organise?", in the user's words. The model is then asked with `prompts/question.v4.md` whether it needs to ask anything. It decides `remove` first: the user asks to remove things the space has ("we don't do the plants anymore") rather than add. Then `ready`, before it writes a question: a clear request ("a list with bread, tomatoes and eggs") is proposed straight away, and it asks only what changes the plan and cannot be guessed (for a trip: where and when), and how to share chores that repeat. How many questions it asks is its own call: it never sees a budget. Once `ready`, or past `MAX_QUESTIONS` (10, from the environment, only a safety net), it writes the plan with `prompts/plan.v4.md` and `PLAN_SCHEMA`, which `checked_plan` checks before it leaves. A new space's plan must name the space, and assigns only to the user or anyone; an existing space's never proposes one.
 - **Removal requests (#89).** In an existing space, once the model sets `remove`, it is asked with `prompts/removal.v1.md` and `REMOVAL_SCHEMA` which of the `removable` items to delete, by handle, each with a short reason in the user's language. `checked_removal` keeps only handles that were sent, each once, and cuts the reason to 120 characters. With nothing removable the server answers an empty removal without asking the model. A new space never gets one. The app shows the proposal in a sheet, all ticked, and deletes what stays ticked in one batch, each delete in the history as the assistant's under one plan id. The manual path is deleting the items from Tasks.
 - **The prompts** explain every module with examples, and walk through an example conversation and example items. The plan covers only what the user asked to organise, never the rest of their life, and shares the work as they said. The plan's prompt lays out the next 14 days with their weekday numbers, and its examples' dates are filled in from `today`, so a small model reads dates instead of working them out and never copies one in the past. Each prompt puts its fixed text first and what changes between calls last (the language, today, the space, then the conversation), so Ollama reuses its cache of the fixed part instead of reading it again on every call: on a CPU, reading the prompt is most of the wait.
 - **Skip, Decide for me and Back (#74).** Each question carries a `suggestion`: what the model would answer, one of its options or a few words. "Decide for me" answers with it in the app and marks the answer `decided`, which the next prompt shows as "(chosen by the assistant)". A skipped answer has nothing selected nor written, and reads "(skipped)". Back happens in the app alone: the server keeps no state, so the next call simply sends fewer answers.
@@ -100,6 +101,7 @@ The server keeps no state between calls (#64), so each call brings everything th
 | `GET /health` | None | No | Still answers | No |
 | `POST /interview` | ID token | Counts | `FAILED_PRECONDITION` | Yes |
 | `POST /quick-add` | ID token | Counts | `FAILED_PRECONDITION` | Yes |
+| `POST /adjust-plan` | ID token | Counts | `FAILED_PRECONDITION` | Yes |
 | `POST /changes` | ID token, and membership of the space | No | Not affected | No |
 
 The refusals use these statuses, which the app reads (`InterviewMapper`):
@@ -112,13 +114,13 @@ The refusals use these statuses, which the app reads (`InterviewMapper`):
 
 ### The kill switch
 
-`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview` and `POST /quick-add` then answer `FAILED_PRECONDITION` before the model is asked, and the app's interview says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
+`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview`, `POST /quick-add` and `POST /adjust-plan` then answer `FAILED_PRECONDITION` before the model is asked, and the app's interview says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
 
 The server reads the environment when it starts, so after changing it recreate the container (`docker compose up -d`, or redeploy the stack); a restart alone keeps the old value. It logs a warning at start while it is off.
 
 ### The quota
 
-Each signed-in call to `POST /interview` or `POST /quick-add` counts against the caller's quota (#67): `ASSISTANT_DAILY_QUOTA` calls a UTC day and `ASSISTANT_MONTHLY_QUOTA` a UTC month. One interview takes a call per question plus one for the plan, so at most `MAX_QUESTIONS` + 1. A quick add takes one. The server keeps the counts itself, in SQLite (`QUOTA_DB`, on the `quota` volume in compose), out of every client's reach: it cannot sign in to Firestore, and a count the app could write is no limit.
+Each signed-in call to `POST /interview`, `POST /quick-add` or `POST /adjust-plan` counts against the caller's quota (#67): `ASSISTANT_DAILY_QUOTA` calls a UTC day and `ASSISTANT_MONTHLY_QUOTA` a UTC month. One interview takes a call per question plus one for the plan, so at most `MAX_QUESTIONS` + 1. A quick add or a plan adjustment takes one. The server keeps the counts itself, in SQLite (`QUOTA_DB`, on the `quota` volume in compose), out of every client's reach: it cannot sign in to Firestore, and a count the app could write is no limit.
 
 The count is checked after the token and before the model. A caller over either limit gets `RESOURCE_EXHAUSTED` with `resetsAt`, the start of the next UTC day or month, and the refused call does not count. A call the model then fails still counts: it reached the model. A caller without a valid token is never counted. Limits per plan come with #120.
 
@@ -139,7 +141,7 @@ The count is checked after the token and before the model. A caller over either 
 }}
 ```
 
-- **One call, one answer.** The model is asked once, with `prompts/quickadd.v1.md` and `schemas/quickadd.v1.json`, and the line is at most 300 characters. Members are handles as in the interview, the user `m1`.
+- **One call, one answer.** The model is asked once, with `prompts/quickadd.v2.md` and `schemas/quickadd.v1.json`, and the line is at most 300 characters. Members are names for the model and handles in the answer, as in the interview, the user `m1`: `paidBy` too.
 - **The answer** is `{"version": 1, "items": [{"item": …, "cost"?: {"amountCents", "paidBy"?}}]}`. Each `item` is an [item proposal](#the-catalogue), checked by `item_errors` like a plan's; a proposal that breaks a rule is dropped and logged, the rest go back. `cost` comes only when the line gives an amount, in cents, and `paidBy` only when it says who pays: the app splits the amount equally between the members, and without `paidBy` the user pays. A cost is quick add's alone: the interview's plans have none.
 - **Nothing to add** is an empty `items`, not an error: the app says it did not understand and offers the item form.
 - **The app** shows one item in the item form, filled in, and several on the review board. Nothing is saved until the user confirms.
@@ -148,6 +150,33 @@ The count is checked after the token and before the model. A caller over either 
 |---|---|---|
 | Signed in | 200 | `{"result": {"version": 1, "items": […]}}`; `items` may be empty |
 | `data` is not a quick add (no text, too long) | 400 | `INVALID_ARGUMENT`, before the model |
+| No token, or not a valid one | 401 | `UNAUTHENTICATED` |
+| Quota spent / switched off | 429 / 412 | as the interview's, before the model |
+| The model failed or answered something invalid | 503 | `UNAVAILABLE` |
+
+## Plan adjustments
+
+`POST /adjust-plan` changes the plan on the review board as the user asks, in their own words (#88): "Ana is away on Fridays, and make dinner a rotation". It speaks the same callable shape, and its call brings the request, the board's proposals and the interview's context:
+
+```json
+{"data": {
+  "text": "Ben does the bins, and forget the bathroom",
+  "language": "en", "today": "2026-11-16", "newSpace": false, "space": "Flat",
+  "members": [{"name": "Ana"}, {"name": "Ben"}],
+  "items": [],
+  "proposals": [{"title": "Take out the bins", "modules": {"assignment": {"mode": "member", "assignees": ["m1"]}}}]
+}}
+```
+
+- **The proposals** are what the board holds now, as `item.v1.json` with members as handles, and a removed one only if the user kept it. The server gives each a handle by its place (`p1`, `p2`) and shows them to the model with members by name. What the schema has no field for (a cost, a repeating reminder) stays on the phone.
+- **The model** is asked once, with `prompts/adjust.v1.md` and `schemas/adjustment.v1.json`, whose `from` may only be a handle that was sent. It lists the plan after the change: a proposal it keeps is `{"from": "p1"}` alone, one it changes `{"from": "p2", "item": …}`, a new one `{"item": …}`, and one it leaves out is removed.
+- **The answer** is `{"version": 1, "items": [{"from"?, "item"}]}`, every entry with its item. `checked_adjustment` fills in the item of a kept proposal as it was sent, counts a handle named twice once, and checks each new item like a plan's (`item_errors`). A change that breaks a rule keeps the proposal as it was, because a change that cannot be made is not a removal; a new item that breaks one is dropped.
+- **The app** (`adjustedOf` in `ProposalMapper.kt`) reads each item with `validateItem`, and a proposal whose item comes back as it was sent keeps its own (its checklist ids, its cost). `PlanReview.adjust` then marks each proposal: added, changed (waiting to be accepted again) or removed (left on the board, unaccepted, until the next change: accepting it keeps it). Nothing is saved until the user confirms (#76), and the manual path is editing the proposals one by one.
+
+| Call | HTTP | Body |
+|---|---|---|
+| Signed in | 200 | `{"result": {"version": 1, "items": […]}}`; `items` may be empty, which removes every proposal |
+| `data` is not an adjustment (no text, too long, no proposals) | 400 | `INVALID_ARGUMENT`, before the model |
 | No token, or not a valid one | 401 | `UNAUTHENTICATED` |
 | Quota spent / switched off | 429 / 412 | as the interview's, before the model |
 | The model failed or answered something invalid | 503 | `UNAVAILABLE` |
@@ -186,6 +215,7 @@ What the assistant may propose, and nothing else (#64). Each proposal is a JSON 
 | An item | `item.v1.json`: `title`, `description`, `modules` | `ItemRepository.create(spaceId, item)` with a `NewItem`, checked by `validateItem` |
 | The plan | `plan.v1.json`: `version`, `space` (only for a new space), `items` | The review board (#75) shows each proposal, and only what the user confirms is saved (#76) |
 | A quick add | `quickadd.v1.json`: `version`, `items`, each an `item` (`item.v1.json`) and an optional `cost` (`amountCents`, `paidBy`) | One item opens in the item form, several on the review board (#93); the cost is split equally between the members |
+| A plan adjustment | `adjustment.v1.json`: `version`, `items`, each the proposal it keeps or changes (`from`, `p1`) and its `item` (`item.v1.json`) | The review board marks each proposal added, changed or removed (#88) |
 
 An item's modules are the ones the app has today, each at most once, in the shape the item stores them ([schema](../data/firestore-schema.md#spacesspaceiditemsitemid)) except for two things the app fills in when it saves:
 
@@ -193,7 +223,7 @@ An item's modules are the ones the app has today, each at most once, in the shap
 |---|---|---|
 | `schedule` | `date`, `time`, `endDate`, `durationMinutes` | Nothing |
 | `recurrence` | `unit` (`day`, `week`, `month`), `every`, `weekdays` for `week`, `dayOfMonth` for `month`, `until` | Nothing. Only with a schedule |
-| `assignment` | `mode`: `member` with `assignees`, `rotation` with the `order` they take turns in (at least two; the first has it now), or `anyone` | `assignees` and `order` are the members' handles in the request (`m1`, `m2`), never uids: the app maps them back ([#238](https://github.com/Erkko68/orbit/issues/238)). A new space has only the user, so its plan assigns to the user or to anyone |
+| `assignment` | `mode`: `member` with `assignees`, `rotation` with the `order` they take turns in (at least two; the first has it now), or `anyone` | `assignees` and `order` are the members' handles in the request (`m1`, `m2`), never uids: the app maps them back ([#238](https://github.com/Erkko68/orbit/issues/238)). The model writes names, which the server turns into handles (#88). A new space has only the user, so its plan assigns to the user or to anyone |
 | `checklist` | `entries`: a list of `text` and `quantity` | A list in order, without ids or ticks: the app gives each entry its id and order |
 | `reminder` | `offsetsMinutes` | Nothing. Only with a schedule |
 | `effort` | `points`, 1 to 5 | Nothing. Credited to whoever completes it (#50) |
