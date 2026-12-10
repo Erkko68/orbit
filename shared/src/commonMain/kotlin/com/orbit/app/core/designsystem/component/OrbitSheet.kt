@@ -20,9 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,8 +48,8 @@ import orbit.shared.generated.resources.ic_close
  * show it while it is, and close it in [onDismiss]. With [confirmText] it ends in one action, in red when [danger].
  * A short task of several steps, such as picking a date and then a time, stays in one sheet: pass [onBack] on the
  * steps after the first, and show them in [OrbitSheetPages], so the sheet changes in place and never opens a second
- * one on top. With [handleSystemBack], Android system Back follows that same parent step; other callers keep
- * Material's default dismissal. [dismissEnabled] protects a pending write. A section is a screen, never a sheet.
+ * one on top. Android's system Back follows [onBack] too. [dismissEnabled] false keeps the sheet open while a write
+ * is pending. A section of the app is a screen of its own, never a sheet with pages.
  */
 // M3's ModalBottomSheet is experimental in material3 1.9.0: an exception AGENTS.md allows, here and nowhere else.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -66,7 +66,6 @@ fun OrbitSheet(
     confirmEnabled: Boolean = true,
     danger: Boolean = false,
     dismissEnabled: Boolean = true,
-    handleSystemBack: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val mayDismiss = rememberUpdatedState(dismissEnabled)
@@ -83,7 +82,7 @@ fun OrbitSheet(
     }
     ModalBottomSheet(
         onDismissRequest = { if (dismissEnabled) onDismiss() },
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !handleSystemBack && dismissEnabled),
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         modifier = modifier,
         sheetState = state,
         shape = PanelTopShape,
@@ -91,11 +90,7 @@ fun OrbitSheet(
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = null,
     ) {
-        OrbitBackHandler(enabled = handleSystemBack) {
-            if (dismissEnabled) {
-                if (onBack != null) onBack() else close()
-            }
-        }
+        OrbitBackHandler(enabled = dismissEnabled) { onBack?.invoke() ?: close() }
         CompositionLocalProvider(LocalInsideCard provides true) {
             Column(Modifier.imePadding().verticalScroll(rememberScrollState())) {
                 Box {
@@ -148,12 +143,7 @@ private fun SheetTitle(
             modifier = Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
         )
-        OrbitIconButton(
-            icon = Res.drawable.ic_close,
-            contentDescription = closeDescription,
-            onClick = onClose,
-            enabled = enabled
-        )
+        OrbitIconButton(Res.drawable.ic_close, closeDescription, onClose, enabled = enabled)
     }
 }
 
@@ -168,7 +158,7 @@ fun <T> OrbitSheetPages(page: T, modifier: Modifier = Modifier, content: @Compos
         modifier = modifier,
         transitionSpec = {
             (fadeIn(OrbitMotion.effects()) + slideInHorizontally(OrbitMotion.spatial()) { it / SLIDE_FRACTION }) togetherWith
-                    fadeOut(OrbitMotion.effects())
+                fadeOut(OrbitMotion.effects())
         },
         contentAlignment = Alignment.TopStart,
     ) { shown ->

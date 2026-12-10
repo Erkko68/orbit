@@ -90,13 +90,7 @@ Over the bar: item, list, expense form, interview, review board
 
 ## Confirming task details
 
-Who, When, Reminder, Effort and checklist entry editing share one contract: Save is the final action at the bottom of the sheet, confirms its draft and closes after success. X, tapping outside and swiping down cancel the draft; Android system Back does the same on the main editor page. Reopening shows the last confirmed values. During a save the editor cannot be changed or dismissed, and a failure leaves its values available for retry.
-
-Nested pickers stay inside their editor: header Back and Android system Back return one step without confirming the entire draft. Closing the sheet from a nested page cancels that editor. A task's Cost uses the expense form's Save and Back, with the same confirmation/cancellation boundary; choosing a payer, date or split mode is only a step inside its unconfirmed form. Explicit Remove/Delete and inline checklist Add remain distinct labelled actions.
-
-In When, the duration label sits above its wheels, and the due-date/window choices wrap onto another row when needed. The time wheels also size to their translated unit labels. This keeps those labels readable on narrow screens with enlarged text.
-
-On a new task, Save confirms a section into the form; Create saves the complete task. In a plan proposal, Done returns the edited proposal to the plan. On an existing task, Save confirms a repository write. See [state and ViewModels](../architecture/state-and-viewmodels.md#confirming-and-cancelling-task-details).
+Who, When, Reminder, Effort and a checklist entry end in one Save at the bottom of their sheet. Closing the sheet any other way discards what changed; Back on a nested page returns to the editor. See [state and ViewModels](../architecture/state-and-viewmodels.md#confirming-and-cancelling-task-details).
 
 ## Lists and chores
 

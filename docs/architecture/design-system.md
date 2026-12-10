@@ -36,7 +36,7 @@ All in `core/designsystem/component/`, each with a UI test in `commonTest`. Befo
 | `OrbitSectionHeader` | The opening of a group: title, and a count or an action |
 | `OrbitCard` | A panel |
 | `OrbitGroup`, `orbitGroup` | Rows that read as one thing, in a column or a lazy list |
-| `OrbitSheet` | A short task over the screen, open through `UiState`. `confirmText` places one final action at the bottom; `dismissEnabled` protects pending writes. Task editors opt into `handleSystemBack` so Android system Back returns from nested steps, like header Back; other callers keep their default navigation. X/outside/swipe dismiss the sheet. A section of the app is a route, never a sheet |
+| `OrbitSheet` | A short task over the screen. Whether it is open is `UiState`. `confirmText` is its one action at the bottom; system Back follows `onBack`; `dismissEnabled = false` holds it open during a write. A section of the app is a route, never a sheet |
 | `OrbitDialog` | A prompt that stops the app, such as turning notifications on |
 | `OrbitLabeledDivider` | "or" between two ways to the same goal |
 | `OrbitStartup` | The logo on navy while the session is read |

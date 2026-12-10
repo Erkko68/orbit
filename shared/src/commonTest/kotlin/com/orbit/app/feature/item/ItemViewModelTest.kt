@@ -55,6 +55,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.runBlocking
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -1896,7 +1897,7 @@ class ItemViewModelTest {
         model.saveAssignment()
 
         assertEquals(Assignment.Rotation(listOf("ana@orbit.app", "mika@orbit.app"), "ana@orbit.app"), assignmentOf(id))
-        assertTrue(model.uiState.value.isRotating)
+        assertNotNull(model.uiState.value.rotation)
     }
 
     @Test
@@ -1920,7 +1921,7 @@ class ItemViewModelTest {
         model.saveAssignment()
 
         assertEquals(Assignment.ToMembers(setOf("mika@orbit.app")), assignmentOf(id))
-        assertFalse(model.uiState.value.isRotating)
+        assertNull(model.uiState.value.rotation)
     }
 
     @Test
@@ -2005,14 +2006,13 @@ class ItemViewModelTest {
             ItemModules(assignment = Assignment.Rotation(order, "ana@orbit.app")),
             space = team
         )
-        assertEquals(listOf("cy@orbit.app"), model.uiState.value.outsideRotationFaces.map { it.id })
-
         model.openMemberPicker()
+        assertEquals(listOf("cy@orbit.app"), model.uiState.value.pickingOutsideRotationFaces.map { it.id })
         model.toggleAssignee("cy@orbit.app")
+        assertTrue(model.uiState.value.pickingOutsideRotationFaces.isEmpty())
         model.saveAssignment()
 
         assertEquals(order + "cy@orbit.app", (assignmentOf(id) as Assignment.Rotation).order)
-        assertTrue(model.uiState.value.outsideRotationFaces.isEmpty())
     }
 
     @Test

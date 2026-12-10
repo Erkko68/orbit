@@ -31,7 +31,6 @@ internal fun EffortSheet(state: ItemUiState, viewModel: ItemViewModel) {
         title = stringResource(Res.string.effort_title),
         closeDescription = stringResource(Res.string.close),
         dismissEnabled = !state.submitting,
-        handleSystemBack = true,
         onDismiss = viewModel::dismissEffort,
         confirmText = stringResource(Res.string.effort_save),
         onConfirm = viewModel::saveEffort,

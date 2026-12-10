@@ -58,7 +58,6 @@ internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
         title = stringResource(if (state.addingReminder) Res.string.reminder_add else Res.string.item_add_reminder),
         closeDescription = stringResource(Res.string.close),
         dismissEnabled = !state.submitting,
-        handleSystemBack = true,
         onDismiss = viewModel::dismissReminder,
         backDescription = stringResource(Res.string.back),
         onBack = if (state.addingReminder) viewModel::closeAddReminder else null,

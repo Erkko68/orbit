@@ -79,9 +79,6 @@ data class ExpenseUiState(
 ) {
     val editing: Boolean get() = original != null
 
-    /** A task cost stays visible until its confirmation or removal finishes. */
-    val costSubmitting: Boolean get() = planning && submitting
-
     /** A checklist already supplies the title: the first thing to enter is the purchase amount. */
     val focusAmount: Boolean get() = !editing && !planning && sourceItemId != null
     val custom: Boolean get() = mode == ExpenseSplit.EXACT || mode == ExpenseSplit.PERCENTAGES
@@ -105,7 +102,6 @@ data class ExpenseUiState(
                     ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, decimals)
                     ExpenseSplit.PERCENTAGES ->
                         parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
-
                     ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
                 }
             },

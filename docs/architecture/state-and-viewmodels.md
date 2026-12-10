@@ -129,13 +129,7 @@ The editors edit one entity, and the parts of a new entity live in its draft unt
 
 ### Confirming and cancelling task details
 
-The Who/rotation, When/recurrence, Reminder, Effort and checklist entry editors change a draft. Save confirms it and closes only after success; X, outside tap, downward swipe and system Back cancel the unconfirmed draft. Reopening starts from the last confirmed value. Who uses AssignmentDraft; task rows continue to show confirmed assignments while its sheet previews the draft.
-
-For a new item, editor Save changes only the form's draft modules; Create is the first repository write. A proposal keeps the same boundary: editor Save updates the form and Done returns it to the plan, without creating an item. A written item's Save writes through submit, retaining the editor and its values on failure. The submitting flag blocks duplicate Save, editor changes and dismissal until the write finishes. Explicit Remove stays a separate action; a failed removal retains its editor too.
-
-Task sheets use OrbitSheet.confirmText for one Save at the end and dismissEnabled = !state.submitting. The ViewModel also guards dismissal, so the draft is protected independently of the UI. Only task editors opt into handleSystemBack; other sheets retain their existing system Back behaviour. Android system Back uses the stable activity-compose handler through the platform-specific OrbitBackHandler; iOS has no system Back button and keeps native sheet dismissal. On a nested date/time/recurrence or reminder-add page, the header Back (and Android system Back) returns to its parent without confirming the editor. X/outside/swipe cancels the entire editor.
-
-Cost stays on the expense form: Save plans a cost, and Back cancels its form. Payer/split/date choices only edit that cost form and may return immediately from their picker; they do not confirm the whole cost or create a ledger entry. A new task receives its cost only after Save and persists it on Create. Checklist entry Save edits that one entry; the inline Add action remains separate and allows further entries.
+Every editor sheet (Who, When, Reminder, Effort, a checklist entry) edits a draft and ends in one Save, `OrbitSheet`'s `confirmText`. Save confirms the draft: on a new item into the form, until Create writes it; on a written item through `submit`, closing only after the write succeeds. X, a tap outside, a swipe and system Back discard the draft, and reopening starts from the confirmed value. On a nested page (a date, a time, a custom repeat) Back returns to the editor without confirming it. While a write is pending (`submitting`) the editor cannot be changed or closed, and a failure keeps it open with its draft for a retry.
 
 ## Things that happen once
 

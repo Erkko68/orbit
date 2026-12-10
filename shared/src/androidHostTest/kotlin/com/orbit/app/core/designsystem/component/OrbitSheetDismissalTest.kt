@@ -30,7 +30,6 @@ class OrbitSheetDismissalTest : ComposeTest() {
                     "Who",
                     "Close",
                     { dismissed++ },
-                    handleSystemBack = true,
                     dismissEnabled = false
                 ) { Text("Members") }
             }
@@ -53,7 +52,6 @@ class OrbitSheetDismissalTest : ComposeTest() {
                     "Time",
                     "Close",
                     { dismissed++ },
-                    handleSystemBack = true,
                     backDescription = "Back",
                     onBack = { returned++ }) { Text("Pick a time") }
             }
@@ -62,26 +60,6 @@ class OrbitSheetDismissalTest : ComposeTest() {
         waitForIdle()
         assertEquals(1, returned)
         assertEquals(0, dismissed)
-    }
-
-    @Test
-    fun ordinarySheetsKeepTheirDefaultSystemBackDismissal() = runComposeUiTest {
-        var returned = 0
-        var dismissed = 0
-        setContent {
-            OrbitTheme {
-                OrbitSheet(
-                    "Options",
-                    "Close",
-                    { dismissed++ },
-                    backDescription = "Back",
-                    onBack = { returned++ }) { Text("Options body") }
-            }
-        }
-        runOnIdle { (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed() }
-        waitForIdle()
-        assertEquals(1, dismissed)
-        assertEquals(0, returned)
     }
 
     private fun verify(route: Route) = runComposeUiTest {
@@ -93,7 +71,6 @@ class OrbitSheetDismissalTest : ComposeTest() {
                     "Who",
                     "Close",
                     { dismissed++ },
-                    handleSystemBack = true,
                     confirmText = "Save",
                     onConfirm = { saved++ }) { Text("Members") }
             }

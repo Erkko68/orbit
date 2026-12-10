@@ -47,10 +47,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -171,8 +171,7 @@ internal fun Wheel(
                     Text(
                         text = words?.get(number) ?: number.twoDigits(),
                         modifier = Modifier.graphicsLayer {
-                            val away =
-                                abs(number - pager.currentPage - pager.currentPageOffsetFraction).coerceAtMost(1f)
+                            val away = abs(number - pager.currentPage - pager.currentPageOffsetFraction).coerceAtMost(1f)
                             scaleX = lerp(1f, AWAY_SCALE, away)
                             scaleY = scaleX
                             alpha = if (picked && !turning && typable) 0f else lerp(1f, AWAY_ALPHA, away)

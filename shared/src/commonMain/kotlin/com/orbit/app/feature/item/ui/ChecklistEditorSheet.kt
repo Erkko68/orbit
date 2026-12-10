@@ -29,7 +29,6 @@ internal fun ChecklistEditorSheet(editor: EntryDraft, state: ItemUiState, viewMo
         title = stringResource(Res.string.checklist_edit_title),
         closeDescription = stringResource(Res.string.close),
         dismissEnabled = !state.submitting,
-        handleSystemBack = true,
         onDismiss = viewModel::dismissChecklistEditor,
         confirmText = stringResource(Res.string.schedule_save),
         onConfirm = viewModel::saveChecklistEntry,

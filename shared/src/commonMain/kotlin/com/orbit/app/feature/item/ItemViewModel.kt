@@ -237,9 +237,7 @@ class ItemViewModel(
         val forgetSaved = {
             form.update {
                 it.copy(
-                    titleDraft = it.titleDraft.takeUnless { draft ->
-                        draft?.trim()?.take(ITEM_TITLE_MAX_LENGTH) == title
-                    },
+                    titleDraft = it.titleDraft.takeUnless { draft -> draft?.trim()?.take(ITEM_TITLE_MAX_LENGTH) == title },
                     descriptionDraft = it.descriptionDraft.takeUnless { draft -> draft?.trim() == description },
                 )
             }
@@ -326,12 +324,7 @@ class ItemViewModel(
 
     fun openMemberPicker() {
         val state = uiState.value
-        if (state.canSubmit) form.update {
-            it.copy(
-                assignmentDraft = AssignmentDraft(state.assignment),
-                failed = false
-            )
-        }
+        if (state.canSubmit) form.update { it.copy(assignmentDraft = AssignmentDraft(state.assignment), failed = false) }
     }
 
     fun dismissMemberPicker() = dismissEditor { it.copy(assignmentDraft = null, failed = false) }
@@ -372,7 +365,7 @@ class ItemViewModel(
         edit(
             local = { if (assignment == null) it.without(ModuleType.ASSIGNMENT) else it.with(assignment) },
             onSuccess = close,
-            blocking = true
+            blocking = true,
         ) {
             if (assignment == null) items.removeModule(spaceId, itemId, ModuleType.ASSIGNMENT)
             else items.setModule(spaceId, itemId, assignment)
@@ -455,8 +448,7 @@ class ItemViewModel(
         val hadRecurrence = uiState.value.recurrence != null
         edit(
             local = { modules ->
-                modules.with(schedule)
-                    .let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
+                modules.with(schedule).let { if (recurrence == null) it.without(ModuleType.RECURRENCE) else it.with(recurrence) }
             },
             onSuccess = { form.update { it.copy(scheduleDraft = null) } },
             blocking = true,
@@ -538,10 +530,7 @@ class ItemViewModel(
             delay(ENTRY_SETTLE)
             updateChecklist(clearsFailure = false) { it.settled(entryId) }
         }
-        edit(
-            local = { it.withEntries { all -> all.withChecked(entryId, !entry.checked) } },
-            allowed = uiState.value.does
-        ) {
+        edit(local = { it.withEntries { all -> all.withChecked(entryId, !entry.checked) } }, allowed = uiState.value.does) {
             items.setEntryChecked(spaceId, itemId, entryId, !entry.checked)
             settleStatus(entries().withChecked(entryId, !entry.checked))
         }

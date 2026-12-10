@@ -82,14 +82,13 @@ data class ItemUiState(
 ) {
     val pickingMember: Boolean get() = assignmentDraft != null
     val canSaveAssignment: Boolean get() = canSubmit && pickingMember
-    val canToggleRotation: Boolean get() = canSubmit && (pickingRotating || memberFaces.size >= 2)
+    val canToggleRotation: Boolean get() = canSubmit && (pickingRotation != null || memberFaces.size >= 2)
 
     /** Values shown by Who while its draft is open; the task row still shows the confirmed assignment. */
     val pickingAssignment: Assignment? get() = assignmentDraft?.assignment
     val pickingAssigneeIds: Set<String> get() = pickingAssignment?.assigneeIds.orEmpty()
     val pickingAnyone: Boolean get() = pickingAssignment == Assignment.Anyone
     val pickingRotation: Assignment.Rotation? get() = pickingAssignment as? Assignment.Rotation
-    val pickingRotating: Boolean get() = pickingRotation != null
     val pickingRotationFaces: List<ItemFace>
         get() = pickingRotation?.order.orEmpty().mapNotNull { id -> memberFaces.firstOrNull { it.id == id } }
     val pickingOutsideRotationFaces: List<ItemFace>
@@ -205,15 +204,6 @@ data class ItemUiState(
 
     /** The members take turns (ADR 0015). */
     val rotation: Assignment.Rotation? get() = assignment as? Assignment.Rotation
-    val isRotating: Boolean get() = rotation != null
-
-    /** The members in the order of the rotation, the ones who left left out. */
-    val rotationFaces: List<ItemFace>
-        get() = rotation?.order.orEmpty().mapNotNull { id -> memberFaces.firstOrNull { it.id == id } }
-
-    /** The members the rotation does not have yet. */
-    val outsideRotationFaces: List<ItemFace>
-        get() = memberFaces.filter { face -> rotation?.order?.contains(face.id) == false }
 
     private val checklist: Checklist? get() = modules.filterIsInstance<Checklist>().firstOrNull()
     private val entries: List<ChecklistEntry> get() = checklist?.entries.orEmpty()
