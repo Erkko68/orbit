@@ -6,6 +6,7 @@ import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Proposal
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.testing.ScriptedAssistantRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -194,6 +195,8 @@ class QuickAddViewModelTest {
                 lines += text
                 return answer.await()
             }
+
+            override suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String) = error("unused")
         }
         val viewModel = QuickAddViewModel("space-1", slow, draft).apply { onConsent() }
 

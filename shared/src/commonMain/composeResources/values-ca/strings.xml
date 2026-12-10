@@ -622,6 +622,16 @@
     </plurals>
     <string name="plan_confirm">Confirma</string>
     <string name="plan_save_failed">No s'ha pogut desar el pla, així que no s'ha afegit res. Torna-ho a provar.</string>
+    <string name="plan_change_added">Nova</string>
+    <string name="plan_change_changed">Canviada</string>
+    <string name="plan_change_removed">Treta</string>
+    <string name="plan_keep_named">Mantenir %1$s</string>
+    <string name="plan_adjust">Demana un canvi</string>
+    <string name="plan_adjust_placeholder">En Ben treu les escombraries, passa la neteja a diumenge…</string>
+    <string name="plan_adjust_action">Canviar el pla</string>
+    <string name="plan_adjusting">Canviant el pla…</string>
+    <string name="plan_adjust_retry">Torna-ho a provar o canvia les propostes una a una.</string>
+    <string name="plan_adjust_by_hand">Encara pots canviar les propostes una a una.</string>
     <string name="effort_title">Esforç</string>
     <string name="effort_add">Afegeix esforç</string>
     <string name="effort_points">Punts: %1$d</string>

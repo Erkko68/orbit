@@ -108,7 +108,7 @@
           ]
         },
         "assignment": {
-          "description": "Who has it: members by their handle in the request (m1, m2), members taking turns, or anyone.",
+          "description": "Who has it: some members, members taking turns, or anyone.",
           "anyOf": [
             {
               "type": "object",

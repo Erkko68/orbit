@@ -1,9 +1,11 @@
 package com.orbit.app.data.repository
 
 import com.orbit.app.domain.model.AssistantError
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Proposal
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Removal
@@ -242,5 +244,33 @@ class ServerAssistantRepositoryTest {
 
         assertEquals(AssistantError.DISABLED, refusal.error)
         assertEquals(AssistantError.NETWORK, offline.error)
+    }
+
+    @Test
+    fun adjustPlanSendsTheRequestAndTheProposalsAndReadsTheChangesBack() = runTest {
+        val changed = """{"from":"p1","item":{"title":"Bins","modules":{"assignment":{"mode":"member","assignees":["m2"]}}}}"""
+        val client = answering(HttpStatusCode.OK, """{"result":{"version":1,"items":[$changed]}}""")
+        val proposals = listOf(Proposal("proposal-0", NewItem("Bins")), Proposal("proposal-1", NewItem("Groceries")))
+
+        val adjusted = repository(client, signedIn()).adjustPlan("space-1", proposals, "Ben does the bins")
+
+        assertEquals("https://assistant.test/adjust-plan", requests.single().url.toString())
+        val data = sent().getValue("data").jsonObject
+        assertEquals("Ben does the bins", data["text"]?.jsonPrimitive?.content)
+        assertEquals("""[{"name":"ana@orbit.app"},{"name":"ben@orbit.app"}]""", data["members"].toString())
+        assertEquals("""[{"title":"Bins","modules":{}},{"title":"Groceries","modules":{}}]""", data["proposals"].toString())
+        val bins = NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ben@orbit.app"))))
+        assertEquals(listOf(AdjustedProposal("proposal-0", bins)), adjusted)
+    }
+
+    @Test
+    fun adjustingANewSpacesPlanSendsOnlyTheUser() = runTest {
+        val client = answering(HttpStatusCode.OK, """{"result":{"version":1,"items":[]}}""")
+
+        repository(client, signedIn()).adjustPlan("", listOf(Proposal("proposal-0", NewItem("Bins"))), "forget it")
+
+        val data = sent().getValue("data").jsonObject
+        assertEquals("""[{"name":"Ana López"}]""", data["members"].toString())
+        assertEquals("true", data["newSpace"].toString())
     }
 }

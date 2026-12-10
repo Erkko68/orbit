@@ -1,12 +1,20 @@
 package com.orbit.app.feature.planreview
 
 import com.orbit.app.core.PlanDraft
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssistantError
+import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.PlanReview
+import com.orbit.app.domain.model.ProposalChange
+import com.orbit.app.domain.repository.AssistantRepository
+import com.orbit.app.domain.model.InterviewAnswer
+import com.orbit.app.domain.model.InterviewStep
+import com.orbit.app.domain.model.Proposal
 import com.orbit.app.domain.model.SpaceProposal
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -16,6 +24,7 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.ScriptedAssistantRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +50,7 @@ class PlanReviewViewModelTest {
     private val groceries = NewItem("Groceries", description = "Milk\nBread")
     private val savedSpaces = InMemorySpaceRepository(auth)
     private val savedItems = InMemoryItemRepository(auth)
+    private var assistant = ScriptedAssistantRepository(emptyList())
 
     @BeforeTest
     fun setUp() {
@@ -57,7 +67,7 @@ class PlanReviewViewModelTest {
         spaceId: String = "space-1",
         spaces: SpaceRepository = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "ben" to Role.MEMBER),
         plans: PlanRepository = InMemoryPlanRepository(savedSpaces, savedItems),
-    ) = PlanReviewViewModel(spaceId, plan, plans, spaces, auth).also { viewModel ->
+    ) = PlanReviewViewModel(spaceId, plan, plans, assistant, spaces, auth).also { viewModel ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
     }
 
@@ -243,5 +253,160 @@ class PlanReviewViewModelTest {
         viewModel.closeConfirm()
 
         assertFalse(viewModel.uiState.value.confirming)
+    }
+
+    @Test
+    fun aRequestedChangeMarksWhatWasAddedChangedAndRemoved() = runTest {
+        val dinner = NewItem("Dinner")
+        val binsByAna = bins.copy(modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana"))))
+        assistant = ScriptedAssistantRepository(
+            emptyList(),
+            adjustments = listOf(listOf(AdjustedProposal("proposal-0", binsByAna), AdjustedProposal(null, dinner))),
+        )
+        val plan = draft()
+        val viewModel = board(plan)
+        viewModel.acceptAll()
+
+        viewModel.onRequestChange("Ana does the bins, add dinner, forget the groceries")
+        assertTrue(viewModel.uiState.value.canAdjust)
+        viewModel.adjust()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("Ana does the bins, add dinner, forget the groceries"), assistant.requests)
+        assertEquals(listOf("proposal-0", "proposal-1"), assistant.adjusted.single().map { it.id })
+        assertEquals(listOf("Bins", "Dinner", "Groceries"), state.proposals.map { it.item.title })
+        assertEquals(
+            listOf(ProposalChange.CHANGED, ProposalChange.ADDED, ProposalChange.REMOVED),
+            state.proposals.map { it.change },
+        )
+        // A change waits to be accepted again, and a removed proposal is not saved unless the user keeps it.
+        assertEquals(0, state.acceptedCount)
+        assertEquals("", state.request)
+        assertFalse(state.adjusting)
+    }
+
+    @Test
+    fun acceptAllLeavesTheRemovedOutAndItsCheckKeepsOne() = runTest {
+        assistant = ScriptedAssistantRepository(emptyList(), adjustments = listOf(listOf(AdjustedProposal("proposal-0", bins))))
+        val plan = draft()
+        val viewModel = board(plan)
+        viewModel.onRequestChange("forget the groceries")
+        viewModel.adjust()
+
+        viewModel.acceptAll()
+        assertEquals(listOf(true, false), viewModel.uiState.value.proposals.map { it.accepted })
+        assertFalse(viewModel.uiState.value.canAcceptAll)
+
+        viewModel.toggleAccepted("proposal-1")
+        assertEquals(listOf("Bins", "Groceries"), plan.review.value?.accepted?.map { it.item.title })
+    }
+
+    @Test
+    fun dictationGoesAfterWhatWasTyped() = runTest {
+        val viewModel = board(draft())
+
+        viewModel.onRequestChange("Ben does")
+        viewModel.onDictationStart()
+        viewModel.onDictation("the bins")
+
+        assertEquals("Ben does the bins", viewModel.uiState.value.request)
+    }
+
+    @Test
+    fun aFailedChangeKeepsThePlanAndTheRequestAndTheNextEditClearsIt() = runTest {
+        assistant = ScriptedAssistantRepository(
+            emptyList(),
+            adjustments = listOf(listOf(AdjustedProposal("proposal-0", bins))),
+            adjustFailures = mapOf(0 to AssistantException(AssistantError.UNAVAILABLE)),
+        )
+        val plan = draft()
+        val viewModel = board(plan)
+        viewModel.onRequestChange("forget the groceries")
+
+        viewModel.adjust()
+        assertEquals(AssistantError.UNAVAILABLE, viewModel.uiState.value.adjustError)
+        assertEquals("forget the groceries", viewModel.uiState.value.request)
+        assertEquals(listOf(null, null), viewModel.uiState.value.proposals.map { it.change })
+        assertTrue(viewModel.uiState.value.canAdjust)
+
+        viewModel.adjust()
+        assertNull(viewModel.uiState.value.adjustError)
+        assertEquals(ProposalChange.REMOVED, viewModel.uiState.value.proposals.last().change)
+    }
+
+    @Test
+    fun aRefusalLeavesOnlyTheManualPath() = runTest {
+        assistant = ScriptedAssistantRepository(
+            emptyList(),
+            adjustFailures = mapOf(0 to AssistantException(AssistantError.QUOTA_EXCEEDED)),
+        )
+        val viewModel = board(draft())
+        viewModel.onRequestChange("forget the groceries")
+        viewModel.adjust()
+
+        viewModel.adjust()
+
+        assertEquals(AssistantError.QUOTA_EXCEEDED, viewModel.uiState.value.adjustError)
+        assertFalse(viewModel.uiState.value.canAdjust)
+        assertEquals(1, assistant.requests.size)
+    }
+
+    @Test
+    fun anyOtherFailureIsUnknown() = runTest {
+        assistant = ScriptedAssistantRepository(emptyList(), adjustFailures = mapOf(0 to IllegalStateException("boom")))
+        val viewModel = board(draft())
+        viewModel.onRequestChange("forget the groceries")
+
+        viewModel.adjust()
+
+        assertEquals(AssistantError.UNKNOWN, viewModel.uiState.value.adjustError)
+    }
+
+    @Test
+    fun aChangeOnItsWayRunsOnceAndHoldsTheRequestAndTheConfirmation() = runTest {
+        val answer = CompletableDeferred<List<AdjustedProposal>>()
+        val requests = mutableListOf<String>()
+        val slow = object : AssistantRepository {
+            override suspend fun nextStep(spaceId: String, answers: List<InterviewAnswer>): InterviewStep = error("unused")
+
+            override suspend fun quickAdd(spaceId: String, text: String): List<NewItem> = error("unused")
+
+            override suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String): List<AdjustedProposal> {
+                requests += text
+                return answer.await()
+            }
+        }
+        val viewModel = PlanReviewViewModel("space-1", draft(), InMemoryPlanRepository(savedSpaces, savedItems), slow,
+            FakeSpaceRepository.withMembers("ana" to Role.OWNER), auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.acceptAll()
+        viewModel.onRequestChange("forget the groceries")
+
+        viewModel.adjust()
+        viewModel.adjust()
+        viewModel.onRequestChange("something else")
+        viewModel.onDictation("else")
+        viewModel.openConfirm()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.adjusting)
+        assertFalse(state.canAdjust)
+        assertFalse(state.canConfirm)
+        assertFalse(state.confirming)
+        assertEquals("forget the groceries", state.request)
+        answer.complete(emptyList())
+        assertEquals(listOf("forget the groceries"), requests)
+    }
+
+    @Test
+    fun nothingToAskWithoutARequestOrAPlan() = runTest {
+        val viewModel = board(PlanDraft())
+        viewModel.onRequestChange("forget the groceries")
+
+        viewModel.adjust()
+        board(draft()).adjust()
+
+        assertFalse(viewModel.uiState.value.canAdjust)
+        assertTrue(assistant.requests.isEmpty())
     }
 }

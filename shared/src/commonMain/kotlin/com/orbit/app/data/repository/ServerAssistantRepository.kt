@@ -3,10 +3,13 @@ package com.orbit.app.data.repository
 import androidx.compose.ui.text.intl.Locale
 import com.orbit.app.core.membersOrYou
 import com.orbit.app.data.mapper.InterviewContext
+import com.orbit.app.data.mapper.adjustRequest
+import com.orbit.app.data.mapper.adjustedProposals
 import com.orbit.app.data.mapper.interviewRequest
 import com.orbit.app.data.mapper.interviewStep
 import com.orbit.app.data.mapper.quickAddItems
 import com.orbit.app.data.mapper.quickAddRequest
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.InterviewAnswer
@@ -14,6 +17,7 @@ import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Proposal
 import com.orbit.app.domain.model.deletableBy
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.AuthRepository
@@ -40,7 +44,8 @@ internal const val ASSISTANT_SERVER_URL = "https://orbit.biri.es"
  * phone's language and day, and the space's name, member names (the user's first, so the server names them m1) and item
  * titles. A new space has only the user. For a removal request (#89) it also sends the items the user may delete, as
  * `firestore.rules` decides, so the assistant never proposes one the user could not. Quick add (#93) calls
- * `POST /quick-add` with the user's line and the same context.
+ * `POST /quick-add` with the user's line and the same context, and a plan adjustment (#88) `POST /adjust-plan` with the
+ * user's request and the plan's proposals.
  */
 class ServerAssistantRepository(
     private val client: HttpClient,
@@ -69,7 +74,16 @@ class ServerAssistantRepository(
         return quickAddItems(body, members = members.map { it.userId })
     }
 
-    /** What both requests say about the space: a new one has no id, so no name. */
+    override suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String): List<AdjustedProposal> {
+        val token = auth.idToken()
+        val members = membersUserFirst(spaceId, orNetworkError { auth.session.first()?.id })
+        val all = if (spaceId.isEmpty()) emptyList() else orNetworkError { items.observeItems(spaceId).first() }
+        val uids = members.map { it.userId }
+        val body = post("adjust-plan", token, adjustRequest(text, proposals, contextOf(spaceId, members, all), uids))
+        return adjustedProposals(body, members = uids, sent = proposals)
+    }
+
+    /** What every request says about the space: a new one has no id, so no name. */
     private suspend fun contextOf(
         spaceId: String,
         members: List<Member>,

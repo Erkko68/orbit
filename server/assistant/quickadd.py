@@ -19,10 +19,11 @@ from assistant.interview import (
     example_dates,
     parse_interview,
     today_text,
+    user_name,
 )
-from assistant.proposals import item_errors, kept, load, schema_errors
+from assistant.proposals import by_name, item_errors, kept, load, schema_errors, with_handles
 
-QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v1.md").read_text(encoding="utf-8"))
+QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v2.md").read_text(encoding="utf-8"))
 
 # The quick add schema's version this server writes. A change an older app cannot read gets a new version.
 QUICK_ADD_VERSION = 1
@@ -63,7 +64,8 @@ def quick_add(uid: str | None, data: object, generate: Generate) -> dict:
     except ValueError as e:
         raise AssistantError("INVALID_ARGUMENT", f"Not a quick add: {e}.") from e
     try:
-        answer = generate(_prompt(request), QUICK_ADD_SCHEMA)
+        answer = generate(_prompt(request), by_name(QUICK_ADD_SCHEMA, request.space.names))
+        answer = _with_handles(answer, request.space.handle_of)
         return checked_quick_add(answer, {handle for handle, _ in request.space.members})
     except Exception as e:
         logging.exception("The assistant could not turn a quick add into items")
@@ -78,8 +80,24 @@ def _prompt(request: QuickAdd) -> str:
         calendar=calendar_text(space.today),
         **example_dates(space.today),
         context=context_text(space),
+        user=user_name(space),
         text=request.text,
     )
+
+
+def _with_handles(answer: object, handle_of: dict[str, str]) -> object:
+    """The model's [answer] with the members it named, who has each item and who paid, back to their handles."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("items"), list):
+        return answer
+    proposals = []
+    for proposal in answer["items"]:
+        if isinstance(proposal, dict):
+            proposal = {**proposal, "item": with_handles(proposal.get("item"), handle_of)}
+            cost = proposal.get("cost")
+            if isinstance(cost, dict) and isinstance(cost.get("paidBy"), str):
+                proposal["cost"] = {**cost, "paidBy": handle_of.get(cost["paidBy"].strip().casefold(), cost["paidBy"])}
+        proposals.append(proposal)
+    return {**answer, "items": proposals}
 
 
 def checked_quick_add(answer: object, handles: set[str]) -> dict:

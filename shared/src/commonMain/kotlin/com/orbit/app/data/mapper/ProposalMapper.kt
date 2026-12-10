@@ -1,6 +1,7 @@
 package com.orbit.app.data.mapper
 
 import co.touchlab.kermit.Logger
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
@@ -11,6 +12,7 @@ import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
+import com.orbit.app.domain.model.Proposal
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.SPACE_ACCENT_COUNT
@@ -21,6 +23,7 @@ import com.orbit.app.domain.usecase.splitEqually
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -76,6 +79,82 @@ internal fun quickAddOf(answer: JsonObject, members: List<String>): List<NewItem
         val payer = cost?.paidBy?.let { memberOf(it, members) ?: it } ?: members.first()
         itemOf(index, proposal.item, members, cost?.let { Cost(payer, splitEqually(it.amountCents, members)) }, "quick add")
     }
+}
+
+/**
+ * The plan after an adjustment (#88), each item read and checked like a plan's. [sent] are the proposals the request
+ * sent, in the order of their handles (`p1` first). A proposal kept as it was, or whose new item the app cannot read,
+ * comes back as it was sent, with its own ids and anything the schema has no field for, such as a cost. An answer in a
+ * version this app does not read is not used.
+ */
+internal fun adjustedOf(answer: JsonObject, members: List<String>, sent: List<Proposal>): List<AdjustedProposal> {
+    val version = (answer["version"] as? JsonPrimitive)?.intOrNull
+    val items = answer["items"] as? JsonArray
+    if (version != ADJUSTMENT_VERSION || items == null) throw AssistantException(AssistantError.UNAVAILABLE)
+    return items.mapIndexedNotNull { index, element ->
+        val entry = decoded(AdjustedEntryDocument.serializer(), element)
+        val old = entry?.from?.removePrefix("p")?.toIntOrNull()?.let { sent.getOrNull(it - 1) }
+        val item = entry?.let { itemOf(index, it.item, members, source = "adjustment") }
+        when {
+            old == null -> item?.let { AdjustedProposal(null, it) }
+            item == null || item == asProposed(old.item, members) -> AdjustedProposal(old.id, old.item)
+            else -> AdjustedProposal(old.id, item.copy(modules = item.modules.copy(cost = old.item.modules.cost)))
+        }
+    }
+}
+
+/** [item] as the server would send it back unchanged, so a proposal kept as it was compares equal. */
+private fun asProposed(item: NewItem, members: List<String>): NewItem? =
+    itemOf(-1, strict.encodeToJsonElement(ItemProposalDocument.serializer(), proposalDocument(item, members)), members)
+
+/**
+ * [item] as `item.v1.json`, each member as its handle in [members] (`m1` first), for the assistant to change (#88). What
+ * the schema has no field for (a cost, a repeating reminder) stays on the phone, and so does a member who is not in
+ * [members]. A rotation starts from whoever has it now.
+ */
+internal fun proposalDocument(item: NewItem, members: List<String>): ItemProposalDocument {
+    fun handles(ids: Collection<String>) = ids.mapNotNull { id -> members.indexOf(id).takeIf { it >= 0 }?.let { "m${it + 1}" } }
+    val modules = item.modules
+    return ItemProposalDocument(
+        title = item.title,
+        description = item.description,
+        modules = ProposedModulesDocument(
+            schedule = modules.schedule?.let {
+                ProposedScheduleDocument(
+                    it.date.toString(), it.time?.toString(), it.endDate?.toString(), it.duration?.inWholeMinutes?.toInt(),
+                )
+            },
+            recurrence = modules.recurrence?.let(::proposedRecurrence),
+            assignment = when (val assignment = modules.assignment) {
+                null -> null
+                is Assignment.ToMembers -> ProposedAssignmentDocument("member", assignees = handles(assignment.assigneeIds))
+                is Assignment.Rotation -> {
+                    val order = assignment.order
+                    val now = order.indexOf(assignment.current).coerceAtLeast(0)
+                    ProposedAssignmentDocument("rotation", order = handles(order.drop(now) + order.take(now)))
+                }
+                Assignment.Anyone -> ProposedAssignmentDocument("anyone")
+            },
+            checklist = modules.checklist?.entries?.takeIf { it.isNotEmpty() }?.let { entries ->
+                ProposedChecklistDocument(entries.map { ProposedEntryDocument(it.text, it.quantity) })
+            },
+            reminder = modules.reminder?.offsets?.takeIf { it.isNotEmpty() }?.let { offsets ->
+                ProposedReminderDocument(offsets.map { it.inWholeMinutes.toInt() })
+            },
+            effort = modules.effort?.let { ProposedEffortDocument(it.points) },
+        ),
+    )
+}
+
+private fun proposedRecurrence(recurrence: Recurrence) = when (recurrence) {
+    is Recurrence.Days -> ProposedRecurrenceDocument("day", recurrence.every, until = recurrence.until?.toString())
+    is Recurrence.Weeks -> ProposedRecurrenceDocument(
+        "week", recurrence.every, weekdays = recurrence.weekdays.map { it.isoDayNumber }.sorted(),
+        until = recurrence.until?.toString(),
+    )
+    is Recurrence.Months -> ProposedRecurrenceDocument(
+        "month", recurrence.every, dayOfMonth = recurrence.dayOfMonth, until = recurrence.until?.toString(),
+    )
 }
 
 private fun itemOf(

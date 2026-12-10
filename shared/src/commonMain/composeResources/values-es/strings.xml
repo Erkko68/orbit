@@ -622,6 +622,16 @@
     </plurals>
     <string name="plan_confirm">Confirmar</string>
     <string name="plan_save_failed">No se ha podido guardar el plan, así que no se ha añadido nada. Inténtalo de nuevo.</string>
+    <string name="plan_change_added">Nueva</string>
+    <string name="plan_change_changed">Cambiada</string>
+    <string name="plan_change_removed">Quitada</string>
+    <string name="plan_keep_named">Mantener %1$s</string>
+    <string name="plan_adjust">Pide un cambio</string>
+    <string name="plan_adjust_placeholder">Ben saca la basura, pasa la limpieza al domingo…</string>
+    <string name="plan_adjust_action">Cambiar el plan</string>
+    <string name="plan_adjusting">Cambiando el plan…</string>
+    <string name="plan_adjust_retry">Vuelve a intentarlo o cambia las propuestas una a una.</string>
+    <string name="plan_adjust_by_hand">Aún puedes cambiar las propuestas una a una.</string>
     <string name="effort_title">Esfuerzo</string>
     <string name="effort_add">Añadir esfuerzo</string>
     <string name="effort_points">Puntos: %1$d</string>

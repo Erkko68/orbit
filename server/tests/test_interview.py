@@ -11,7 +11,7 @@ from assistant.interview import (
     next_step,
     parse_question,
 )
-from assistant.proposals import PLAN_SCHEMA, item_errors
+from assistant.proposals import PLAN_SCHEMA, by_name, item_errors, with_handles
 
 SIGNED_IN = "ana"
 
@@ -112,7 +112,7 @@ class Model:
 
     def __call__(self, prompt, schema):
         self.prompts.append((prompt, schema))
-        return self.plan if schema is PLAN_SCHEMA else self.question
+        return self.plan if "items" in schema["properties"] else self.question
 
 
 def test_the_first_question_asks_what_to_organise_without_the_model():
@@ -140,7 +140,8 @@ def test_asks_the_next_question_with_the_space_and_what_was_answered():
     [(prompt, schema)] = model.prompts
     assert schema is QUESTION_SCHEMA
     assert 'The space is called "Rome trip". Its members, the user first:' in prompt
-    assert "- m1: Ana" in prompt and "- m2: Ben" in prompt
+    assert "- Ana (the user, who is talking to you)\n- Ben\n" in prompt
+    assert "m1" not in prompt and "m2" not in prompt
     assert "- Groceries" in prompt
     assert "Q: Who lives there?\nA: Family, two kids" in prompt
     # How many questions to ask is the model's to decide: the prompt names no budget.
@@ -169,7 +170,7 @@ def test_once_the_model_is_ready_it_proposes_the_checked_plan_for_the_space():
     # An existing space gets no other space, whatever the model proposed.
     assert result == {"plan": {"version": 1, "items": [BINS]}}
     plan_prompt, schema = model.prompts[1]
-    assert schema is PLAN_SCHEMA
+    assert schema == by_name(PLAN_SCHEMA, ["Ana", "Ben"])
     assert "Today is Monday 2026-11-16." in plan_prompt
     assert "- 2026-11-22 Sunday (7)" in plan_prompt
     assert "2026-11-30" not in plan_prompt
@@ -182,7 +183,7 @@ def test_at_the_safety_limit_it_proposes_without_asking_again():
     result = next_step(SIGNED_IN, interview([ANSWER] * MAX_QUESTIONS), model)
 
     assert "plan" in result
-    assert [schema for _, schema in model.prompts] == [PLAN_SCHEMA]
+    assert [schema for _, schema in model.prompts] == [by_name(PLAN_SCHEMA, ["Ana", "Ben"])]
 
 
 def test_a_new_space_plan_names_the_space():
@@ -303,4 +304,32 @@ def test_every_example_item_in_the_plan_prompt_is_a_valid_proposal():
     examples = [json.loads(line) for line in plan_prompt.splitlines() if line.startswith('{"title"')]
 
     assert len(examples) == 5
-    assert all(item_errors(example, {"m1", "m2", "m3"}) == [] for example in examples)
+    # The examples' other members are made up; with them in the space, every example is a valid item.
+    handles = {"ana": "m1", "ben": "m2", "carla": "m3"}
+    assert all(item_errors(with_handles(example, handles), {"m1", "m2", "m3"}) == [] for example in examples)
+
+
+def test_the_model_picks_members_by_name_and_the_plan_names_them_by_handle():
+    by_names = {"title": "Bins", "modules": {"assignment": {"mode": "rotation", "order": ["Ben", " ana "]}}}
+    model = Model(question=valid(ready=True), plan={"version": 1, "items": [by_names]})
+
+    result = next_step(SIGNED_IN, interview([ANSWER]), model)
+
+    assert result["plan"]["items"][0]["modules"]["assignment"]["order"] == ["m2", "m1"]
+    names = model.prompts[1][1]["properties"]["items"]["items"]["properties"]["modules"]["properties"]["assignment"]
+    assert names["anyOf"][1]["properties"]["order"]["items"]["enum"] == ["Ana", "Ben"]
+
+
+def test_a_name_that_is_not_a_member_drops_the_item():
+    stranger = {"title": "Bins", "modules": {"assignment": {"mode": "member", "assignees": ["Zoe"]}}}
+    model = Model(question=valid(ready=True), plan={"version": 1, "items": [stranger, BINS]})
+
+    assert next_step(SIGNED_IN, interview([ANSWER]), model)["plan"]["items"] == [BINS]
+
+
+def test_members_who_share_a_name_are_told_apart():
+    model = Model()
+
+    next_step(SIGNED_IN, interview([ANSWER], members=[{"name": "Ana"}, {"name": "ana"}, {"name": "Ben"}]), model)
+
+    assert "- Ana (1) (the user, who is talking to you)\n- ana (2)\n- Ben\n" in model.prompts[0][0]

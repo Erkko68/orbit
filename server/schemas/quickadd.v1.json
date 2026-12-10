@@ -28,7 +28,7 @@
               "paidBy": {
                 "type": "string",
                 "pattern": "^m[1-9][0-9]*$",
-                "description": "The handle of the member who pays, only when the text says who. Otherwise the user pays."
+                "description": "The member who pays, only when the text says who. Otherwise the user pays."
               }
             },
             "required": ["amountCents"],

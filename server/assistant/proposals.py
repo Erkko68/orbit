@@ -3,7 +3,7 @@
 import json
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date
 
 from assistant import SCHEMAS
@@ -34,6 +34,9 @@ PLAN_SCHEMA = load(f"plan.v{PLAN_VERSION}.json")
 SPACE_SCHEMA = PLAN_SCHEMA["properties"]["space"]
 ITEM_SCHEMA = PLAN_SCHEMA["properties"]["items"]["items"]
 
+# How the schemas name a member: by a handle for this request, m1 first.
+HANDLE_PATTERN = "^m[1-9][0-9]*$"
+
 # The item rules the app's validateItem has too.
 TITLE_MAX_LENGTH = 120
 
@@ -52,6 +55,42 @@ def checked_plan(plan: object, handles: set[str]) -> dict:
         raise ValueError("; ".join(plan_errors))
     items = kept(plan["items"], lambda item: item_errors(item, handles), "plan")
     return {**plan, "items": items}
+
+
+def by_name(schema: object, names: list[str]) -> object:
+    """
+    [schema] as the model is given it: each member handle (m1, m2) is one of the members' [names] instead. A small model
+    picks "Ana" for "give it to Ana" far more reliably than the handle it would have to look up, and the enum keeps it
+    to the people in the space. [with_handles] turns the names back before anything is checked.
+    """
+    if isinstance(schema, list):
+        return [by_name(node, names) for node in schema]
+    if not isinstance(schema, dict):
+        return schema
+    if schema.get("pattern") == HANDLE_PATTERN and names:
+        return {"type": "string", "enum": names, "description": "A member's name, exactly as the space lists it."}
+    return {key: by_name(value, names) for key, value in schema.items()}
+
+
+def with_handles(item: object, handle_of: Mapping[str, str]) -> object:
+    """[item] with each member the model named back to its handle; [handle_of] is by casefolded name. A name it does not
+    know stays as written, so the check finds it is not in the space."""
+    return renamed(item, lambda name: handle_of.get(name.strip().casefold(), name))
+
+
+def renamed(item: object, rename: Callable[[str], str]) -> object:
+    """[item] with each member of its assignment passed through [rename]."""
+    if not isinstance(item, dict) or not isinstance(item.get("modules"), dict):
+        return item
+    assignment = item["modules"].get("assignment")
+    if not isinstance(assignment, dict):
+        return item
+    people = {
+        key: [rename(member) if isinstance(member, str) else member for member in value]
+        for key, value in assignment.items()
+        if key in ("assignees", "order") and isinstance(value, list)
+    }
+    return {**item, "modules": {**item["modules"], "assignment": {**assignment, **people}}}
 
 
 def kept(proposals: list, errors_of: Callable[[object], list[str]], source: str) -> list:

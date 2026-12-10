@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from assistant import auth, providers, push, quota
+from assistant.adjust import adjust_plan
 from assistant.interview import AssistantError, Generate, next_step
 from assistant.quickadd import quick_add
 
@@ -36,7 +37,11 @@ SECURITY_HEADERS = {
 
 
 # What asks the model: switched off by the kill switch, and counted against the caller's quota.
-ASSISTANT = {("POST", "/interview"): next_step, ("POST", "/quick-add"): quick_add}
+ASSISTANT = {
+    ("POST", "/interview"): next_step,
+    ("POST", "/quick-add"): quick_add,
+    ("POST", "/adjust-plan"): adjust_plan,
+}
 
 
 def assistant_enabled(env: Mapping[str, str]) -> bool:
@@ -68,7 +73,7 @@ def respond(
 ) -> tuple[int, dict]:
     """
     The HTTP status and JSON body for a request, apart from the socket so tests can call it directly. Every signed-in
-    call to the assistant (the interview, quick add) counts against the caller's quota ([meter]) before the model is asked. A change to an item
+    call to the assistant (the interview, quick add, a plan adjustment) counts against the caller's quota ([meter]) before the model is asked. A change to an item
     is pushed to the space's other members ([notify]), whether the assistant is on or not.
     """
     if (method, path) == ("GET", "/health"):
