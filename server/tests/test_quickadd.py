@@ -4,7 +4,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from assistant.interview import MAX_TEXT, AssistantError
-from assistant.proposals import item_errors, schema_errors
+from assistant.proposals import by_name, item_errors, schema_errors, with_handles
 from assistant.quickadd import (
     PROPOSAL_SCHEMA,
     QUICK_ADD_SCHEMA,
@@ -70,11 +70,11 @@ def test_the_prompt_carries_the_line_the_space_and_the_language():
     quick_add(SIGNED_IN, request(), model)
 
     prompt, schema = model.prompts[0]
-    assert schema is QUICK_ADD_SCHEMA
+    assert schema == by_name(QUICK_ADD_SCHEMA, ["Ana", "Ben"])
     assert "paga el alquiler el día 1 cada mes, 650 €" in prompt
     assert "The user's language: Spanish." in prompt
     assert "Today is Monday 2026-11-16." in prompt
-    assert "- m1: Ana" in prompt and "- m2: Ben" in prompt
+    assert "- Ana (the user, who is talking to you)\n- Ben\n" in prompt
     assert '"Piso"' in prompt
 
 
@@ -219,5 +219,25 @@ def test_every_example_in_the_prompt_is_a_valid_proposal():
     examples = [json.loads(line) for line in model.prompts[0][0].splitlines() if line.startswith('{"item"')]
 
     assert len(examples) == 4
+    # Ana is the user and Ben a member, so the examples' names are this request's.
+    handles = {"ana": "m1", "ben": "m2"}
+    examples = [{**example, "item": with_handles(example["item"], handles)} for example in examples]
+    examples = [
+        {**example, "cost": {**example["cost"], "paidBy": handles[example["cost"]["paidBy"].casefold()]}}
+        if "paidBy" in example.get("cost", {}) else example
+        for example in examples
+    ]
     assert all(proposal_errors(example, HANDLES) == [] for example in examples)
     assert all(item_errors(example["item"], HANDLES) == [] for example in examples)
+
+
+def test_who_has_it_and_who_paid_come_back_as_handles():
+    dinner = {
+        "item": {"title": "Cena", "modules": {"assignment": {"mode": "member", "assignees": ["Ben"]}}},
+        "cost": {"amountCents": 4860, "paidBy": "ana"},
+    }
+
+    result = quick_add(SIGNED_IN, request(), Model(dinner))
+
+    assert result["items"][0]["item"]["modules"]["assignment"]["assignees"] == ["m2"]
+    assert result["items"][0]["cost"]["paidBy"] == "m1"

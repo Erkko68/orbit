@@ -29,8 +29,8 @@ recurrence: only when the line says it repeats, always together with a schedule.
 - {"unit": "week", "every": 1, "weekdays": [1, 4]}: every Monday and Thursday (1 is Monday, 7 is Sunday).
 - {"unit": "month", "every": 1, "dayOfMonth": 1}: on the 1st of every month.
 
-assignment: only when the line names who does it. Use only the handles listed with the members below (m1, m2…), never a name. The user is m1: "I", "me" and "my" are m1.
-- {"mode": "member", "assignees": ["m2"]}: that member.
+assignment: only when the line names who does it. Write each member's name exactly as the space lists it below, even when the line spells it differently or uses a nickname that clearly means them. The user is $user: "I", "me" and "my" are them.
+- {"mode": "member", "assignees": ["Ben"]}: that member.
 - {"mode": "anyone"}: "anyone", "whoever is free".
 
 checklist: what to buy or the steps the line lists, each entry once.
@@ -41,11 +41,11 @@ reminder: only when the line asks to be reminded, always together with a schedul
 
 cost: only when the line gives an amount.
 - amountCents: the amount in cents, as a whole number: "650 €" is 65000, "12,50 €" and "12.50 €" are 1250.
-- paidBy: the handle of who pays, only when the line says who. Leave it out otherwise.
+- paidBy: the name of who pays, as the space lists it, only when the line says who ("I paid" is $user). Leave it out otherwise.
 
 # Examples
 
-They show the shape only: your items come from the user's line, in the user's language, with this space's members and days.
+They show the shape only: your items come from the user's line, in the user's language, with this space's members and days. Ben is made up: use only the members listed below.
 
 "pay the rent on the 1st every month, 650 €":
 {"item": {"title": "Pay the rent", "modules": {"schedule": {"date": "$first"}, "recurrence": {"unit": "month", "every": 1, "dayOfMonth": 1}}}, "cost": {"amountCents": 65000}}
@@ -53,11 +53,11 @@ They show the shape only: your items come from the user's line, in the user's la
 "buy milk and eggs":
 {"item": {"title": "Groceries", "modules": {"checklist": {"entries": [{"text": "Milk"}, {"text": "Eggs"}]}}}}
 
-"m2 takes out the bins every Monday at 8:00, remind them the night before":
-{"item": {"title": "Take out the bins", "modules": {"schedule": {"date": "$monday", "time": "08:00"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [1]}, "assignment": {"mode": "member", "assignees": ["m2"]}, "reminder": {"offsetsMinutes": [720]}}}}
+"Ben takes out the bins every Monday at 8:00, remind him the night before":
+{"item": {"title": "Take out the bins", "modules": {"schedule": {"date": "$monday", "time": "08:00"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [1]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "reminder": {"offsetsMinutes": [720]}}}}
 
 "dinner on Saturday at 21:00, I paid 48,60":
-{"item": {"title": "Dinner", "modules": {"schedule": {"date": "$saturday", "time": "21:00"}}}, "cost": {"amountCents": 4860, "paidBy": "m1"}}
+{"item": {"title": "Dinner", "modules": {"schedule": {"date": "$saturday", "time": "21:00"}}}, "cost": {"amountCents": 4860, "paidBy": "$user"}}
 
 # Rules
 

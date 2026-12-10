@@ -8,17 +8,18 @@ or email.
 
 import logging
 import os
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from string import Template
 
 from assistant import PROMPTS
-from assistant.proposals import PLAN_SCHEMA, checked_plan
+from assistant.proposals import PLAN_SCHEMA, by_name, checked_plan, with_handles
 from assistant.removals import REMOVAL_SCHEMA, Removable, checked_removal, parse_removable, removable_text
 
 QUESTION_PROMPT = Template((PROMPTS / "question.v4.md").read_text(encoding="utf-8"))
-PLAN_PROMPT = Template((PROMPTS / "plan.v3.md").read_text(encoding="utf-8"))
+PLAN_PROMPT = Template((PROMPTS / "plan.v4.md").read_text(encoding="utf-8"))
 REMOVAL_PROMPT = Template((PROMPTS / "removal.v1.md").read_text(encoding="utf-8"))
 
 # The model decides how many questions it needs, and never sees this: it is only a safety net, MAX_QUESTIONS in the
@@ -95,13 +96,24 @@ class Interview:
     language: str
     today: date
     new_space: bool
-    # (handle, name) of each member, in the order the app maps handles back to uids. The user comes first, as m1.
+    # (handle, name) of each member, in the order the app maps handles back to uids. The user comes first, as m1. Each
+    # name is unique (a second Ana is "Ana (2)"): it is how the model picks a member.
     members: list[tuple[str, str]]
     items: list[str]
     # The space's name, empty for a new space.
     space: str = ""
     # The items the user may delete, for a removal request (#89).
     removable: list[Removable] = field(default_factory=list)
+
+    @property
+    def names(self) -> list[str]:
+        """The members' names, the user first: what the model writes for a member."""
+        return [name for _, name in self.members]
+
+    @property
+    def handle_of(self) -> dict[str, str]:
+        """Each member's handle by casefolded name, to turn what the model wrote back into handles."""
+        return {name.casefold(): handle for handle, name in self.members}
 
 
 def parse_interview(data: object) -> Interview:
@@ -124,12 +136,25 @@ def parse_interview(data: object) -> Interview:
         language=LANGUAGES.get(language, "English") if isinstance(language, str) else "English",
         today=date.fromisoformat(today) if isinstance(today, str) else date.today(),
         new_space=data.get("newSpace") is True,
-        members=[(f"m{index}", _text(member.get("name") if isinstance(member, dict) else None, "member name"))
-                 for index, member in enumerate(members, start=1)],
+        members=[(f"m{index}", name) for index, name in enumerate(_unique(
+            [_text(member.get("name") if isinstance(member, dict) else None, "member name") for member in members]
+        ), start=1)],
         items=[title[:MAX_TEXT] for title in items[:MAX_ITEMS]],
         space=_optional_text(data.get("space"), "space"),
         removable=parse_removable(data.get("removable")),
     )
+
+
+def _unique(names: list[str]) -> list[str]:
+    """[names], each a name of its own: a name two members share is numbered, "Ana (1)" and "Ana (2)"."""
+    counts = Counter(name.casefold() for name in names)
+    seen: Counter[str] = Counter()
+    unique = []
+    for name in names:
+        key = name.casefold()
+        seen[key] += 1
+        unique.append(f"{name} ({seen[key]})" if counts[key] > 1 else name)
+    return unique
 
 
 def _answer(answer: object) -> Answer:
@@ -197,14 +222,17 @@ def parse_question(answer: object, position: int) -> dict:
 
 
 def context_text(interview: Interview) -> str:
-    """What the model knows about the space, with each member as a handle and a name, the user first."""
+    """What the model knows about the space, with each member by name, the user first. The model never sees a handle."""
     if interview.new_space:
         space = "The user is setting up a new space. Until they invite people, they are its only member:"
     elif interview.space:
         space = f'The space is called "{interview.space}". Its members, the user first:'
     else:
         space = "The space already exists. Its members, the user first:"
-    members = "\n".join(f"- {handle}: {name}" for handle, name in interview.members) or "- (none listed)"
+    members = "\n".join(
+        f"- {name} (the user, who is talking to you)" if index == 0 else f"- {name}"
+        for index, name in enumerate(interview.names)
+    ) or "- (none listed)"
     items = "\n".join(f"- {title}" for title in interview.items) or "- (none yet)"
     return f"{space}\n{members}\n\nItems the space already has:\n{items}"
 
@@ -297,8 +325,8 @@ def _plan(interview: Interview, generate: Generate) -> dict:
     if interview.new_space:
         space_rule = (
             'Also propose the space: a short name for it, as the group would call it ("Flat 4B", "The Garcías"), '
-            "and an accent from 0 to 5. Until the user invites people they are its only member, m1: assign items to "
-            'm1 or to anyone, and never propose a rotation.'
+            f"and an accent from 0 to 5. Until the user invites people they are its only member, {user_name(interview)}: "
+            "assign items to them or to anyone, and never propose a rotation."
         )
     else:
         space_rule = "The space exists already: do not propose one."
@@ -309,15 +337,23 @@ def _plan(interview: Interview, generate: Generate) -> dict:
         calendar=calendar_text(interview.today),
         **example_dates(interview.today),
         space_rule=space_rule,
+        user=user_name(interview),
         language=interview.language,
     )
-    plan = generate(prompt, PLAN_SCHEMA)
+    plan = generate(prompt, by_name(PLAN_SCHEMA, interview.names))
     if not interview.new_space and isinstance(plan, dict):
         plan = {key: value for key, value in plan.items() if key != "space"}
+    if isinstance(plan, dict) and isinstance(plan.get("items"), list):
+        plan = {**plan, "items": [with_handles(item, interview.handle_of) for item in plan["items"]]}
     plan = checked_plan(plan, {handle for handle, _ in interview.members})
     if interview.new_space and "space" not in plan:
         raise ValueError("the plan for a new space does not name it")
     return plan
+
+
+def user_name(interview: Interview) -> str:
+    """The name of the user talking to the assistant, the first member, as the prompts call them."""
+    return interview.names[0] if interview.names else "the user"
 
 
 def _removal(interview: Interview, generate: Generate) -> dict:

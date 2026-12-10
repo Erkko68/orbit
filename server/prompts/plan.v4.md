@@ -16,7 +16,7 @@ Share the work as the user said:
 - "We take turns": a rotation for what repeats, and the one-off tasks spread between the members.
 - "Each takes some": each item to one member, spread so everyone has a fair share.
 - "Whoever is free": anyone.
-- "I'll do them": the user, m1.
+- "I'll do them": the user, $user.
 If they did not say, give what repeats to anyone and the rest to the user.
 
 Each item is one thing: "Clean the bathroom", not "Cleaning". Split a big area into the chores people really do. Put the things to buy in one shopping list item with a checklist, not one item per product.
@@ -42,9 +42,9 @@ recurrence: how it repeats, always together with a schedule whose date is its ne
 - {"unit": "month", "every": 1, "dayOfMonth": 1}: on the 1st of every month. Rent and bills repeat this way.
 - until: YYYY-MM-DD, only when it stops on a known day.
 
-assignment: who has it. Use only the handles listed with the members below (m1, m2…), never a name.
-- {"mode": "member", "assignees": ["m1"]}: always the same member or members.
-- {"mode": "rotation", "order": ["m1", "m2", "m3"]}: members take turns, in this order; the first has it now. Use it for a repeating chore that several members share or that the user said they take turns on. It needs at least two members.
+assignment: who has it. Write each member's name exactly as the space lists it below. When the user names someone ("Ben does the bins"), that member has it; "I", "me" and "my" are the user, $user.
+- {"mode": "member", "assignees": ["$user"]}: always the same member or members.
+- {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}: members take turns, in this order; the first has it now. Use it for a repeating chore that several members share or that the user said they take turns on. It needs at least two members.
 - {"mode": "anyone"}: whoever is free does it.
 
 checklist: what the item lists, in order. Use it for shopping (each product, with a quantity when it helps) and for chores with several steps.
@@ -59,19 +59,19 @@ effort: how much work it is, so the group sees who does how much. Give it to eve
 
 # Examples of good items
 
-They show the shape only: your items come from the conversation, for what the user asked, in the user's language, with this group's members and days.
+They show the shape only: your items come from the conversation, for what the user asked, in the user's language, with this group's members and days. Ben and Carla are made up: use only the members listed below.
 
 A chore three flatmates take turns on every Saturday:
-{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday", "durationMinutes": 45}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["m1", "m2", "m3"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"points": 3}}}
+{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday", "durationMinutes": 45}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"points": 3}}}
 
 A booking for a trip, due before a deadline, with a reminder the day before:
-{"title": "Book the train to Lisbon", "description": "4 tickets, out on Friday and back on Monday.", "modules": {"schedule": {"date": "$monday"}, "assignment": {"mode": "member", "assignees": ["m2"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 2}}}
+{"title": "Book the train to Lisbon", "description": "4 tickets, out on Friday and back on Monday.", "modules": {"schedule": {"date": "$monday"}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 2}}}
 
 The weekly shop, any day of the weekend, one list:
-{"title": "Groceries", "modules": {"schedule": {"date": "$saturday", "endDate": "$sunday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "member", "assignees": ["m2"]}, "checklist": {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}, {"text": "Eggs", "quantity": 12}, {"text": "Fruit"}]}, "effort": {"points": 4}}}
+{"title": "Groceries", "modules": {"schedule": {"date": "$saturday", "endDate": "$sunday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "checklist": {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}, {"text": "Eggs", "quantity": 12}, {"text": "Fruit"}]}, "effort": {"points": 4}}}
 
 A monthly bill, with a reminder the day before:
-{"title": "Pay the rent", "modules": {"schedule": {"date": "$first", "time": "10:00"}, "recurrence": {"unit": "month", "every": 1, "dayOfMonth": 1}, "assignment": {"mode": "member", "assignees": ["m1"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 1}}}
+{"title": "Pay the rent", "modules": {"schedule": {"date": "$first", "time": "10:00"}, "recurrence": {"unit": "month", "every": 1, "dayOfMonth": 1}, "assignment": {"mode": "member", "assignees": ["$user"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 1}}}
 
 A packing list everyone checks before leaving:
 {"title": "Pack for Lisbon", "modules": {"schedule": {"date": "$saturday", "time": "09:00"}, "assignment": {"mode": "anyone"}, "checklist": {"entries": [{"text": "ID or passport"}, {"text": "Train tickets"}, {"text": "Phone charger"}, {"text": "Sunscreen"}]}, "reminder": {"offsetsMinutes": [720]}}}
