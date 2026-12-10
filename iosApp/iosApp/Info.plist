@@ -18,6 +18,9 @@
         <string>Orbit uses the microphone when you dictate an answer.</string>
         <key>NSSpeechRecognitionUsageDescription</key>
         <string>Orbit turns what you dictate into text.</string>
+        <!-- Receipt scanning: the camera. The photo library needs no permission. -->
+        <key>NSCameraUsageDescription</key>
+        <string>Orbit uses the camera when you scan a receipt.</string>
         <key>UILaunchScreen</key>
         <dict>
             <key>UIColorName</key>

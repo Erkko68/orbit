@@ -1,3 +1,6 @@
 /* Dictation (ADR 0006): the permission prompts. English is in Info.plist. */
 "NSMicrophoneUsageDescription" = "Orbit usa el micrófono cuando dictas una respuesta.";
 "NSSpeechRecognitionUsageDescription" = "Orbit convierte en texto lo que dictas.";
+
+/* Receipt scanning: the camera prompt. */
+"NSCameraUsageDescription" = "Orbit usa la cámara cuando escaneas un tique.";

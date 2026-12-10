@@ -29,5 +29,5 @@ The image never leaves the phone, and no assistant call is made.
 - An unusual layout (columns far apart, a crumpled or rotated photo) can give wrong or missing lines. The user fixes them in the sheet; the "To check" row says something is off.
 - A tilt is undone from the lines' angle, but a curled or folded receipt bends its rows and can still split a name from its price.
 - ML Kit's Document Scanner, which crops a page before it is read, was left out: it adds a Play services screen and a download. Worth a look if capture quality turns out to be the problem.
-- iOS needs Vision to return a box for each line too, as ML Kit does on Android (#334). Until then iOS offers no scan.
+- iOS uses Vision, which also gives each line's box and corners; they are turned into the same pixels, y down, and clockwise angle as ML Kit's (#334).
 - Domain tests cover the rules from boxes, so a layout that fails becomes a test.
