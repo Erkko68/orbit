@@ -307,7 +307,7 @@ An entry of the ledger. Balances are derived from these on the device and never 
 | `title` | string | yes | 1 to 120 characters after trimming |
 | `paidBy` | uid | yes | Who paid. For a settlement, the debtor. |
 | `split` | map of uid to integer | yes | Cents each member owes, each above 0: the only amount stored, and the total is its sum. Replaced whole on an edit. For a settlement, one entry: the creditor. |
-| `customAllocation` | map of uid to boolean | no | Editing intent for Custom amounts/Percentages (#283): keys are selected participants, including zero shares; `true` is automatic, `false` manual. Covers every `split` key. No amounts or percentages. Removed when saving Equal/Weights. |
+| `customAllocation` | map of uid to boolean | no | Editing intent for Custom amounts/Percentages (#283): keys are selected participants, including zero shares; `true` is automatic, `false` manual. Covers every `split` key. No amounts or percentages. Removed when saving Equal, Weights or By line. |
 | `date` | string | yes | `YYYY-MM-DD`, chosen by the user |
 | `kind` | string | yes | `expense` or `settlement`. Never changes. Unknown reads as `expense`, because it still moves money. |
 | `itemId` | string | no | The source item: its cost added it (ADR 0014), or a member added its checklist as an expense (#60). Never changes. |
@@ -342,7 +342,7 @@ sum to the typed amount without overflowing Long. Weights and percentages (#55, 
 out of 10 000 hundredths) take each share's floor and give the leftover cents, one each, to positive weights
 in uid order. With automatic shares (#283), Custom amounts splits only what the manual cents leave among the
 automatic people, and Percentages splits the exact remaining percentage and gives the leftover cents by uid to parts
-with a fraction. Only cents are stored, so reopening one shows Custom amounts. The expense form parses regional
+with a fraction. By line (#99) splits each receipt line equally between who had it and adds the parts up; the lines must add up to the amount. Only cents are stored, so reopening one shows Custom amounts. The expense form parses regional
 decimal/grouping separators without floating point and saves only after the user chooses Save. Editing starts with
 the stored exact shares; deleting an entry uses the existing creator-or-manager permission.
 

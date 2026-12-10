@@ -17,6 +17,7 @@ import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.domain.usecase.ExpenseSplitProgress
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
 import com.orbit.app.domain.usecase.SplitDraft
+import com.orbit.app.domain.usecase.SplitLine
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 
@@ -81,6 +82,12 @@ data class ExpenseUiState(
     /** A checklist already supplies the title: the first thing to enter is the purchase amount. */
     val focusAmount: Boolean get() = !editing && !planning && sourceItemId != null
     val custom: Boolean get() = mode == ExpenseSplit.EXACT || mode == ExpenseSplit.PERCENTAGES
+
+    /** The split lists everyone with their share: not by line, where each line shows who had it. */
+    val splitsByPerson: Boolean get() = mode != ExpenseSplit.LINES
+
+    /** Each person types their share: not when it is even or comes from the lines. */
+    val sharesTyped: Boolean get() = mode != ExpenseSplit.EQUAL && mode != ExpenseSplit.LINES
     val customAllocation: Map<String, Boolean>?
         get() = if (custom) selected.associateWith { it in automatic } else null
     private val draft: SplitDraft
@@ -91,14 +98,18 @@ data class ExpenseUiState(
             automatic = automatic,
             values = selected.associateWith { id ->
                 when (mode) {
-                    ExpenseSplit.EQUAL -> null
+                    ExpenseSplit.EQUAL, ExpenseSplit.LINES -> null
                     ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, decimals)
                     ExpenseSplit.PERCENTAGES ->
                         parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
                     ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
                 }
             },
+            lines = receiptLines.map { SplitLine(it.amount, lineMembers(it.members)) },
         )
+
+    /** Who has a line: its own people, or everyone in the split. */
+    fun lineMembers(members: Set<String>?): Set<String> = members ?: selected
     private val automaticIds: Set<String> get() = draft.automaticIds
 
     /** The currency's sign, on the side of the amount the device writes it. */
@@ -118,7 +129,7 @@ data class ExpenseUiState(
     val shareInputs: Map<String, String>
         get() = selected.associateWith { id ->
             when {
-                mode == ExpenseSplit.EQUAL || id in automaticIds -> ""
+                !sharesTyped || id in automaticIds -> ""
                 mode == ExpenseSplit.EXACT -> exact[id].orEmpty()
                 mode == ExpenseSplit.PERCENTAGES -> percentages[id].orEmpty()
                 else -> weights[id] ?: "1"
@@ -182,19 +193,29 @@ data class ExpenseUiState(
         get() = scanAvailable && canWrite && !editing && !planning && !scanning && !loading && !loadFailed &&
                 !missing && !submitting && !closed
 
+    /** The receipt's lines: anything but a settlement, which is one payment. */
+    val showsLines: Boolean get() = original?.kind != ExpenseKind.SETTLEMENT
+
+    /** The faces of who has [line], shown on it while the split goes by line. */
+    fun linePeople(line: ReceiptLine): List<ItemFace> =
+        if (mode == ExpenseSplit.LINES) people.filter { it.id in lineMembers(line.members) } else emptyList()
+
     /** What the receipt's lines add up to. */
     val receiptLinesTotal: Long get() = receiptLines.sumOf { it.amount }
 
     /**
      * How far the lines are from the amount: what they leave out (positive) or go over by (negative). Null when they
-     * match or there is nothing to compare: it is a line to check, never a reason not to save.
+     * match or there is nothing to compare. A line to check, which stops Save only by line, where it is the split.
      */
     val receiptDifference: Long?
-        get() = cents?.takeIf { receiptLines.isNotEmpty() }?.let { it - receiptLinesTotal }?.takeIf { it != 0L }
+        get() = cents?.takeIf { receiptLines.isNotEmpty() || !splitsByPerson }?.let { it - receiptLinesTotal }
+            ?.takeIf { it != 0L }
 
     /** The amount typed in the line sheet, in minor units. */
     val lineDraftCents: Long? get() = lineDraft?.let { parseMoney(it.amount, locale, decimals) }?.takeIf { it > 0 }
-    val canSaveLine: Boolean get() = lineDraft?.name?.isNotBlank() == true && lineDraftCents != null
+    val canSaveLine: Boolean
+        get() = lineDraft?.let { it.name.isNotBlank() && it.quantity > 0 && it.members?.isEmpty() != true } == true &&
+                lineDraftCents != null
 
     /** A planned cost is the item's, which every member edits; an entry is its creator's or a manager's to delete. */
     val canDelete: Boolean

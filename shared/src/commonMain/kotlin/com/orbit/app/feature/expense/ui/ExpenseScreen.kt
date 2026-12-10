@@ -242,6 +242,13 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             )
         }
     }
+    if (state.splitsByPerson) SplitSection(state, viewModel)
+    if (state.failed && !state.deleteOpen) OrbitErrorText(stringResource(Res.string.expense_write_failed))
+}
+
+/** Everyone the expense is split between, with their share. By line, the lines say it instead. */
+@Composable
+private fun SplitSection(state: ExpenseUiState, viewModel: ExpenseViewModel) {
     OrbitHeading(
         title = stringResource(Res.string.expense_split),
         subtitle = state.splitTotals?.let {
@@ -259,7 +266,6 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
     OrbitGroup(state.people, key = { it.id }, Modifier.fillMaxWidth()) { person ->
         SplitRow(person, state, viewModel)
     }
-    if (state.failed && !state.deleteOpen) OrbitErrorText(stringResource(Res.string.expense_write_failed))
 }
 
 private val ExpenseSplit.label
@@ -268,6 +274,7 @@ private val ExpenseSplit.label
         ExpenseSplit.EXACT -> Res.string.expense_exact
         ExpenseSplit.PERCENTAGES -> Res.string.expense_percentages
         ExpenseSplit.WEIGHTS -> Res.string.expense_weights
+        ExpenseSplit.LINES -> Res.string.expense_lines
     }
 
 private val ExpenseSplit.hint
@@ -276,6 +283,7 @@ private val ExpenseSplit.hint
         ExpenseSplit.EXACT -> Res.string.expense_exact_hint
         ExpenseSplit.PERCENTAGES -> Res.string.expense_percentages_hint
         ExpenseSplit.WEIGHTS -> Res.string.expense_weights_hint
+        ExpenseSplit.LINES -> Res.string.expense_lines_hint
     }
 
 /**
@@ -286,7 +294,7 @@ private val ExpenseSplit.hint
 @Composable
 private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: ExpenseViewModel) {
     val selected = person.id in state.selected
-    val typed = selected && state.mode != ExpenseSplit.EQUAL
+    val typed = selected && state.sharesTyped
     val toggle = { viewModel.toggleMember(person.id) }
     OrbitGroupRow(Modifier.fillMaxWidth(), onClick = if (state.submitting) null else toggle) {
         val face = person.face()

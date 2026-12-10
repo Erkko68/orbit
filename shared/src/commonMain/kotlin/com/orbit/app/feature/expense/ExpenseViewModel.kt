@@ -249,7 +249,7 @@ class ExpenseViewModel(
     fun openReceiptLine(id: Int) = edit { state ->
         val line = state.receiptLines.firstOrNull { it.id == id } ?: return@edit state
         val amount = moneyInput(line.amount.absoluteValue, state.locale, currencyDecimals(state.currency))
-        state.copy(lineDraft = ReceiptLineDraft(id, line.name, amount))
+        state.copy(lineDraft = ReceiptLineDraft(id, line.name, amount, line.quantity, line.members))
     }
 
     /** A line the scan missed, added by hand. */
@@ -259,22 +259,35 @@ class ExpenseViewModel(
         if (isMoneyInput(value)) it.copy(lineDraft = it.lineDraft?.copy(amount = value)) else it
     }
 
+    fun onLineQuantityChange(value: Int) = edit { it.copy(lineDraft = it.lineDraft?.copy(quantity = value)) }
+
+    /** Who had the line: starting from everyone, and back to everyone once all of the split have it again. */
+    fun toggleLineMember(id: String) = edit { state ->
+        val draft = state.lineDraft ?: return@edit state
+        val members = state.lineMembers(draft.members).let { if (id in it) it - id else it + id }
+        state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.selected }))
+    }
+
     fun dismissReceiptLine() = edit { it.copy(lineDraft = null) }
 
-    /**
-     * The sheet's line replaces the one it opened, keeping its quantity and whether it is a discount, or joins the end
-     * as one of one.
-     */
+    /** The sheet's line replaces the one it opened, keeping whether it is a discount, or joins the end. */
     fun saveReceiptLine() = edit { state ->
         val draft = state.lineDraft
         val amount = state.lineDraftCents
         if (draft == null || amount == null || !state.canSaveLine) return@edit state
         val name = draft.name.trim()
         val lines = if (draft.id == null) {
-            state.receiptLines + ReceiptLine((state.receiptLines.maxOfOrNull { it.id } ?: 0) + 1, name, 1, amount)
+            val id = (state.receiptLines.maxOfOrNull { it.id } ?: 0) + 1
+            state.receiptLines + ReceiptLine(id, name, draft.quantity, amount, draft.members)
         } else {
             state.receiptLines.map {
-                if (it.id == draft.id) it.copy(name = name, amount = if (it.amount < 0) -amount else amount) else it
+                if (it.id != draft.id) return@map it
+                it.copy(
+                    name = name,
+                    quantity = draft.quantity,
+                    amount = if (it.amount < 0) -amount else amount,
+                    members = draft.members,
+                )
             }
         }
         state.copy(receiptLines = lines, lineDraft = null)
@@ -329,7 +342,7 @@ class ExpenseViewModel(
         if (!allowed || id !in it.selected || value == it.shareInputs[id]) return@edit it
         val state = it.copy(automatic = it.automatic - id, allocationChanged = true)
         when (it.mode) {
-            ExpenseSplit.EQUAL -> it
+            ExpenseSplit.EQUAL, ExpenseSplit.LINES -> it
             ExpenseSplit.EXACT -> state.copy(exact = it.exact + (id to value))
             ExpenseSplit.PERCENTAGES -> state.copy(percentages = it.percentages + (id to value))
             ExpenseSplit.WEIGHTS -> state.copy(weights = it.weights + (id to value))

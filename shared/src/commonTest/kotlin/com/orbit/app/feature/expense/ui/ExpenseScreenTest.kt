@@ -362,7 +362,7 @@ class ExpenseScreenTest : ComposeTest() {
 
         onNodeWithText("Add a line").performScrollTo().performClick()
         onNode(hasSetTextAction() and hasText("What was bought")).performTextInput("PASTA")
-        onNode(hasSetTextAction() and hasContentDescription("Amount") and hasAnyAncestor(isDialog()))
+        onNode(hasSetTextAction() and hasContentDescription("Price") and hasAnyAncestor(isDialog()))
             .performTextInput(moneyInput(120, deviceMoneyLocale()))
         onNodeWithText("Done").performClick()
         waitForIdle()
@@ -380,12 +380,46 @@ class ExpenseScreenTest : ComposeTest() {
 
         onNodeWithText("CAFE").performScrollTo().performClick()
         onNodeWithText("Line").assertIsDisplayed()
-        onNodeWithText("Remove line").performClick()
+        onNodeWithText("Remove line").performScrollTo().performClick()
         waitForIdle()
 
         onNodeWithText("CAFE").assertDoesNotExist()
-        onNodeWithText("On the receipt").assertDoesNotExist()
+        // The section stays, with only the row that adds a line.
+        onNodeWithText("Add a line").performScrollTo().assertIsDisplayed()
         assertEquals(140L, vm.uiState.value.cents)
+    }
+
+    @Test
+    fun withoutAScanTheLinesAreTypedByHandAndSplitByWhoHadThem() = runComposeUiTest {
+        val (vm, _) = scanForm(FakeReceiptTextRecognizer(available = false))
+        val locale = deviceMoneyLocale()
+        onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo()
+            .performTextInput(moneyInput(1000, locale))
+        onNodeWithText("Split").performScrollTo().performClick()
+        onNodeWithText("By line").performClick()
+        waitForIdle()
+
+        onNode(hasText("Add a line") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasSetTextAction() and hasText("What was bought")).performTextInput("Wine")
+        onNode(hasSetTextAction() and hasContentDescription("Price") and hasAnyAncestor(isDialog()))
+            .performTextInput(moneyInput(400, locale))
+        onNodeWithText("How many").assertExists()
+        onNodeWithText("Who had it").performScrollTo().assertIsDisplayed()
+        onNode(hasText("bea") and hasClickAction() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        onNodeWithText("Done").performScrollTo().performClick()
+        waitForIdle()
+
+        onNode(hasText("Add a line") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasSetTextAction() and hasText("What was bought")).performTextInput("Pizza")
+        onNode(hasSetTextAction() and hasContentDescription("Price") and hasAnyAncestor(isDialog()))
+            .performTextInput(moneyInput(600, locale))
+        onNodeWithText("Done").performScrollTo().performClick()
+        waitForIdle()
+
+        onNodeWithText("Wine").performScrollTo().assertIsDisplayed()
+        assertEquals(mapOf("ana" to 700L, "bea" to 300L), vm.uiState.value.split)
+        // The lines say who pays what: there is no list of everyone's shares.
+        onNodeWithText("Split between").assertDoesNotExist()
     }
 
     @Test

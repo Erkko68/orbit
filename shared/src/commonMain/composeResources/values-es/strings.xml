@@ -502,6 +502,7 @@
     <string name="expense_exact">Personalizados</string>
     <string name="expense_percentages">Porcentajes</string>
     <string name="expense_weights">Pesos</string>
+    <string name="expense_lines">Por línea</string>
     <string name="expense_percent_sign">%</string>
     <string name="expense_percent">%1$s %</string>
     <string name="expense_equal_hint">Todos pagan lo mismo.</string>
@@ -512,6 +513,7 @@
     <string name="expense_conversion_failed">Completa un reparto válido antes de convertirlo a este modo.</string>
     <string name="expense_share_unavailable">—</string>
     <string name="expense_weights_hint">Números enteros, por ejemplo 2 : 1 : 1.</string>
+    <string name="expense_lines_hint">Cada línea la paga quien la tuvo.</string>
     <string name="expense_weight_share">Peso de %1$s</string>
     <string name="expense_share">Parte de %1$s</string>
     <string name="expense_exact_help">Introduce un total válido y una parte válida para cada persona seleccionada. Usa 0 si no debe nada.</string>
@@ -586,12 +588,15 @@
     <string name="expense_receipt_lines_total">Las líneas suman %1$s</string>
     <string name="expense_receipt_line_quantity">Cantidad: %1$d</string>
     <string name="expense_receipt_add_line">Añadir una línea</string>
-    <string name="expense_receipt_add_line_hint">Algo que la foto no ha leído</string>
+    <string name="expense_receipt_add_line_hint">Lo que se compró, a mano</string>
     <string name="expense_receipt_to_check">Por revisar</string>
     <string name="expense_receipt_missing">No está en las líneas. Revísalas con el tique.</string>
     <string name="expense_receipt_over">Las líneas superan el importe. Revísalas con el tique.</string>
     <string name="expense_receipt_line">Línea</string>
     <string name="expense_receipt_line_name">Qué se ha comprado</string>
+    <string name="expense_receipt_line_price">Precio</string>
+    <string name="expense_receipt_line_count">Cuántos</string>
+    <string name="expense_receipt_line_who">Quién lo tuvo</string>
     <string name="expense_receipt_line_remove">Quitar la línea</string>
     <string name="expense_receipt_line_done">Hecho</string>
     <!-- Checklist to expense (#60) -->

@@ -14,7 +14,7 @@ that split as the only financial source; PR #282 provides the four-mode form and
 
 Add one optional `customAllocation` map of UID to boolean: true is automatic, false manual. Its keys are the
 selected people, including zero shares, and cover every debt UID. Write it with the complete split in the
-existing add/edit operation; delete it when saving Equal or Weights. Store no percentage, preferred mode,
+existing add/edit operation; delete it when saving Equal, Weights or By line. Store no percentage, preferred mode,
 amount, balance or duplicate total. Validate metadata separately from monetary data.
 
 Reopening uses saved cents as-is in Custom amounts with the saved selection/status. No allocation occurs
