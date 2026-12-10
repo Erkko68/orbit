@@ -55,7 +55,7 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 
 **The form.** It has the item's colour header, with the title typed in place and Delete at its end. Then the amount, Paid by and Date (rows that open a sheet), and Split between with how much is assigned. Everyone is one vertical list with their share at the end, or an `OrbitAmountField` with custom amounts; tapping a member includes or excludes them. Save stays at the bottom. It defaults to the signed-in payer, today and all current members. Editing starts from the saved exact shares, former participants included, so opening it never redistributes money. Inputs live in `ExpenseUiState` and nothing is written before Save. Reads offer retry; writes expose failure and an in-flight flag. `core/Money.kt` parses regional amounts into `Long` minor units of the space's currency ([ADR 0020](../adr/0020-one-currency-per-space.md)).
 
-**Split modes (#54, #55, #283).** `domain/usecase/SplitExpense.kt` does the maths, in integer cents.
+**Split modes (#54, #55, #283, #99).** `domain/usecase/SplitExpense.kt` does the maths, in integer cents.
 
 | Mode | Each row | Rounding |
 |---|---|---|
@@ -63,6 +63,7 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 | Custom amounts | An amount | Rounds only among automatic people. Exact shares are checked against the total without overflow |
 | Percentages | A percentage, with the amount it comes to | The automatic one is the exact remainder. With mixed ones each part floors and the leftover cents go by uid to parts that had a fraction |
 | Weights | A whole weight | Fully manual percentages and weights share one rounding rule (#55) |
+| By line | No list of people: each receipt line shows who had it | Each line is split equally between who had it (everyone in the split unless the line says), leftover cents by uid. Valid only when the lines add up to the amount |
 
 - In Custom amounts and Percentages a share is manual or automatic: an automatic share shows its amount greyed in an empty field, typing fixes it, the undo icon releases it, and the automatic people divide what the fixed ones leave. `ExpenseUiState.splitProgress` (from the domain `SplitDraft`, which turns the typed split into cents) says how much is assigned, missing or over; there is no second stored total.
 - Switching between Custom amounts and Percentages converts what is on screen, so a round trip may move a cent, and keeps who is automatic. From Equal everyone is automatic; from Weights everyone is manual. A split that is not valid yet cannot be converted: the mode stays, with an error. Someone left out keeps their draft until the mode changes.
@@ -80,7 +81,8 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
   - The **total** is the largest row with a total word, never a subtotal, change or paid row.
   - The **items** are the rows above the total that end in an amount, minus sums, tax and payments. A leading count or "x2" is the quantity. A weighed row takes its name from the row above. A discount row is a line below zero.
 - The total replaces the amount, and the merchant becomes the title only while there is none. The form lists the lines in an "On the receipt" group for review: tap a line to edit or remove it in a sheet, "Add a line" adds one, and a "To check" row shows any difference between the lines and the amount.
-- The lines are never saved. They check the total, and #99 will split by them. Nothing is saved until Save. A photo with no text, no total or no camera app says so under the row and the form works by hand.
+- Lines can also be typed by hand with no scan: the section always shows its add row. A line has a name, how many and a price, and while the split is By line, who had it.
+- The lines are never saved. They check the total, and By line turns them into each person's share, saved as exact cents. Nothing is saved until Save. A photo with no text, no total or no camera app says so under the row and the form works by hand.
 
 Tests cover reactive balances, confirmation and cancellation, failed writes, retries and duplicate submissions. UI tests exercise settling up, row alignment, large text and the four translated label sets.
 

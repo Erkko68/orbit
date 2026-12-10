@@ -1097,7 +1097,7 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
         vm.scan()
         vm.openReceiptLine(1)
-        assertEquals(ReceiptLineDraft(1, "LECHE", moneyInput(198, locale)), vm.uiState.value.lineDraft)
+        assertEquals(ReceiptLineDraft(1, "LECHE", moneyInput(198, locale), 2), vm.uiState.value.lineDraft)
         vm.onLineNameChange("LECHE ENTERA")
         vm.onLineAmountChange("abc")
         assertEquals(moneyInput(198, locale), vm.uiState.value.lineDraft?.amount)
@@ -1187,5 +1187,80 @@ class ExpenseViewModelTest {
         val saved = ledger.observeExpenses("space-1").first().single()
         assertEquals(248L, saved.total)
         assertEquals("MERCADONA S.A.", saved.title)
+    }
+
+    @Test
+    fun withoutAScanLinesAreTypedByHandWithHowMany() = runTest {
+        signIn()
+        val vm = open()
+        assertTrue(vm.uiState.value.showsLines)
+        vm.addReceiptLine()
+        vm.onLineNameChange("Pizza")
+        vm.onLineAmountChange(moneyInput(1200, locale))
+        vm.onLineQuantityChange(0)
+        assertFalse(vm.uiState.value.canSaveLine)
+        vm.onLineQuantityChange(2)
+        vm.saveReceiptLine()
+        assertEquals(listOf(ReceiptLine(1, "Pizza", 2, 1200)), vm.uiState.value.receiptLines)
+
+        vm.openReceiptLine(1)
+        vm.onLineQuantityChange(3)
+        vm.saveReceiptLine()
+        assertEquals(3, vm.uiState.value.receiptLines.single().quantity)
+    }
+
+    @Test
+    fun byLineEachPersonPaysTheLinesTheyHadAndSaveWritesTheirShares() = runTest {
+        signIn()
+        val vm = open()
+        vm.fill()
+        vm.openSplitPicker()
+        vm.selectSplit(ExpenseSplit.LINES)
+        assertFalse(vm.uiState.value.sharesTyped)
+        assertFalse(vm.uiState.value.splitsByPerson)
+        // No lines yet: the whole amount is to check against them, so it cannot be saved.
+        assertEquals(1000L, vm.uiState.value.receiptDifference)
+        assertFalse(vm.uiState.value.canSave)
+
+        vm.addReceiptLine()
+        vm.onLineNameChange("Wine")
+        vm.onLineAmountChange(moneyInput(400, locale))
+        vm.toggleLineMember("marc")
+        assertEquals(setOf("ana", "bea"), vm.uiState.value.lineDraft?.members)
+        vm.toggleLineMember("bea")
+        vm.toggleLineMember("ana")
+        assertFalse(vm.uiState.value.canSaveLine)
+        vm.toggleLineMember("ana")
+        vm.saveReceiptLine()
+        vm.addReceiptLine()
+        vm.onLineNameChange("Pizza")
+        vm.onLineAmountChange(moneyInput(600, locale))
+        vm.saveReceiptLine()
+
+        val state = vm.uiState.value
+        assertEquals(listOf("ana"), state.linePeople(state.receiptLines.first()).map { it.id })
+        assertEquals(3, state.linePeople(state.receiptLines.last()).size)
+        assertEquals(mapOf("ana" to 600L, "bea" to 200L, "marc" to 200L), state.split)
+        assertTrue(state.canSave)
+        vm.save()
+        assertEquals(mapOf("ana" to 600L, "bea" to 200L, "marc" to 200L), ledger.observeExpenses("space-1").first().single().split)
+    }
+
+    @Test
+    fun everyoneOnALineFollowsWhoIsInTheSplit() = runTest {
+        signIn()
+        val vm = open()
+        vm.fill()
+        vm.selectSplit(ExpenseSplit.LINES)
+        vm.addReceiptLine()
+        vm.onLineNameChange("Dinner")
+        vm.onLineAmountChange(moneyInput(1000, locale))
+        // Leaving someone out and putting them back is everyone again.
+        vm.toggleLineMember("bea")
+        vm.toggleLineMember("bea")
+        assertNull(vm.uiState.value.lineDraft?.members)
+        vm.saveReceiptLine()
+        vm.toggleMember("marc")
+        assertEquals(mapOf("ana" to 500L, "bea" to 500L), vm.uiState.value.split)
     }
 }

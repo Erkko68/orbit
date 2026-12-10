@@ -8,21 +8,25 @@ import androidx.compose.ui.Modifier
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAmountRow
 import com.orbit.app.core.designsystem.component.OrbitErrorText
+import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitGroupRow
 import com.orbit.app.core.designsystem.component.OrbitHeading
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
+import com.orbit.app.core.designsystem.component.OrbitMemberRow
 import com.orbit.app.core.designsystem.component.OrbitMoneyField
+import com.orbit.app.core.designsystem.component.OrbitNumberWheel
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
-import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.formatMoney
 import com.orbit.app.core.receipt.ReceiptImagePicker
+import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.feature.expense.ExpenseUiState
 import com.orbit.app.feature.expense.ExpenseViewModel
 import com.orbit.app.feature.expense.ReceiptLine
 import com.orbit.app.feature.expense.ReceiptScanFailure
+import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.absoluteValue
@@ -67,18 +71,21 @@ private sealed interface ReceiptRow {
 }
 
 /**
- * The lines the scan read, under what they add up to: tapping one opens its sheet. A difference from the amount is a
- * row of its own, to check against the paper; it never stops Save. Nothing shows before a scan finds a line.
+ * The receipt's lines, scanned or typed, under what they add up to: tapping one opens its sheet. A difference from the
+ * amount is a row of its own, to check against the paper; it never stops Save. With no lines yet, only the row that
+ * adds one shows. While the split goes by line, each line shows the faces of who had it.
  */
 @Composable
 internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
-    if (state.receiptLines.isEmpty()) return
+    if (!state.showsLines) return
     OrbitSectionHeader(
         title = stringResource(Res.string.expense_receipt_lines),
         modifier = Modifier.fillMaxWidth(),
-        count = stringResource(
-            Res.string.expense_receipt_lines_total, formatMoney(state.receiptLinesTotal, state.currency),
-        ),
+        count = if (state.receiptLines.isEmpty()) {
+            null
+        } else {
+            stringResource(Res.string.expense_receipt_lines_total, formatMoney(state.receiptLinesTotal, state.currency))
+        },
     )
     val rows = state.receiptLines.map { ReceiptRow.Line(it) } +
             listOfNotNull(state.receiptDifference?.let { ReceiptRow.ToCheck(it) }) + ReceiptRow.Add
@@ -97,6 +104,9 @@ internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
                 amount = formatMoney(row.line.amount, state.currency),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { viewModel.openReceiptLine(row.line.id) },
+                leading = state.linePeople(row.line).takeIf { it.isNotEmpty() }?.let { people ->
+                    { OrbitFaceStack(people.map { it.face() }) }
+                },
             )
 
             is ReceiptRow.ToCheck -> OrbitAmountRow(
@@ -119,7 +129,10 @@ internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
     }
 }
 
-/** One line to add or change: what was bought and its amount, Done to keep it, and Remove for one already there. */
+/**
+ * One line to add or change: what was bought, what the line cost and how many, who had it while the split goes by line,
+ * and Remove for one already there. Done keeps it.
+ */
 @Composable
 internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
     val draft = state.lineDraft ?: return
@@ -142,7 +155,7 @@ internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel
         OrbitMoneyField(
             value = draft.amount,
             onValueChange = viewModel::onLineAmountChange,
-            label = stringResource(Res.string.expense_amount),
+            label = stringResource(Res.string.expense_receipt_line_price),
             placeholder = state.amountPlaceholder,
             modifier = Modifier.fillMaxWidth(),
             isError = draft.amount.isNotEmpty() && state.lineDraftCents == null,
@@ -150,12 +163,34 @@ internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel
             prefix = state.currencyPrefix,
             suffix = state.currencySuffix,
         )
+        val quantity = stringResource(Res.string.expense_receipt_line_count)
+        OrbitGroup(listOf(quantity), key = { it }, modifier = Modifier.fillMaxWidth()) {
+            OrbitGroupRow(Modifier.fillMaxWidth()) {
+                Text(quantity, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                OrbitNumberWheel(draft.quantity, viewModel::onLineQuantityChange, quantity)
+            }
+        }
+        if (state.mode == ExpenseSplit.LINES) {
+            OrbitSectionHeader(stringResource(Res.string.expense_receipt_line_who), Modifier.fillMaxWidth())
+            OrbitGroup(state.people, key = { it.id }, modifier = Modifier.fillMaxWidth()) { person ->
+                OrbitMemberRow(
+                    person.face(),
+                    person.id in state.lineMembers(draft.members),
+                    { viewModel.toggleLineMember(person.id) },
+                    Modifier.fillMaxWidth(),
+                )
+            }
+        }
         if (draft.id != null) {
-            OrbitTextButton(
-                stringResource(Res.string.expense_receipt_line_remove),
-                viewModel::removeReceiptLine,
-                color = MaterialTheme.colorScheme.error,
-            )
+            OrbitGroup(listOf("remove"), key = { it }, modifier = Modifier.fillMaxWidth()) {
+                OrbitActionRow(
+                    title = stringResource(Res.string.expense_receipt_line_remove),
+                    icon = Res.drawable.ic_remove,
+                    onClick = viewModel::removeReceiptLine,
+                    danger = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

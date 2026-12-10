@@ -1,5 +1,7 @@
 package com.orbit.app.domain.usecase
 
+import kotlin.math.absoluteValue
+
 /** The saved shares, in uid order. No zero shares are stored, even when cents are fewer than people. */
 fun splitEqually(cents: Long, memberIds: Collection<String>): Map<String, Long> {
     require(cents > 0)
@@ -26,6 +28,26 @@ fun splitExactly(cents: Long, shares: Map<String, Long>): Map<String, Long>? {
 
 private fun Map<String, Long>.toSortedMapByUid(): Map<String, Long> =
     keys.sorted().mapNotNull { id -> getValue(id).takeIf { it > 0 }?.let { id to it } }.toMap()
+
+/** A receipt line in a split (#99): its [amount] in minor units, below 0 for a discount, and the [members] who share it. */
+data class SplitLine(val amount: Long, val members: Set<String>)
+
+/**
+ * Each line split evenly between its members, added up per person. Null unless the lines add up to exactly [cents],
+ * every line has someone, and nobody ends up owed by a discount.
+ */
+// ponytail: each line's leftover cent goes to the lowest uid, so one person can carry a few cents; spread them if anyone minds.
+fun splitByLines(cents: Long, lines: List<SplitLine>): Map<String, Long>? {
+    if (cents <= 0 || lines.sumOf { it.amount } != cents || lines.any { it.members.isEmpty() }) return null
+    val totals = mutableMapOf<String, Long>()
+    lines.filter { it.amount != 0L }.forEach { line ->
+        val sign = if (line.amount < 0) -1 else 1
+        splitEqually(line.amount.absoluteValue, line.members).forEach { (id, part) ->
+            totals[id] = (totals[id] ?: 0L) + sign * part
+        }
+    }
+    return splitExactly(cents, totals)
+}
 
 /** Above this, `cents % sum * weight` could overflow Long. Real splits (2 : 1 : 1, percentages) are far below it. */
 const val MAX_WEIGHT_SUM = 1_000_000_000L

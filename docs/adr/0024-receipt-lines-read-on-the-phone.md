@@ -14,7 +14,7 @@ The recogniser returns text blocks, and on a receipt a column of names and a col
 
 Read the lines on the phone, from the geometry, with rules. The recogniser returns each line with its box and angle. `readReceipt` (`domain/usecase/ReadReceipt.kt`, pure Kotlin) rebuilds the printed rows from the boxes, turned back by the lines' median angle so a tilted photo keeps its rows, then finds the merchant, the total (the largest row with a total word, never a subtotal, change or paid row) and the items above the total (a row ending in an amount, minus sums, tax and payments). A leading count or "x2" is the quantity, a weighed row takes its name from the row above, and a discount is a line below zero, so the lines can add up to the total.
 
-The form shows the lines in an "On the receipt" group. The user taps one to edit or remove it, and "Add a line" adds a missing one. A line the rules got wrong is fixed by hand, and a difference between the lines and the amount is not hidden: a "To check" row shows it. The lines are never saved; they check the total, and #99 will split by them.
+The form shows the lines in an "On the receipt" group. The user taps one to edit or remove it, and "Add a line" adds a missing one. A line the rules got wrong is fixed by hand, and a difference between the lines and the amount is not hidden: a "To check" row shows it. The lines are never saved; they check the total, and splitting By line (#99) turns them into each person's exact share. Lines can be typed by hand with no scan too.
 
 The image never leaves the phone, and no assistant call is made.
 

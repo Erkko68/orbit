@@ -142,4 +142,27 @@ class SplitExpenseTest {
         assertNull(splitExactly(Long.MAX_VALUE, mapOf("a" to Long.MAX_VALUE, "b" to Long.MAX_VALUE, "c" to 1)))
         assertEquals(mapOf("a" to Long.MAX_VALUE), splitExactly(Long.MAX_VALUE, mapOf("a" to Long.MAX_VALUE)))
     }
+
+    @Test
+    fun byLineEachLineIsSharedByItsPeopleAndAddedUp() {
+        val lines = listOf(
+            SplitLine(198, setOf("ana")),
+            SplitLine(100, setOf("ana", "bea", "marc")),
+            SplitLine(60, setOf("bea", "marc")),
+            SplitLine(-10, setOf("bea")),
+        )
+        // 100 three ways is 34 / 33 / 33; a discount comes off its people's part.
+        assertEquals(mapOf("ana" to 232L, "bea" to 53L, "marc" to 63L), splitByLines(348, lines))
+    }
+
+    @Test
+    fun byLineTheLinesMustAddUpToTheTotalAndEachHaveSomeone() {
+        val lines = listOf(SplitLine(100, setOf("ana")), SplitLine(50, setOf("bea")))
+        assertNull(splitByLines(140, lines))
+        assertNull(splitByLines(150, listOf(SplitLine(150, emptySet()))))
+        assertNull(splitByLines(0, emptyList()))
+        // Nobody is owed by a discount larger than what they had.
+        assertNull(splitByLines(80, listOf(SplitLine(100, setOf("ana")), SplitLine(-20, setOf("bea")))))
+        assertEquals(mapOf("ana" to 100L, "bea" to 50L), splitByLines(150, lines + SplitLine(0, setOf("marc"))))
+    }
 }
