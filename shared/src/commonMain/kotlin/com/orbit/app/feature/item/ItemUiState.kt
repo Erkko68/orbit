@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.feature.item.assignment.AssignmentDraft
 import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.effort.EffortDraft
 import com.orbit.app.feature.item.reminder.ReminderDraft
@@ -75,10 +76,24 @@ data class ItemUiState(
     /** A reminder was just added, so notifications get allowed. */
     val askNotifications: Boolean = false,
     /** Whether the sheet that picks who has the item is open. */
-    val pickingMember: Boolean = false,
+    val assignmentDraft: AssignmentDraft? = null,
     /** What the checklist keeps on the screen: the entry being typed or edited and the ones just ticked. */
     val checklistDraft: ChecklistDraft = ChecklistDraft(),
 ) {
+    val pickingMember: Boolean get() = assignmentDraft != null
+    val canSaveAssignment: Boolean get() = canSubmit && pickingMember
+    val canToggleRotation: Boolean get() = canSubmit && (pickingRotation != null || memberFaces.size >= 2)
+
+    /** Values shown by Who while its draft is open; the task row still shows the confirmed assignment. */
+    val pickingAssignment: Assignment? get() = assignmentDraft?.assignment
+    val pickingAssigneeIds: Set<String> get() = pickingAssignment?.assigneeIds.orEmpty()
+    val pickingAnyone: Boolean get() = pickingAssignment == Assignment.Anyone
+    val pickingRotation: Assignment.Rotation? get() = pickingAssignment as? Assignment.Rotation
+    val pickingRotationFaces: List<ItemFace>
+        get() = pickingRotation?.order.orEmpty().mapNotNull { id -> memberFaces.firstOrNull { it.id == id } }
+    val pickingOutsideRotationFaces: List<ItemFace>
+        get() = memberFaces.filter { face -> pickingRotation?.order?.contains(face.id) == false }
+
     val isDone: Boolean get() = status is ItemStatus.Done
 
     /** There is an item to show. */
@@ -189,15 +204,6 @@ data class ItemUiState(
 
     /** The members take turns (ADR 0015). */
     val rotation: Assignment.Rotation? get() = assignment as? Assignment.Rotation
-    val isRotating: Boolean get() = rotation != null
-
-    /** The members in the order of the rotation, the ones who left left out. */
-    val rotationFaces: List<ItemFace>
-        get() = rotation?.order.orEmpty().mapNotNull { id -> memberFaces.firstOrNull { it.id == id } }
-
-    /** The members the rotation does not have yet. */
-    val outsideRotationFaces: List<ItemFace>
-        get() = memberFaces.filter { face -> rotation?.order?.contains(face.id) == false }
 
     private val checklist: Checklist? get() = modules.filterIsInstance<Checklist>().firstOrNull()
     private val entries: List<ChecklistEntry> get() = checklist?.entries.orEmpty()

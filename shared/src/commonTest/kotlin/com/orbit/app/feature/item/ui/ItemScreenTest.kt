@@ -209,7 +209,16 @@ class ItemScreenTest : ComposeTest() {
     fun theCostRowOfAWrittenItemOpensItsCost() = runComposeUiTest {
         var opened = 0
         val id = createItem(NewItem("Detergent"))
-        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = model(id, items), onOpenCost = { opened++ }) } }
+        setContent {
+            OrbitTheme {
+                ItemScreen(
+                    "space-1",
+                    id,
+                    {},
+                    viewModel = model(id, items),
+                    onOpenCost = { opened++ })
+            }
+        }
 
         list().performScrollToNode(hasText("Add a cost"))
         onNodeWithText("Cost").performClick()
@@ -597,12 +606,27 @@ class ItemScreenTest : ComposeTest() {
         waitForIdle()
         onNodeWithText("Mika").performClick()
         waitForIdle()
-        onNodeWithContentDescription("Close").performClick()
+        onNodeWithText("Save").performScrollTo().performClick()
         waitForIdle()
 
         onNodeWithContentDescription("Mika").assertExists()
         val updated = runBlocking { items.observeItems("space-1").first().single { it.id == id } }
         assertEquals(Assignment.ToMembers(setOf("mika")), updated.modules.assignment)
+    }
+
+    @Test
+    fun closingWhoDiscardsTheSelectionAndReopeningShowsTheSavedMembers() = runComposeUiTest {
+        val id = createItem(NewItem("Task", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana")))))
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+        runOnIdle { viewModel.openMemberPicker() }
+        onNodeWithText("Mika").performScrollTo().performClick()
+        assertEquals(setOf("ana", "mika"), viewModel.uiState.value.pickingAssigneeIds)
+        onNodeWithContentDescription("Close").performClick()
+        waitForIdle()
+        assertEquals(Assignment.ToMembers(setOf("ana")), assignmentOf(id))
+        runOnIdle { viewModel.openMemberPicker() }
+        assertEquals(setOf("ana"), viewModel.uiState.value.pickingAssigneeIds)
     }
 
     @Test
@@ -615,6 +639,8 @@ class ItemScreenTest : ComposeTest() {
         onNodeWithText("Anyone").performScrollTo().performClick()
         waitForIdle()
 
+        onNodeWithText("Save").performScrollTo().performClick()
+        waitForIdle()
         val updated = runBlocking { items.observeItems("space-1").first().single { it.id == id } }
         assertEquals(Assignment.Anyone, updated.modules.assignment)
     }
@@ -631,10 +657,12 @@ class ItemScreenTest : ComposeTest() {
         runOnIdle { viewModel.openMemberPicker() }
         onNodeWithText("Take turns").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(Assignment.Rotation(listOf("ana", "mika"), "ana"), assignmentOf(id))
+        assertEquals(Assignment.ToMembers(setOf("ana")), assignmentOf(id))
         onNodeWithText("Tap a member to give them the turn", substring = true).assertExists()
 
         onNodeWithText("Mika").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Save").performScrollTo().performClick()
         waitForIdle()
         assertEquals(Assignment.Rotation(listOf("ana", "mika"), "mika"), assignmentOf(id))
     }
@@ -649,10 +677,12 @@ class ItemScreenTest : ComposeTest() {
         runOnIdle { viewModel.openMemberPicker() }
         onNodeWithContentDescription("Move Mika earlier").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(Assignment.Rotation(listOf("mika", "ana"), "ana"), assignmentOf(id))
+        assertEquals(Assignment.Rotation(order, "ana"), assignmentOf(id))
         onNodeWithContentDescription("Move Mika later").performScrollTo().assertExists()
 
         onNodeWithText("Take turns").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText("Save").performScrollTo().performClick()
         waitForIdle()
         assertEquals(Assignment.ToMembers(setOf("ana")), assignmentOf(id))
     }
@@ -785,7 +815,8 @@ class ItemScreenTest : ComposeTest() {
             com.orbit.app.domain.model.Space("space-1", "Flat 4B", 0, listOf("ana", "mika")),
             listOf(com.orbit.app.domain.model.Member("ana", "Ana", null, Role.MEMBER)),
         )
-        val viewModel = ItemViewModel("space-1", id, "", items, member, auth, PlanDraft()).also { viewModels.put("item", it) }
+        val viewModel =
+            ItemViewModel("space-1", id, "", items, member, auth, PlanDraft()).also { viewModels.put("item", it) }
         setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
 
         onNodeWithContentDescription("Delete").assertDoesNotExist()

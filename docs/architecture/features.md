@@ -24,7 +24,7 @@ The [architecture overview](overview.md) says where code lives; this page says w
 
 ## Items and reminders
 
-An item is one form ([ADR 0010](../adr/0010-standard-navigation-and-one-item-form.md)): modules shown as rows, "Add detail", and sheets with an explicit Save (When, Reminder, Effort, Who, checklist). Closing a sheet without Save discards its draft; on a new item Save only updates the local form until Create.
+An item is one form ([ADR 0010](../adr/0010-standard-navigation-and-one-item-form.md)): modules shown as rows, "Add detail", and sheets with an explicit Save (When, Reminder, Effort, Who, checklist). Closing a sheet without Save discards its draft; on a new item Save only updates the local form until Create. Who stages assignment and rotation together until Save. During a save, changes and dismissal are blocked; failure retains the editor for retry. Nested Back returns to the parent editor without confirming it ([confirmation contract](state-and-viewmodels.md#confirming-and-cancelling-task-details)).
 
 **Reminders and repeats (#101, [ADR 0023](../adr/0023-reminder-repeats-and-ios-queue.md)).** The item keeps independently removable offsets before its deadline and adds one optional repeat after it, hourly or daily at the same local time. A failed Save keeps the draft; a write in progress disables another Save. Only confirmed reminders reach notification sync.
 

@@ -88,6 +88,10 @@ Over the bar: item, list, expense form, interview, review board
 | Interview | One question per screen, and "Do it by hand instead" is always there |
 | Review board | Under the space's name, each proposal as the row it will get in Tasks. Its check accepts it, a tap opens it in the item form to edit (Done) or remove, and Accept all, beside the count, accepts the rest. Continue opens a sheet that sums up what will be created; its Confirm saves it all in one go and opens the space (#76). Under the rows, Ask for a change takes the user's words, typed or dictated, and a tonal Change the plan; the rows it touched say NEW, CHANGED or REMOVED before their date, and a changed one waits to be accepted again (#88) |
 
+## Confirming task details
+
+Who, When, Reminder, Effort and a checklist entry end in one Save at the bottom of their sheet. Closing the sheet any other way discards what changed; Back on a nested page returns to the editor. See [state and ViewModels](../architecture/state-and-viewmodels.md#confirming-and-cancelling-task-details).
+
 ## Lists and chores
 
 This is the part of the app that gets touched every day, so it is where the look is loudest. The rest of the app stays calm around it. Each choice comes from a tactic in the Expressive post.

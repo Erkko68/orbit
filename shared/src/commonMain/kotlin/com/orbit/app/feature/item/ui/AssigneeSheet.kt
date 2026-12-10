@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
-import com.orbit.app.core.designsystem.component.OrbitButton
+import com.orbit.app.core.designsystem.component.OrbitChoiceRow
 import com.orbit.app.core.designsystem.component.OrbitCheck
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitFace
@@ -18,7 +18,6 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
-import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.memberShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.initialsOf
@@ -32,6 +31,7 @@ import orbit.shared.generated.resources.assignment_pick_member
 import orbit.shared.generated.resources.assignment_rotation
 import orbit.shared.generated.resources.assignment_rotation_add
 import orbit.shared.generated.resources.assignment_rotation_hint
+import orbit.shared.generated.resources.schedule_save
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.ic_expand_less
 import orbit.shared.generated.resources.ic_expand_more
@@ -60,9 +60,13 @@ internal fun AssigneeSheet(state: ItemUiState, viewModel: ItemViewModel) {
     OrbitSheet(
         title = stringResource(Res.string.assignment_pick_member),
         closeDescription = stringResource(Res.string.close),
+        dismissEnabled = !state.submitting,
         onDismiss = viewModel::dismissMemberPicker,
+        confirmText = stringResource(Res.string.schedule_save),
+        onConfirm = viewModel::saveAssignment,
+        confirmEnabled = state.canSaveAssignment,
     ) {
-        if (state.isRotating) RotationRows(state, viewModel) else MemberRows(state, viewModel)
+        if (state.pickingRotation != null) RotationRows(state, viewModel) else MemberRows(state, viewModel)
         // Without planning for everyone, the user gives the item only to themselves (ADR 0022).
         if (state.assignsOthers) AssignOthers(state, viewModel)
         if (state.failed) {
@@ -75,17 +79,13 @@ internal fun AssigneeSheet(state: ItemUiState, viewModel: ItemViewModel) {
 @Composable
 private fun AssignOthers(state: ItemUiState, viewModel: ItemViewModel) {
     OrbitLabeledDivider(stringResource(Res.string.or))
-    val anyone = stringResource(Res.string.module_assignment_anyone)
-    if (state.isAnyones) {
-        OrbitButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
-    } else {
-        OrbitTonalButton(anyone, viewModel::toggleAnyone, Modifier.fillMaxWidth())
-    }
-    val rotation = stringResource(Res.string.assignment_rotation)
-    if (state.isRotating) {
-        OrbitButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth())
-    } else {
-        OrbitTonalButton(rotation, viewModel::toggleRotation, Modifier.fillMaxWidth(), enabled = state.memberFaces.size >= 2)
+    OrbitGroup(listOf(false, true), key = { it }, modifier = Modifier.fillMaxWidth()) { rotating ->
+        OrbitChoiceRow(
+            title = stringResource(if (rotating) Res.string.assignment_rotation else Res.string.module_assignment_anyone),
+            checked = if (rotating) state.pickingRotation != null else state.pickingAnyone,
+            onClick = if (rotating) viewModel::toggleRotation else viewModel::toggleAnyone,
+            enabled = if (rotating) state.canToggleRotation else state.canSubmit,
+        )
     }
 }
 
@@ -94,7 +94,7 @@ private fun AssignOthers(state: ItemUiState, viewModel: ItemViewModel) {
 private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
     OrbitGroup(state.pickableFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
         OrbitMemberRow(
-            member.face(), member.id in state.assigneeIds, { viewModel.toggleAssignee(member.id) }, Modifier.fillMaxWidth(),
+            member.face(), member.id in state.pickingAssigneeIds, { viewModel.toggleAssignee(member.id) }, Modifier.fillMaxWidth(),
         )
     }
 }
@@ -105,15 +105,15 @@ private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
  */
 @Composable
 private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
-    val turn = state.rotation?.current
-    val last = state.rotationFaces.lastIndex
+    val turn = state.pickingRotation?.current
+    val last = state.pickingRotationFaces.lastIndex
     Text(
         text = stringResource(Res.string.assignment_rotation_hint),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    OrbitGroup(state.rotationFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
-        val index = state.rotationFaces.indexOfFirst { it.id == member.id }
+    OrbitGroup(state.pickingRotationFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
+        val index = state.pickingRotationFaces.indexOfFirst { it.id == member.id }
         OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.giveTurn(member.id) }) {
             val face = member.face()
             OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Medium)
@@ -135,9 +135,9 @@ private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
             OrbitCheck(member.id == turn, { viewModel.giveTurn(member.id) }, member.name, compact = true)
         }
     }
-    if (state.outsideRotationFaces.isNotEmpty()) {
+    if (state.pickingOutsideRotationFaces.isNotEmpty()) {
         OrbitSectionHeader(stringResource(Res.string.assignment_rotation_add), Modifier.fillMaxWidth())
-        OrbitGroup(state.outsideRotationFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
+        OrbitGroup(state.pickingOutsideRotationFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.toggleAssignee(member.id) }) {
                 val face = member.face()
                 OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Medium)

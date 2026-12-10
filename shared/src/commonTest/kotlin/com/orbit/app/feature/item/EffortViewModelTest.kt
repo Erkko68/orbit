@@ -39,8 +39,10 @@ class EffortViewModelTest {
     private val items = InMemoryItemRepository(auth)
     private val spaces = FakeSpaceRepository.withMembers("a" to Role.OWNER)
     private val store = ViewModelStore()
+
     @BeforeTest
     fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
     @AfterTest
     fun tearDown() {
         store.clear(); Dispatchers.resetMain()
@@ -112,7 +114,7 @@ class EffortViewModelTest {
     }
 
     @Test
-    fun aPendingSaveBlocksDuplicateSubmissionAndFinishesAfterDismissal() = runTest {
+    fun aPendingSaveBlocksDuplicateSubmissionAndDismissal() = runTest {
         auth.signIn("a", "secret")
         val id = items.create("space-1", NewItem("Bins"))
         val gate = CompletableDeferred<Unit>()
@@ -130,7 +132,7 @@ class EffortViewModelTest {
         model.saveEffort()
         model.dismissEffort()
         assertEquals(1, calls)
-        assertFalse(model.uiState.value.editingEffort)
+        assertTrue(model.uiState.value.editingEffort)
         assertFalse(model.uiState.value.canSaveEffort)
         gate.complete(Unit)
         assertFalse(model.uiState.value.editingEffort)

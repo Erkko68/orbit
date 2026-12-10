@@ -119,13 +119,17 @@ In a list, wrap each component in `key(id) { … }`.
 
 A form that edits one entity through several sheets, such as the item screen (schedule, reminders, who has it, checklist, effort), keeps **one** screen ViewModel. It loads the entity, knows its three modes (a new one kept in a draft, a proposal edited in the plan, a written one saved with the repository), writes through `attempt` and holds the `failed` and `submitting` flags.
 
-An editor is not a ViewModel. Its state and its transitions are a plain immutable class in `feature/<name>/<editor>/` (`feature/item/schedule/ScheduleDraft.kt`):
+An editor is not a ViewModel. Its state and its transitions are a plain immutable class in `feature/<name>/<editor>/` (`feature/item/schedule/ScheduleDraft.kt`, `feature/item/assignment/AssignmentDraft.kt`):
 
 - The draft holds what the editor shows: its open or page flags, the typed values and the derived values (`canSave`) as properties. Its transitions are functions that return a new copy (`draft.withTime(9, 0)`), and it converts to and from the module (`ScheduleDraft.of(schedule, recurrence, today)`, `ReminderDraft.toReminder()`).
 - It has no coroutines, no repository and no Compose, so it is tested on its own (`ScheduleDraftTest`), without a ViewModel.
 - The `UiState` holds the draft as a field, `null` while its sheet is closed. The ViewModel function for an action is one line, `fun onScheduleTimePicked(hour: Int, minute: Int) = updateSchedule { it.withTime(hour, minute) }`, and the screen still calls one function per action.
 
 The editors edit one entity, and the parts of a new entity live in its draft until Create, so a ViewModel each would split what has to be saved together. This follows the Android guidance on [state holders](https://developer.android.com/topic/architecture/ui-layer/stateholders): business logic and repository writes in the screen-level ViewModel, UI logic in plain state holders.
+
+### Confirming and cancelling task details
+
+Every editor sheet (Who, When, Reminder, Effort, a checklist entry) edits a draft and ends in one Save, `OrbitSheet`'s `confirmText`. Save confirms the draft: on a new item into the form, until Create writes it; on a written item through `submit`, closing only after the write succeeds. X, a tap outside, a swipe and system Back discard the draft, and reopening starts from the confirmed value. On a nested page (a date, a time, a custom repeat) Back returns to the editor without confirming it. While a write is pending (`submitting`) the editor cannot be changed or closed, and a failure keeps it open with its draft for a retry.
 
 ## Things that happen once
 

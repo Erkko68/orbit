@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -84,14 +86,22 @@ fun OrbitTimeWheel(
     minutesLabel: String,
     modifier: Modifier = Modifier,
 ) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelMedium
+
+    // Keep unit labels whole when the device enlarges text, while preserving the normal minimum width.
+    fun labelWidth(label: String): Dp = with(density) {
+        maxOf(WheelWidth, measurer.measure(label, style = labelStyle).size.width.toDp())
+    }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
-        Wheel(hours, hoursLabel, onHoursChange)
+        Wheel(hours, hoursLabel, onHoursChange, width = labelWidth(hoursLabel))
         Text(
             text = ":",
             modifier = Modifier.height(WheelHeight).wrapContentHeight(),
             style = OrbitTheme.data.large,
         )
-        Wheel(minutes, minutesLabel, onMinutesChange)
+        Wheel(minutes, minutesLabel, onMinutesChange, width = labelWidth(minutesLabel))
     }
 }
 
