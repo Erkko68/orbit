@@ -11,6 +11,7 @@ import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.ItemRepository
+import com.orbit.app.feature.assistant.dictation.DictatedText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,14 +41,7 @@ class InterviewViewModel(
     /** The questions of [answers], in the same order: Back returns to the last one. */
     private var asked: List<InterviewQuestion> = emptyList()
 
-    /** What was written when the current dictation began, or last edited by hand: what is heard goes after it. */
-    private var beforeDictation = ""
-
-    /** Everything the current dictation has heard. The recogniser sends it all again with each new word. */
-    private var heard = ""
-
-    /** How many of the [heard] words were there at the last edit by hand: they are written, or deleted, already. */
-    private var wordsTaken = 0
+    private val dictated = DictatedText()
 
     /** The user accepted the consent notice: the interview starts. */
     fun onConsent() {
@@ -68,24 +62,17 @@ class InterviewViewModel(
 
     /** The user typed or deleted: while dictating, only what is heard after this goes after it. */
     fun onTextChange(text: String) {
-        beforeDictation = text.trimEnd()
-        wordsTaken = words(heard).size
+        dictated.typed(text)
         state.update { it.copy(text = text) }
     }
 
     fun onDictationStart() {
-        beforeDictation = state.value.text.trimEnd()
-        heard = ""
-        wordsTaken = 0
+        dictated.start(state.value.text)
     }
 
     fun onDictation(heard: String) {
-        this.heard = heard
-        val new = words(heard).drop(wordsTaken).joinToString(" ")
-        state.update { it.copy(text = listOf(beforeDictation, new).filter(String::isNotBlank).joinToString(" ")) }
+        state.update { it.copy(text = dictated.heard(heard)) }
     }
-
-    private fun words(text: String) = text.split(' ').filter(String::isNotBlank)
 
     /** Sends the answer and asks for the next step. */
     fun send() {
@@ -149,8 +136,7 @@ class InterviewViewModel(
 
     /** What dictation heard is in an answer now: the next one starts empty. */
     private fun startFresh() {
-        beforeDictation = ""
-        wordsTaken = words(heard).size
+        dictated.typed("")
     }
 
     /** The chat for the questions asked and their answers, then [current] when one is waiting. */
