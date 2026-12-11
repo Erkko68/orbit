@@ -216,6 +216,9 @@ The next occurrence is the first date after both the schedule's date and the com
 | `mode` | string | yes | `member`, `anyone`, `rotation` or `claim` (read only). Unknown skips the module. |
 | `assigneeIds` | array of uid | for `member` and `rotation` | The members who have it by name. Never for `anyone`. For `rotation`, exactly one: the member whose turn it is. Must be in `memberIds` (the app checks it). Older items have a single `assigneeId`, still read. |
 | `rotation` | array of uid | for `rotation` | The order of the turns (ADR 0015): two or more different members, the one in `assigneeIds` among them. Members who left stay in it and are skipped. Completing a recurring item rewrites `assigneeIds` in the same batch that moves the schedule (ADR 0011). |
+| `assignedBy` | uid | no | Who wrote the assignment, stamped by the app when a write adds an assignee (ADR 0025). Absent on older items, which never ask for acceptance. |
+| `acceptedBy` | array of uid | no | The assignees who accepted an assignment made by someone else. Only the assignee adds themselves; a reassignment keeps the replies of those who still have the item. |
+| `declinedBy` | array of uid | no | Who declined and has not been given the item again. Only the decliner adds themselves. Declining a `member` assignment removes them from `assigneeIds` (the module becomes `anyone` when no one is left, with an empty `assigneeIds`); declining a rotation only passes the turn, and records nothing. |
 
 #### `modules.checklist`
 
