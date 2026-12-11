@@ -1,5 +1,7 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.domain.usecase.BoughtEntry
+
 /** Why scanning a receipt filled nothing in, in terms the form can explain. Typing the expense by hand still works. */
 enum class ReceiptScanFailure {
     /** There is no camera app on the phone. */
@@ -26,6 +28,21 @@ data class ReceiptLine(
     val quantity: Int,
     val amount: Long,
     val members: Set<String>? = null,
+)
+
+/**
+ * What a saved receipt seems to have bought (#100): the open [entries] of the space's lists that match its lines, and
+ * which of them are [ticked], all of them to begin with. Nothing is ticked on the lists until the user confirms.
+ * [applying] is the write in progress, and [failed] says a tick did not go through. [open] holds, for each list that
+ * ticking its last entry finishes (ADR 0008), the entries it still has open: once they are all ticked it is completed.
+ * A list with a planned cost is not there, because completing it would add its expense a second time (ADR 0014).
+ */
+data class BoughtOffer(
+    val entries: List<BoughtEntry>,
+    val ticked: Set<String> = entries.map { it.key }.toSet(),
+    val applying: Boolean = false,
+    val failed: Boolean = false,
+    val open: Map<String, Set<String>> = emptyMap(),
 )
 
 /** The line open in its sheet: the [id] of the one being changed, or null for a new one, and what is typed. */

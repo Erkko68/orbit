@@ -84,6 +84,13 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 - Lines can also be typed by hand with no scan: the section always shows its add row. A line has a name, how many and a price, and while the split is By line, who had it.
 - The lines are never saved. They check the total, and By line turns them into each person's share, saved as exact cents. Nothing is saved until Save. A photo with no text, no total or no camera app says so under the row and the form works by hand.
 
+**Ticking what a receipt bought (#100).** After Save writes a new expense that has receipt lines, `ExpenseViewModel` looks for the open entries of the space's lists that the lines seem to have bought, and opens a sheet with them all ticked instead of closing. Nothing on the lists changes until the user confirms.
+
+- `matchBoughtEntries` (`domain/usecase/MatchBoughtEntries.kt`) matches by whole words: every word of the entry must be a word of one line, ignoring case and accents (`ñ` and `ç` fold too). "leche" is on "LECHE ENTERA 1L"; "sal" is not on "salmón". Discount lines are not purchases. Only open items and unticked entries count, and only lists the member can tick (`doableBy`).
+- Confirm ticks the entries still ticked in the sheet, through `ItemRepository.setEntryChecked`. A list whose open entries are all ticked is completed, as ticking the last entry does in the item (ADR 0008). A list with a planned cost is ticked but not completed, because completing it would add its expense again (ADR 0014).
+- The expense is already saved when the sheet opens: closing it leaves the lists as they were. Looking for entries only decorates the saved expense, so a failed read closes the screen as before. A tick or a completion that fails stays in the sheet with an error, to try again.
+- Lines typed by hand offer the same as scanned ones.
+
 Tests cover reactive balances, confirmation and cancellation, failed writes, retries and duplicate submissions. UI tests exercise settling up, row alignment, large text and the four translated label sets.
 
 ## Assistant

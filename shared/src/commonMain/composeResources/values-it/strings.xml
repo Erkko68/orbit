@@ -599,6 +599,11 @@
     <string name="expense_receipt_line_who">Chi l’ha avuto</string>
     <string name="expense_receipt_line_remove">Rimuovi la riga</string>
     <string name="expense_receipt_line_done">Fatto</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Spunta ciò che hai comprato</string>
+    <string name="expense_bought_body">Queste voci delle tue liste sembrano essere nello scontrino. Lascia fuori ciò che non è stato comprato.</string>
+    <string name="expense_bought_confirm">Segna come comprato</string>
+    <string name="expense_bought_failed">Non è stato possibile spuntarne alcune. Riprova, o chiudi per lasciarle.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Aggiungi come spesa</string>
     <!-- Plan review board (#75) -->

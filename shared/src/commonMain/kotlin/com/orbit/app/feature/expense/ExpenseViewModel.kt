@@ -24,11 +24,13 @@ import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.currencyDecimals
+import com.orbit.app.domain.model.doableBy
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.HUNDRED_PERCENT
+import com.orbit.app.domain.usecase.matchBoughtEntries
 import com.orbit.app.domain.usecase.readReceipt
 import com.orbit.app.domain.usecase.splitByWeights
 import kotlinx.coroutines.channels.Channel
@@ -172,7 +174,7 @@ class ExpenseViewModel(
 
     private fun edit(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value
-        if (!current.submitting && !current.loading && !current.loadFailed && !current.closed) {
+        if (!current.submitting && !current.loading && !current.loadFailed && !current.closed && current.bought == null) {
             form.value = change(current.copy(conversionFailed = false, scanFailure = null)).copy(failed = false)
         }
     }
@@ -366,7 +368,9 @@ class ExpenseViewModel(
         val state = uiState.value
         if (!state.canSave || form.value?.submitting == true) return
         val split = state.split ?: return
-        submit(state, "Saving expense in $spaceId") {
+        val offer: suspend () -> BoughtOffer? =
+            if (expenseId.isEmpty() && !planning) ({ boughtBy(state) }) else ({ null })
+        submit(state, "Saving expense in $spaceId", offer) {
             val date = requireNotNull(state.date)
             val cost = Cost(state.paidBy, split, state.customAllocation)
             when {
@@ -404,14 +408,96 @@ class ExpenseViewModel(
         form.value = form.value?.copy(plannedCost = encodePlannedCost(cost))
     }
 
-    private fun submit(state: ExpenseUiState, description: String, write: suspend () -> Unit) {
+    /**
+     * What the saved receipt seems to have bought (#100): the open entries of the lists this member can tick whose words
+     * are on one of its lines, or null when there are none. A discount is not something bought.
+     */
+    private suspend fun boughtBy(state: ExpenseUiState): BoughtOffer? {
+        val names = state.receiptLines.filter { it.amount > 0 }.map { it.name }
+        if (names.isEmpty()) return null
+        val open = items.observeItems(spaceId).first().filter { it.doableBy(state.member?.userId, state.may) }
+        val entries = matchBoughtEntries(names, open).takeIf { it.isNotEmpty() } ?: return null
+        val finishable = open.filter { item -> item.modules.cost == null && entries.any { it.itemId == item.id } }
+            .associate { item ->
+                item.id to item.modules.checklist?.entries.orEmpty().filter { !it.checked }.map { it.id }.toSet()
+            }
+        return BoughtOffer(entries, open = finishable)
+    }
+
+    fun toggleBought(key: String) {
+        val offer = form.value?.bought?.takeIf { !it.applying } ?: return
+        val ticked = if (key in offer.ticked) offer.ticked - key else offer.ticked + key
+        form.value = form.value?.copy(bought = offer.copy(ticked = ticked, failed = false))
+    }
+
+    /**
+     * Ticks what is still ticked in the sheet, as bought, and completes a list once everything it had open is ticked
+     * (ADR 0008). Whatever fails stays in the sheet, to try again or leave.
+     */
+    fun confirmBought() {
+        val offer = form.value?.bought?.takeIf { !it.applying } ?: return
+        form.value = form.value?.copy(bought = offer.copy(applying = true, failed = false))
+        viewModelScope.launch {
+            val ticking = offer.entries.filter { it.key in offer.ticked }
+            val failed = ticking.filter { entry ->
+                attempt("Ticking entry ${entry.entryId} of ${entry.itemId} in $spaceId") {
+                    items.setEntryChecked(spaceId, entry.itemId, entry.entryId, true)
+                }.isFailure
+            }.map { it.key }.toMutableSet()
+            // What each list still has open once what was ticked is done.
+            fun openAfter(): Map<String, Set<String>> = offer.open.mapValues { (itemId, entryIds) ->
+                entryIds - ticking.filter { it.itemId == itemId && it.key !in failed }.map { it.entryId }.toSet()
+            }
+            val completedLists = mutableSetOf<String>()
+            openAfter().filterValues { it.isEmpty() }.keys.forEach { itemId ->
+                val completed = attempt("Completing list $itemId in $spaceId") { items.complete(spaceId, itemId, null) }
+                // Trying again ticks its entries once more, to the same value, and then completes it.
+                if (completed.isFailure) failed += ticking.filter { it.itemId == itemId }.map { it.key }
+                else completedLists += itemId
+            }
+            form.value = requireNotNull(form.value).let {
+                if (failed.isEmpty()) {
+                    it.copy(bought = null, closed = true)
+                } else {
+                    // What was ticked is done; what the user left out stays in the sheet, as they left it.
+                    val remaining = offer.entries.filter { entry -> entry.key !in offer.ticked || entry.key in failed }
+                    // A list already completed is done: the retry must not complete it again.
+                    val open = openAfter().filterKeys { id -> id !in completedLists }
+                    it.copy(bought = BoughtOffer(remaining, failed.toSet(), failed = true, open = open))
+                }
+            }
+        }
+    }
+
+    /** The expense is already saved: leaving the suggestion only leaves the lists as they were. */
+    fun dismissBought() {
+        if (form.value?.bought?.applying != false) return
+        form.value = form.value?.copy(bought = null, closed = true)
+    }
+
+    /**
+     * The write, and then, if [offer] finds something, the receipt's bought entries instead of closing. Looking for
+     * them only decorates a saved expense: when it fails the screen closes as it would without them.
+     */
+    private fun submit(
+        state: ExpenseUiState,
+        description: String,
+        offer: suspend () -> BoughtOffer? = { null },
+        write: suspend () -> Unit,
+    ) {
         form.value = state.copy(submitting = true, failed = false)
         viewModelScope.launch {
             val result = attempt(description, write)
+            val bought = if (result.isSuccess) {
+                attempt("Looking for the bought entries of a receipt in $spaceId", offer).getOrNull()
+            } else {
+                null
+            }
             form.value = requireNotNull(form.value).copy(
                 submitting = false,
                 failed = result.isFailure,
-                closed = result.isSuccess
+                closed = result.isSuccess && bought == null,
+                bought = bought,
             )
         }
     }
