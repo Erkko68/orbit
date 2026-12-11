@@ -116,6 +116,7 @@ fun ExpenseScreen(
     }
     if (state.choosingReceipt) ReceiptSheet(picker(), viewModel)
     ReceiptLineSheet(state, viewModel)
+    BoughtSheet(state, viewModel)
     if (state.pickingPayer) PayerSheet(state, viewModel)
     if (state.pickingSplit) SplitSheet(state, viewModel)
     if (state.pickingDate) {
