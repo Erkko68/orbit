@@ -1,6 +1,7 @@
 package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
@@ -175,6 +176,37 @@ class ItemMapperTest {
         assertEquals("rotation", document.mode)
         assertEquals(listOf("ben"), document.assigneeIds)
         assertEquals(listOf("ana", "ben"), document.rotation)
+    }
+
+    @Test
+    fun whoAssignedAnItemAndHowItWasAnsweredAreStoredWithItsAssignmentAndReadBack() {
+        val record = AssignmentRecord("ana", acceptedBy = setOf("ben"), declinedBy = setOf("cy"))
+        val document = assignmentDocument(Assignment.ToMembers(setOf("ben")), record)
+        val item = mapItem(
+            "item-1",
+            stored.copy(moduleKeys = setOf("assignment"), modules = ModulesDocument(assignment = document)),
+        )
+
+        assertEquals("ana", document.assignedBy)
+        assertEquals(listOf("ben"), document.acceptedBy)
+        assertEquals(record, item?.assignmentRecord)
+    }
+
+    @Test
+    fun anAssignmentWithoutAnswersStoresNoEmptyLists() {
+        val document = assignmentDocument(Assignment.Anyone, AssignmentRecord("ana"))
+
+        assertEquals("ana", document.assignedBy)
+        assertNull(document.acceptedBy)
+        assertNull(document.declinedBy)
+        assertEquals(AssignmentRecord(), mapItem("item-1", stored)?.assignmentRecord)
+    }
+
+    @Test
+    fun aNewItemRecordsItsCreatorAsWhoAssignedIt() {
+        val item = NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ben"))))
+
+        assertEquals("ana", itemDocument("space", item, "ana").modules.assignment?.assignedBy)
     }
 
     @Test

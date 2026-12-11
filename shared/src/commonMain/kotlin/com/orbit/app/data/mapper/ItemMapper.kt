@@ -2,6 +2,7 @@ package com.orbit.app.data.mapper
 
 import co.touchlab.kermit.Logger
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
@@ -15,6 +16,7 @@ import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
+import com.orbit.app.domain.usecase.recordAfterWrite
 import dev.gitlive.firebase.firestore.Timestamp
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -47,7 +49,9 @@ internal fun itemDocument(spaceId: String, item: NewItem, creatorId: String) = I
     modules = ModulesDocument(
         schedule = item.modules.schedule?.let(::scheduleDocument),
         recurrence = item.modules.recurrence?.let(::recurrenceDocument),
-        assignment = item.modules.assignment?.let(::assignmentDocument),
+        assignment = item.modules.assignment?.let {
+            assignmentDocument(it, recordAfterWrite(null, AssignmentRecord(), it, creatorId))
+        },
         checklist = item.modules.checklist?.let(::checklistDocument),
         reminder = item.modules.reminder?.let(::reminderDocument),
         cost = item.modules.cost?.let(::costDocument),
@@ -76,11 +80,45 @@ internal fun recurrenceDocument(recurrence: Recurrence): RecurrenceDocument {
     }
 }
 
-internal fun assignmentDocument(assignment: Assignment) = when (assignment) {
-    is Assignment.ToMembers -> AssignmentDocument("member", assignment.assigneeIds.toList())
-    Assignment.Anyone -> AssignmentDocument("anyone")
-    is Assignment.Rotation -> AssignmentDocument("rotation", listOf(assignment.current), rotation = assignment.order)
+internal fun assignmentDocument(assignment: Assignment, record: AssignmentRecord = AssignmentRecord()): AssignmentDocument {
+    val base = when (assignment) {
+        is Assignment.ToMembers -> AssignmentDocument("member", assignment.assigneeIds.toList())
+        Assignment.Anyone -> AssignmentDocument("anyone")
+        is Assignment.Rotation -> AssignmentDocument("rotation", listOf(assignment.current), rotation = assignment.order)
+    }
+    return AssignmentDocument(
+        mode = base.mode,
+        assigneeIds = base.assigneeIds,
+        rotation = base.rotation,
+        assignedBy = record.assignedBy,
+        acceptedBy = record.acceptedBy.toList().takeIf { it.isNotEmpty() },
+        declinedBy = record.declinedBy.toList().takeIf { it.isNotEmpty() },
+    )
 }
+
+/**
+ * The modules as [userId] writes them anew, as when a delete is undone: the rules let a new item name only its creator
+ * as who assigned it, and carry no replies (ADR 0025), so the stored ones are dropped and the creator stamped.
+ */
+internal fun ModulesDocument.asGivenBy(userId: String) = ModulesDocument(
+    schedule = schedule,
+    recurrence = recurrence,
+    assignment = assignment?.let { stored ->
+        assignmentOf(stored)?.let { assignmentDocument(it, recordAfterWrite(null, AssignmentRecord(), it, userId)) }
+            ?: AssignmentDocument(stored.mode, stored.assigneeIds, stored.assigneeId, stored.rotation)
+    },
+    checklist = checklist,
+    reminder = reminder,
+    cost = cost,
+    effort = effort,
+)
+
+/** What the stored assignment says about who gave it and how it was answered; nothing when it says nothing. */
+internal fun recordOf(document: AssignmentDocument?) = AssignmentRecord(
+    assignedBy = document?.assignedBy,
+    acceptedBy = document?.acceptedBy.orEmpty().toSet(),
+    declinedBy = document?.declinedBy.orEmpty().toSet(),
+)
 
 /** Entries keyed by id, their list position kept in `order`. */
 internal fun checklistDocument(checklist: Checklist) = ChecklistDocument(
@@ -114,6 +152,7 @@ internal fun mapItem(id: String, stored: StoredItem): Item? {
         modules = modulesOf(id, stored),
         costExpenseId = stored.costExpenseId,
         effortRecorded = stored.effortRecorded,
+        assignmentRecord = recordOf(stored.modules.assignment),
     )
 }
 

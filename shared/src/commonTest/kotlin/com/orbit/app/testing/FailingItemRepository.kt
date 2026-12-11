@@ -36,6 +36,10 @@ internal class FailingItemRepository(
 
     override suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType) = throw failure
 
+    override suspend fun acceptAssignment(spaceId: String, itemId: String) = throw failure
+
+    override suspend fun declineAssignment(spaceId: String, itemId: String) = throw failure
+
     override suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean) =
         throw failure
 
