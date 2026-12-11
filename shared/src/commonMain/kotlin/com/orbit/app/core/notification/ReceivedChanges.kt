@@ -1,6 +1,7 @@
 package com.orbit.app.core.notification
 
 import co.touchlab.kermit.Logger
+import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.Json
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.notification_item_assigned
 import orbit.shared.generated.resources.notification_item_completed
+import orbit.shared.generated.resources.notification_item_declined
 import orbit.shared.generated.resources.notification_item_turn
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Duration.Companion.seconds
@@ -58,35 +60,61 @@ class ReceivedChanges(
         if (actor == me) return
         val assigned = data["assignedIds"]?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
         val assignment = me in assigned
-        if (!assignment && data["event"] != "completed") return
+        // Whoever assigned an item is told when its assignee declines it (ADR 0025).
+        val declined = data["declinedTo"] == me
+        if (!assignment && !declined && data["event"] != "completed") return
         val changeId = data["changeId"]
-        if (assignment && changeId.isNullOrBlank()) return
+        if ((assignment || declined) && changeId.isNullOrBlank()) return
         val key = Json.encodeToString(listOf(me, spaceId, itemId, actor, changeId.orEmpty()))
         val shown = settings.getStringOrNull(SHOWN)?.let { Json.decodeFromString<List<String>>(it) }.orEmpty()
         if (changeId != null && key in shown) return
         // Check membership and current responsibility under Firestore's rules, even for an old topic subscription.
         val space = spaces.observeSpaces().first().find { it.id == spaceId } ?: return
-        val item = noticeItem(spaceId, itemId, me, assignment) ?: return
+        val item = noticeItem(spaceId, itemId, me, actor, assignment, declined) ?: return
         val name = spaces.observeMembers(spaceId).first().find { it.userId == actor }?.displayName ?: return
         val title = when {
             assignment && data["turn"] == "true" -> getString(Res.string.notification_item_turn, item.title)
             assignment -> getString(Res.string.notification_item_assigned, name, item.title)
+            declined -> getString(Res.string.notification_item_declined, name, item.title)
             else -> getString(Res.string.notification_item_completed, name, item.title)
         }
         // Due now, so it shows at once.
         scheduler.showNow(
-            if (assignment) "assigned-$itemId" else "completed-$itemId",
+            when {
+                assignment -> "assigned-$itemId"
+                declined -> "declined-$itemId"
+                else -> "completed-$itemId"
+            },
             title,
             space.name,
         )
         if (changeId != null) settings.putString(SHOWN, Json.encodeToString((shown + key).takeLast(REMEMBERED_CHANGES)))
     }
 
-    private suspend fun noticeItem(spaceId: String, itemId: String, me: String, assignment: Boolean): Item? {
-        // A listener may answer from an older cache first. Let the server's assignment follow within the notice budget.
+    private suspend fun noticeItem(
+        spaceId: String,
+        itemId: String,
+        me: String,
+        actor: String,
+        assignment: Boolean,
+        declined: Boolean,
+    ): Item? {
+        // A decline is for whoever assigned the item, and the actor must have declined it: a `member` assignment records
+        // who did, and a rotation's turn only moves on.
+        val declineOf = { item: Item ->
+            item.id == itemId && item.assignmentRecord.assignedBy == me &&
+                (actor in item.assignmentRecord.declinedBy || item.modules.assignment is Assignment.Rotation)
+        }
+        // A listener may answer from an older cache first. Let the server's assignment or decline follow within the
+        // notice budget.
         val item = items.observeItems(spaceId).first { list ->
-            !assignment || list.any { it.id == itemId && me in it.modules.assignment?.assigneeIds.orEmpty() }
+            when {
+                assignment -> list.any { it.id == itemId && me in it.modules.assignment?.assigneeIds.orEmpty() }
+                declined -> list.any(declineOf)
+                else -> true
+            }
         }.find { it.id == itemId } ?: return null
+        if (declined && !assignment) return item.takeIf(declineOf)
         return item.takeIf { me in it.modules.assignment?.assigneeIds.orEmpty() || (!assignment && it.createdBy == me) }
     }
 

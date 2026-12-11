@@ -56,7 +56,7 @@ def notifier(project: str, access_token: Callable[[], str], post: Post, get: Get
         message = {
             "topic": f"space-{space}",
             "data": {"spaceId": space, "itemId": item, "event": event, "actor": uid, **extra},
-            "android": {"priority": "high" if event == "completed" or "assignedIds" in extra else "normal"},
+            "android": {"priority": "high" if event == "completed" or "assignedIds" in extra or "declinedTo" in extra else "normal"},
         }
         if len(json.dumps(message).encode()) > MAX_PAYLOAD_BYTES:
             raise AssistantError("INVALID_ARGUMENT", "Change ids exceed the topic payload limit.")
@@ -79,7 +79,7 @@ def change(data: object) -> tuple[str, str, str]:
 
 
 def assignment_data(data: dict, actor: str) -> dict[str, str]:
-    """Optional v2 ids, encoded as strings for FCM. Old callers remain supported; content is never forwarded."""
+    """Optional v2 ids (assignees, and who is told of a decline), encoded as strings for FCM. Old callers remain supported; content is never forwarded."""
     result = {}
     change_id = data.get("changeId")
     assigned = data.get("assignedIds", [])
@@ -99,6 +99,13 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
     if recipients:
         result["assignedIds"] = json.dumps(recipients, separators=(",", ":"))
         result["turn"] = "true" if data.get("turn", False) else "false"
+    declined_to = data.get("declinedTo")
+    if declined_to is not None:
+        # Whoever assigned the item, told that its assignee declined it (ADR 0025). Never the actor themselves.
+        if not isinstance(declined_to, str) or not declined_to or len(declined_to) > MAX_ID_LENGTH or change_id is None:
+            raise AssistantError("INVALID_ARGUMENT", "Expected declinedTo as a uid, with a changeId.")
+        if declined_to != actor:
+            result["declinedTo"] = declined_to
     return result
 
 
