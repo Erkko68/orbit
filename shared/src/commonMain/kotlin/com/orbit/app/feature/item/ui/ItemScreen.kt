@@ -75,6 +75,7 @@ import orbit.shared.generated.resources.item_reminder
 import orbit.shared.generated.resources.item_reopen
 import orbit.shared.generated.resources.item_when
 import orbit.shared.generated.resources.item_who
+import orbit.shared.generated.resources.item_who_declined
 import orbit.shared.generated.resources.item_who_empty
 import orbit.shared.generated.resources.item_who_rotation
 import orbit.shared.generated.resources.list_add_entry
@@ -261,6 +262,9 @@ private fun LazyListScope.itemBody(
             if (state.costInvalid) {
                 item(key = "cost-invalid") { OrbitErrorText(stringResource(Res.string.cost_invalid)) }
             }
+            if (state.showsReply) {
+                item(key = "reply") { ItemReplyCard(state, viewModel, orbitItem(Modifier.fillMaxWidth())) }
+            }
             val rows = ItemRow.entries.filter {
                 (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
             }
@@ -299,6 +303,23 @@ private fun LazyListScope.itemBody(
     }
 }
 
+/** Who has the item, and who declined it while it has no one by name (ADR 0025). */
+@Composable
+private fun whoSupporting(state: ItemUiState): String {
+    val who = when {
+        state.isAnyones -> stringResource(Res.string.module_assignment_anyone)
+        state.rotation != null -> stringResource(
+            Res.string.item_who_rotation,
+            state.assigneeFaces.joinToString { it.name },
+        )
+
+        state.assigneeFaces.isEmpty() -> stringResource(Res.string.item_who_empty)
+        else -> state.assigneeFaces.joinToString { it.name }
+    }
+    val declined = state.declinedNames
+    return if (declined.isEmpty()) who else stringResource(Res.string.item_who_declined, who, declined.joinToString())
+}
+
 /** The gap between the sections of the form, which a lazy list does not space by itself. */
 private fun LazyListScope.gap(before: String) = item(key = "gap-$before") { Spacer(Modifier.height(OrbitSpacing.md)) }
 
@@ -309,16 +330,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
     when (row) {
         ItemRow.WHO -> OrbitActionRow(
             title = stringResource(Res.string.item_who),
-            supporting = when {
-                state.isAnyones -> stringResource(Res.string.module_assignment_anyone)
-                state.rotation != null -> stringResource(
-                    Res.string.item_who_rotation,
-                    state.assigneeFaces.joinToString { it.name },
-                )
-
-                state.assigneeFaces.isEmpty() -> stringResource(Res.string.item_who_empty)
-                else -> state.assigneeFaces.joinToString { it.name }
-            },
+            supporting = whoSupporting(state),
             icon = Res.drawable.ic_group,
             onClick = if (state.canEdit) viewModel::openMemberPicker else null,
             modifier = modifier,

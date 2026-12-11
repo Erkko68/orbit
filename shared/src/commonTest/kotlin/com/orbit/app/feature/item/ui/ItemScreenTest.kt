@@ -668,6 +668,50 @@ class ItemScreenTest : ComposeTest() {
     }
 
     @Test
+    fun anAssigneeSeesWhoGaveThemTheItemAndAcceptsIt() = runComposeUiTest {
+        val id = createItem(NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("mika")))))
+        runBlocking { auth.signIn("mika", "secret") }
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+
+        onNodeWithText("Ana gave you this item").assertExists()
+        onNodeWithText("Accept").performScrollTo().performClick()
+        waitForIdle()
+
+        val stored = runBlocking { items.observeItems("space-1").first().single { it.id == id } }
+        assertEquals(setOf("mika"), stored.assignmentRecord.acceptedBy)
+        onNodeWithText("Ana gave you this item").assertDoesNotExist()
+        onNodeWithText("You accepted this item").assertExists()
+        onNodeWithText("It's your turn").assertDoesNotExist()
+        onNodeWithText("Decline").assertExists()
+    }
+
+    @Test
+    fun anAssigneeDeclinesTheItemAndTheWhoRowSaysSo() = runComposeUiTest {
+        val id = createItem(NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("mika")))))
+        runBlocking { auth.signIn("mika", "secret") }
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+
+        onNodeWithText("Decline").performScrollTo().performClick()
+        waitForIdle()
+
+        assertEquals(Assignment.Anyone, assignmentOf(id))
+        onNodeWithText("Anyone · declined by Mika").assertExists()
+        onNodeWithText("Ana gave you this item").assertDoesNotExist()
+    }
+
+    @Test
+    fun whoGaveThemselvesTheItemIsOfferedNoReply() = runComposeUiTest {
+        val id = createItem(NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana")))))
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+
+        onNodeWithText("Accept").assertDoesNotExist()
+        onNodeWithText("Decline").assertDoesNotExist()
+    }
+
+    @Test
     fun theSheetReordersTheTurnsAndStopsThem() = runComposeUiTest {
         val order = listOf("ana", "mika")
         val id = createItem(NewItem("Bins", modules = ItemModules(assignment = Assignment.Rotation(order, "ana"))))
