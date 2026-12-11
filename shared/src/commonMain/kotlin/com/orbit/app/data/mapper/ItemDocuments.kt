@@ -53,7 +53,8 @@ internal class RecurrenceDocument(
 
 /**
  * [assigneeId] is how one member was stored before an item could have several: read, never written. For a rotation,
- * [rotation] is the order and [assigneeIds] holds the one member whose turn it is (ADR 0015).
+ * [rotation] is the order and [assigneeIds] holds the one member whose turn it is (ADR 0015). The last three are the
+ * record of who gave the item and how its assignees answered (ADR 0025), missing on older items.
  */
 @Serializable
 internal class AssignmentDocument(
@@ -61,6 +62,9 @@ internal class AssignmentDocument(
     val assigneeIds: List<String>? = null,
     val assigneeId: String? = null,
     val rotation: List<String>? = null,
+    val assignedBy: String? = null,
+    val acceptedBy: List<String>? = null,
+    val declinedBy: List<String>? = null,
 )
 
 @Serializable

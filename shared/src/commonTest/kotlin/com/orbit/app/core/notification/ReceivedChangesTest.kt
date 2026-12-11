@@ -8,6 +8,7 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
+import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.FlakySpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -17,6 +18,8 @@ import com.orbit.app.testing.RecordingNotificationScheduler
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -29,6 +32,7 @@ import kotlinx.coroutines.runBlocking
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.notification_item_assigned
 import orbit.shared.generated.resources.notification_item_completed
+import orbit.shared.generated.resources.notification_item_declined
 import orbit.shared.generated.resources.notification_item_turn
 import org.jetbrains.compose.resources.getString
 
@@ -40,6 +44,7 @@ class ReceivedChangesTest : ComposeTest() {
         getString(Res.string.notification_item_assigned, "Bo", "Dinner")
         getString(Res.string.notification_item_completed, "Bo", "Dinner")
         getString(Res.string.notification_item_turn, "Dinner")
+        getString(Res.string.notification_item_declined, "Bo", "Dinner")
         Unit
     }
 
@@ -285,5 +290,95 @@ class ReceivedChangesTest : ComposeTest() {
         val itemId = items.create(spaceId, NewItem("Dinner"))
         received().handle(change(spaceId, itemId, actor = "gone-member"))
         assertTrue(notices.isEmpty())
+    }
+
+    /** Ana gives Bo the item, so she is who assigned it; then Bo declines it and the push says so (ADR 0025). */
+    private suspend fun declinedByBo(): Pair<String, String> {
+        val spaceId = spaceWithBo()
+        val modules = ItemModules(assignment = Assignment.ToMembers(setOf("bo@orbit.app")))
+        val itemId = items.create(spaceId, NewItem("Dinner", modules = modules))
+        auth.signIn("bo@orbit.app", "secret")
+        items.declineAssignment(spaceId, itemId)
+        auth.signIn("ana@orbit.app", "secret")
+        return spaceId to itemId
+    }
+
+    private fun declined(spaceId: String, itemId: String, to: String = "ana@orbit.app") =
+        change(spaceId, itemId, event = "changed") + mapOf("changeId" to "change-1", "declinedTo" to to)
+
+    private val declines get() = scheduler.pending.filterKeys { it.startsWith("declined-") }
+
+    @Test
+    fun tellsWhoAssignedTheItemThatItsAssigneeDeclinedIt() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+
+        received().handle(declined(spaceId, itemId))
+
+        val notice = declines.getValue("declined-$itemId")
+        assertEquals("Bo declined Dinner", notice.title)
+        assertEquals("Flat 4B", notice.body)
+    }
+
+    @Test
+    fun aDeclineIsNotShownTwiceOrToSomeoneItWasNotAddressedTo() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+        val handler = received()
+
+        handler.handle(declined(spaceId, itemId))
+        scheduler.pending.clear()
+        handler.handle(declined(spaceId, itemId))
+        assertTrue(declines.isEmpty())
+
+        handler.handle(declined(spaceId, itemId, to = "bo@orbit.app").plus("changeId" to "change-2"))
+        assertTrue(declines.isEmpty())
+    }
+
+    @Test
+    fun aDeclineWithoutAChangeIdSaysNothing() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+
+        received().handle(declined(spaceId, itemId) - "changeId")
+
+        assertTrue(declines.isEmpty())
+    }
+
+    @Test
+    fun aDeclineOfAnItemThatWasNotAssignedByTheUserSaysNothing() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+        auth.signIn("bo@orbit.app", "secret")
+
+        received().handle(declined(spaceId, itemId, to = "bo@orbit.app") + mapOf("actor" to "ana@orbit.app"))
+
+        assertTrue(declines.isEmpty())
+    }
+
+    @Test
+    fun waitsForTheDeclineWhenTheCacheStillHoldsTheItemAsItWas() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+        val current = items.observeItems(spaceId).first()
+        val stale = current.map { it.copy(assignmentRecord = it.assignmentRecord.copy(declinedBy = emptySet())) }
+        val late = object : ItemRepository by items {
+            override fun observeItems(spaceId: String) = flow {
+                emit(stale)
+                delay(100)
+                emit(current)
+            }
+        }
+        val handler = ReceivedChanges(
+            auth, spaces, late, ReminderSync(auth, spaces, late, scheduler, settings), scheduler, settings,
+        )
+
+        handler.handle(declined(spaceId, itemId))
+
+        assertEquals("Bo declined Dinner", declines.getValue("declined-$itemId").title)
+    }
+
+    @Test
+    fun aDeclineNobodyMadeSaysNothing() = runTest {
+        val (spaceId, itemId) = declinedByBo()
+
+        // Ana herself claims, as another member, that Bo declined: the item says Bo did, so a different actor is refused.
+        received().handle(declined(spaceId, itemId) + mapOf("actor" to "ana@orbit.app"))
+        assertTrue(declines.isEmpty())
     }
 }

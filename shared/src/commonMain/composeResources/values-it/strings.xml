@@ -331,6 +331,7 @@
     <string name="notification_permission_not_now">Non ora</string>
     <string name="notification_item_completed">%1$s ha completato %2$s</string>
     <string name="notification_item_assigned">%1$s ti ha assegnato %2$s</string>
+    <string name="notification_item_declined">%1$s ha rifiutato %2$s</string>
     <string name="notification_item_turn">È il tuo turno: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Detta</string>
@@ -468,6 +469,13 @@
     <string name="assignment_move_up">Sposta %1$s prima</string>
     <string name="assignment_move_down">Sposta %1$s dopo</string>
     <string name="item_who_rotation">Turno di %1$s</string>
+    <string name="item_who_declined">%1$s · rifiutato da %2$s</string>
+    <string name="item_reply_given">%1$s ti ha assegnato questo elemento</string>
+    <string name="item_reply_given_unknown">Qualcuno ti ha assegnato questo elemento</string>
+    <string name="item_reply_turn">È il tuo turno</string>
+    <string name="item_reply_accept">Accetta</string>
+    <string name="item_reply_accepted">Hai accettato questo elemento</string>
+    <string name="item_reply_decline">Rifiuta</string>
     <string name="item_when">Quando</string>
     <string name="item_reminder">Promemoria</string>
     <string name="item_checklist">Lista</string>

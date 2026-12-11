@@ -33,6 +33,10 @@ The receiver checks space membership and the readable item's current assignment 
 
 The before/after comparison uses the cache already used for offline writes. Concurrent or later edits and stale receiver caches can supersede an assignment before a notice is read; push remains best effort, and the app's item state is authoritative. A failed push does not undo a successful Firestore write. Receiver notice reads have a four-second budget, followed by the existing eight-second reminder-sync window. Oversized recipient metadata is refused before calling FCM; failures are logged and app-open sync remains available. Deploy the updated server before expecting assignment notices from updated apps.
 
+### Declines (#91)
+
+A decline ([ADR 0025](0025-assignment-acceptance.md)) adds one optional field to the envelope: `declinedTo`, the uid of whoever assigned the item, taken from `assignedBy` on the item and never the actor. It needs a `changeId` like `assignedIds`, travels as a string, and sends the message as high priority, since it may show a notice. The receiver shows "Ben declined Dinner" only when `declinedTo` is the signed-in user and the readable item says they assigned it. A decline that passes a rotation's turn carries `assignedIds` and `turn` too, and the new turn's notice wins on the phone that is both.
+
 ## Alternatives considered
 
 - **Tokens in Firestore** (`users/{uid}/devices/{token}`). Targets exactly the other members, but the server would need a service account with admin access to read other users' tokens past the rules, and the project would need a new collection, rules and the clean-up of stale tokens.

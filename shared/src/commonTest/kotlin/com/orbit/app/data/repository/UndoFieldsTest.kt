@@ -1,5 +1,6 @@
 package com.orbit.app.data.repository
 
+import com.orbit.app.data.mapper.AssignmentDocument
 import com.orbit.app.data.mapper.EntryDocument
 import com.orbit.app.data.mapper.ModulesDocument
 import com.orbit.app.data.mapper.STATUS_OPEN
@@ -99,6 +100,24 @@ class UndoFieldsTest {
         assertEquals("ana", item.createdBy)
         assertEquals("space-1", item.spaceId)
         assertEquals("2026-12-02", item.modules.schedule?.date)
+    }
+
+    @Test
+    fun anItemMadeAgainNamesWhoUndidTheDeleteAsWhoAssignedItAndKeepsNoReplies() {
+        val stored = AssignmentDocument(
+            "member", listOf("ben", "cy"), assignedBy = "dee", acceptedBy = listOf("ben"), declinedBy = listOf("eve"),
+        )
+        val removed = mapOf(
+            "title" to "\"Bins\"",
+            "modules" to encoded(ModulesDocument.serializer(), ModulesDocument(assignment = stored)),
+        )
+
+        val assignment = recreatedItem("space-1", "ana", removed).modules.assignment
+
+        assertEquals("ana", assignment?.assignedBy)
+        assertEquals(listOf("ben", "cy"), assignment?.assigneeIds)
+        assertNull(assignment?.acceptedBy)
+        assertNull(assignment?.declinedBy)
     }
 
     @Test

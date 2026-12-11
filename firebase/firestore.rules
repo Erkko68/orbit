@@ -409,6 +409,59 @@ service cloud.firestore {
             && (!('assignment' in changedModules()) || keepsToSelf(request.resource.data));
         }
 
+        // The reply to an assignment is the assignee's alone (ADR 0025): a write may add only the caller to who accepted
+        // or declined, and only an assignee accepts. `assignedBy` becomes the caller, or goes (an older build that
+        // rewrites the module). Dropping replies is fine: reassigning does.
+        function gainsOnlyCaller(before, after) {
+          return after.toSet().difference(before.toSet()).hasOnly([request.auth.uid]);
+        }
+
+        function keepsReply() {
+          let before = resource.data.get('modules', {}).get('assignment', {});
+          let after = assignmentOf(request.resource.data);
+          return after == null || after == before
+            || (gainsOnlyCaller(before.get('acceptedBy', []), after.get('acceptedBy', []))
+              && gainsOnlyCaller(before.get('declinedBy', []), after.get('declinedBy', []))
+              && (after.get('assignedBy', null) in [null, before.get('assignedBy', null), request.auth.uid])
+              && (after.get('acceptedBy', []).toSet().difference(before.get('acceptedBy', []).toSet()).size() == 0
+                || request.auth.uid in after.get('assigneeIds', [])));
+        }
+
+        // A new item starts with no replies, and says it was assigned by its creator or by no one.
+        function startsWithoutReplies() {
+          let assignment = assignmentOf(request.resource.data);
+          return assignment == null
+            || (assignment.get('assignedBy', request.auth.uid) == request.auth.uid
+              && assignment.get('acceptedBy', []).size() == 0 && assignment.get('declinedBy', []).size() == 0);
+        }
+
+        // Answering an assignment that names the caller, without planning: accepting it, or declining it, which takes
+        // them off and records who refused. Only the caller's own entries change, and nothing else in the module or the
+        // item does (ADR 0025).
+        function respondsToAssignment() {
+          let before = assignmentOf(resource.data);
+          let after = assignmentOf(request.resource.data);
+          let uid = request.auth.uid;
+          let me = [uid].toSet();
+          let accepted = before.get('acceptedBy', []).toSet();
+          let declined = before.get('declinedBy', []).toSet();
+          let assignees = before.get('assigneeIds', []).toSet();
+          return before != null && after != null && before.mode == 'member'
+            && uid in before.get('assigneeIds', [])
+            && changedKeys().hasOnly(['modules'])
+            && changedModules().hasOnly(['assignment'])
+            && (
+              (after.diff(before).affectedKeys().hasOnly(['acceptedBy'])
+                && after.acceptedBy.toSet() == accepted.union(me))
+              || (after.diff(before).affectedKeys().hasOnly(['mode', 'assigneeIds', 'acceptedBy', 'declinedBy'])
+                && after.get('assigneeIds', []).toSet() == assignees.difference(me)
+                && after.get('acceptedBy', []).toSet() == accepted.difference(me)
+                && after.get('declinedBy', []).toSet() == declined.union(me)
+                && ((after.mode == 'member' && after.get('assigneeIds', []).size() > 0)
+                  || (after.mode == 'anyone' && after.get('assigneeIds', []).size() == 0)))
+            );
+        }
+
         // A rotation passes the turn to the next member in its order, and changes nothing else (ADR 0015).
         function passesTurn(before, after) {
           return before.mode == 'rotation'
@@ -444,6 +497,7 @@ service cloud.firestore {
           && keepsEffort()
           && keepsReminder()
           && keepsCost()
+          && startsWithoutReplies()
           && (allowsAfter('plan') || keepsToSelf(request.resource.data))
           && (!('cost' in request.resource.data.get('modules', {})) || allowsAfter('expenses'));
         allow update: if isMember(spaceId)
@@ -455,7 +509,8 @@ service cloud.firestore {
           && keepsReminder()
           && keepsEffortRecord()
           && keepsCost()
-          && (allows(spaceId, 'plan') || plansOwn() || onlyDoes())
+          && keepsReply()
+          && (allows(spaceId, 'plan') || plansOwn() || onlyDoes() || respondsToAssignment())
           && (!('cost' in changedModules()) || allows(spaceId, 'expenses'));
         allow delete: if isMember(spaceId)
           && (resource.data.createdBy == request.auth.uid || isAdminOrOwner(spaceId));

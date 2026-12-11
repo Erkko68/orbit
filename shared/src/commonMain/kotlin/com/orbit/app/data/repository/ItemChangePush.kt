@@ -72,6 +72,7 @@ class ItemChangePush(
                     putJsonArray("assignedIds") { change.assignedIds.forEach { add(it) } }
                     put("turn", change.turn)
                 }
+                change.declinedTo?.let { put("declinedTo", it) }
             }
         }
         val response = client.post("${baseUrl.trimEnd('/')}/changes") {

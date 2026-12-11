@@ -11,6 +11,7 @@ import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
@@ -147,6 +148,7 @@ class ItemViewModel(
             memberNames = context.members.associate { it.userId to it.displayName },
             members = context.members,
             currentUserId = context.currentUserId,
+            assignmentRecord = loaded?.assignmentRecord ?: AssignmentRecord(),
             may = context.may,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemUiState(isNew = isNew, loading = !isNew))
@@ -182,6 +184,16 @@ class ItemViewModel(
 
     fun reopen() {
         if (uiState.value.canDo) submit { items.reopen(spaceId, itemId) }
+    }
+
+    /** The assignee takes the item someone else gave them (ADR 0025). */
+    fun acceptAssignment() {
+        if (uiState.value.canReply && uiState.value.mustReply) submit { items.acceptAssignment(spaceId, itemId) }
+    }
+
+    /** The assignee refuses it: it goes back to no one, or to the next in the rotation, and whoever gave it is told. */
+    fun declineAssignment() {
+        if (uiState.value.canReply && uiState.value.canDecline) submit { items.declineAssignment(spaceId, itemId) }
     }
 
     fun openEffort() {
