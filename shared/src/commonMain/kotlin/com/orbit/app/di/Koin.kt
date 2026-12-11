@@ -60,6 +60,7 @@ import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
 import com.orbit.app.feature.spacehome.quickadd.QuickAddViewModel
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
+import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
 import com.russhwolf.settings.Settings
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.auth
@@ -151,6 +152,7 @@ val featureModule = module {
     viewModelOf(::FairnessViewModel)
     viewModelOf(::AwayViewModel)
     viewModelOf(::InviteViewModel)
+    viewModelOf(::NotificationsViewModel)
     viewModelOf(::MemberActivityViewModel)
     viewModelOf(::SpaceSettingsViewModel)
     viewModelOf(::ActivityViewModel)

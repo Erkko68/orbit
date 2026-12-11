@@ -114,6 +114,7 @@ One batch of three writes by the owner (ADR 0004), each refused on its own:
 - **Create:** the space's creator making their own `owner` membership (in the batch that creates the space), or someone joining (below). An owner or admin cannot add a member directly.
 - **Update:** a member changing their own document without changing their role; the owner changing anyone else between `admin` and `member`; or the member half of a transfer (above). Outside a transfer nobody sets `owner` and the role of the owner never changes. Never the `invitationCode` or `joinedAt`, which are set once with the join.
 - **Away period (#48):** `awayFrom` and `awayUntil` change only on the caller's own document (`keepsAway`), so the owner changing someone's role cannot touch them and nobody sets another member's. A write that leaves them (`hasValidAway`) has both or neither, as `yyyy-MM-dd` strings, the last not before the first.
+- **Notification choices (#103):** `notifyChanges` and `notifyAssignments` change only on the caller's own document (`keepsNotifications`), as the away days do, so the owner changing someone's role cannot touch them and nobody sets another member's. A write that leaves them (`hasValidNotifications`) holds booleans only; missing means on.
 - **Delete:** a member leaving (above, not the owner); the owner removing anyone else; an admin removing a plain member.
 - **Name:** a create or update that writes `displayName` keeps it to 30 characters, as for the profile.
 

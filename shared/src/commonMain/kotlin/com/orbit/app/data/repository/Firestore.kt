@@ -67,4 +67,6 @@ internal fun DocumentSnapshot.toMember(): Member = mapMember(
     role = field("role"),
     awayFrom = field("awayFrom"),
     awayUntil = field("awayUntil"),
+    notifyChanges = field("notifyChanges"),
+    notifyAssignments = field("notifyAssignments"),
 )

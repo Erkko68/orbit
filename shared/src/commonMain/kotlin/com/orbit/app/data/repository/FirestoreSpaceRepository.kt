@@ -3,6 +3,7 @@ package com.orbit.app.data.repository
 import co.touchlab.kermit.Logger
 import com.orbit.app.data.mapper.joiningMemberDocument
 import com.orbit.app.data.mapper.mapInvitation
+import com.orbit.app.data.mapper.notificationField
 import com.orbit.app.data.mapper.PERMISSIONS
 import com.orbit.app.data.mapper.PERMISSION_EXPENSES
 import com.orbit.app.data.mapper.PERMISSION_INVITE
@@ -14,6 +15,7 @@ import com.orbit.app.data.mapper.spaceDocument
 import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.isValidAway
 import com.orbit.app.domain.model.Role
@@ -106,6 +108,15 @@ class FirestoreSpaceRepository(
                 "awayFrom" to FieldValue.delete
                 "awayUntil" to FieldValue.delete
             }
+        }
+    }
+
+    /** Writes only the one switch, on the caller's own member document: the rules let a member change nothing else. */
+    override suspend fun setNotification(spaceId: String, kind: NotificationKind, enabled: Boolean) {
+        val user = auth.requireUser()
+        val member = firestore.collection(SPACES).document(spaceId).collection(MEMBERS).document(user.id)
+        writeLocally("Notifications of ${user.id} in space $spaceId") {
+            member.updateFields { notificationField(kind) to enabled }
         }
     }
 

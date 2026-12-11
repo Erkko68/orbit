@@ -2,6 +2,7 @@ package com.orbit.app.core.notification
 
 import co.touchlab.kermit.Logger
 import com.orbit.app.domain.model.Item
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -66,8 +67,13 @@ class ReceivedChanges(
         if (changeId != null && key in shown) return
         // Check membership and current responsibility under Firestore's rules, even for an old topic subscription.
         val space = spaces.observeSpaces().first().find { it.id == spaceId } ?: return
+        val members = spaces.observeMembers(spaceId).first()
+        // The user's own choice for this space (#103): a notice they turned off is never shown, and not remembered as
+        // shown either. Only this notice goes: the reminder sync that follows [handle] runs all the same.
+        val kind = if (assignment) NotificationKind.ASSIGNMENTS else NotificationKind.CHANGES
+        if (members.find { it.userId == me }?.wants(kind) == false) return
         val item = noticeItem(spaceId, itemId, me, assignment) ?: return
-        val name = spaces.observeMembers(spaceId).first().find { it.userId == actor }?.displayName ?: return
+        val name = members.find { it.userId == actor }?.displayName ?: return
         val title = when {
             assignment && data["turn"] == "true" -> getString(Res.string.notification_item_turn, item.title)
             assignment -> getString(Res.string.notification_item_assigned, name, item.title)

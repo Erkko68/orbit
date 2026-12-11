@@ -6,6 +6,8 @@ import com.google.firebase.messaging.FirebaseMessaging
 class FirebasePushTopics : PushTopics {
     private val messaging get() = FirebaseMessaging.getInstance()
 
+    override val canReceive = true
+
     override fun subscribe(topic: String) {
         messaging.subscribeToTopic(topic)
     }
