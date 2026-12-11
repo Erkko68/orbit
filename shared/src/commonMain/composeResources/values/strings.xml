@@ -663,6 +663,14 @@
     <string name="permissions_invite_body">Share a code or a link to join the space.</string>
     <string name="permissions_note">The owner and admins can always do all of this, and only they change it.</string>
     <string name="permissions_failed">Could not save the change. Try again.</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_changes">Completed items</string>
+    <string name="notifications_changes_body">When someone completes an item you created or share</string>
+    <string name="notifications_assignments">Assigned to me</string>
+    <string name="notifications_assignments_body">When an item is assigned to you or it is your turn</string>
+    <string name="notifications_note">Only for this space. Your own reminders always stay on.</string>
+    <string name="notifications_failed">Could not save the change. Try again.</string>
+    <string name="notifications_load_failed">Could not load your notification settings.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Export my data</string>
     <string name="account_export_body">Choose what to include in a JSON file.</string>

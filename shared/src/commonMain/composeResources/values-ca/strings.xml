@@ -663,6 +663,14 @@
     <string name="permissions_invite_body">Compartir un codi o un enllaç per unir-se a l’espai.</string>
     <string name="permissions_note">El propietari i els administradors sempre poden fer tot això, i només ells ho canvien.</string>
     <string name="permissions_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <string name="notifications_title">Notificacions</string>
+    <string name="notifications_changes">Elements completats</string>
+    <string name="notifications_changes_body">Quan algú completa un element que has creat o comparteixes</string>
+    <string name="notifications_assignments">Assignats a mi</string>
+    <string name="notifications_assignments_body">Quan t’assignen un element o és el teu torn</string>
+    <string name="notifications_note">Només per a aquest espai. Els teus propis recordatoris sempre continuen actius.</string>
+    <string name="notifications_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <string name="notifications_load_failed">No s’han pogut carregar els teus ajustos de notificacions.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Exporta les meves dades</string>
     <string name="account_export_body">Tria què vols incloure en un fitxer JSON.</string>

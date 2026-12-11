@@ -3,6 +3,7 @@ package com.orbit.app.domain.repository
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -75,4 +76,7 @@ interface SpaceRepository {
 
     /** Clears the signed-in user's away period. Throws when the write is refused. */
     suspend fun clearAway(spaceId: String)
+
+    /** Turns the signed-in user's push notices of [kind] in the space on or off (#103). Throws when refused. */
+    suspend fun setNotification(spaceId: String, kind: NotificationKind, enabled: Boolean)
 }

@@ -2,6 +2,7 @@ package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -55,6 +56,8 @@ internal fun mapMember(
     role: String?,
     awayFrom: String? = null,
     awayUntil: String? = null,
+    notifyChanges: Boolean? = null,
+    notifyAssignments: Boolean? = null,
 ) = Member(
     userId = userId,
     displayName = displayName.orEmpty(),
@@ -62,7 +65,16 @@ internal fun mapMember(
     role = roleOf(role),
     awayFrom = dateOf(awayFrom),
     awayUntil = dateOf(awayUntil),
+    // Missing is on: a member who never touched the switches gets every notice.
+    notifyChanges = notifyChanges ?: true,
+    notifyAssignments = notifyAssignments ?: true,
 )
+
+/** The field of a member document that holds whether [kind] is on (#103). */
+internal fun notificationField(kind: NotificationKind): String = when (kind) {
+    NotificationKind.CHANGES -> "notifyChanges"
+    NotificationKind.ASSIGNMENTS -> "notifyAssignments"
+}
 
 /** A stored day, or none when it is missing or unreadable: a period needs both ends, and then one bad one hides it. */
 private fun dateOf(date: String?): LocalDate? = try {

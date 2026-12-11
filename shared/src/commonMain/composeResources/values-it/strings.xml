@@ -663,6 +663,14 @@
     <string name="permissions_invite_body">Condividere un codice o un link per entrare nello spazio.</string>
     <string name="permissions_note">Il proprietario e gli amministratori possono sempre fare tutto questo, e solo loro lo cambiano.</string>
     <string name="permissions_failed">Impossibile salvare la modifica. Riprova.</string>
+    <string name="notifications_title">Notifiche</string>
+    <string name="notifications_changes">Elementi completati</string>
+    <string name="notifications_changes_body">Quando qualcuno completa un elemento che hai creato o condividi</string>
+    <string name="notifications_assignments">Assegnati a me</string>
+    <string name="notifications_assignments_body">Quando ti viene assegnato un elemento o è il tuo turno</string>
+    <string name="notifications_note">Solo per questo spazio. I tuoi promemoria restano sempre attivi.</string>
+    <string name="notifications_failed">Impossibile salvare la modifica. Riprova.</string>
+    <string name="notifications_load_failed">Impossibile caricare le tue impostazioni di notifica.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Esporta i miei dati</string>
     <string name="account_export_body">Scegli cosa includere in un file JSON.</string>

@@ -663,6 +663,14 @@
     <string name="permissions_invite_body">Compartir un código o un enlace para unirse al espacio.</string>
     <string name="permissions_note">El propietario y los administradores siempre pueden hacer todo esto, y solo ellos lo cambian.</string>
     <string name="permissions_failed">No se ha podido guardar el cambio. Inténtalo de nuevo.</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_changes">Elementos completados</string>
+    <string name="notifications_changes_body">Cuando alguien completa un elemento que creaste o compartes</string>
+    <string name="notifications_assignments">Asignados a mí</string>
+    <string name="notifications_assignments_body">Cuando te asignan un elemento o es tu turno</string>
+    <string name="notifications_note">Solo para este espacio. Tus propios recordatorios siempre siguen activos.</string>
+    <string name="notifications_failed">No se ha podido guardar el cambio. Inténtalo de nuevo.</string>
+    <string name="notifications_load_failed">No se han podido cargar tus ajustes de notificaciones.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Exportar mis datos</string>
     <string name="account_export_body">Elige qué incluir en un archivo JSON.</string>

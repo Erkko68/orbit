@@ -262,6 +262,18 @@ service cloud.firestore {
             || (request.auth.uid == memberId && hasValidAway());
         }
 
+        // The notification choices (#103): one boolean per kind of push notice, missing meaning on. Only the member
+        // themselves sets them, on their own document, so an owner changing a role never touches them.
+        function hasValidNotifications() {
+          let data = request.resource.data;
+          return data.get('notifyChanges', true) is bool && data.get('notifyAssignments', true) is bool;
+        }
+
+        function keepsNotifications() {
+          return !changedKeys().hasAny(['notifyChanges', 'notifyAssignments'])
+            || (request.auth.uid == memberId && hasValidNotifications());
+        }
+
         // The member half of a transfer, which changes nothing but roles: the admin the space now names
         // becomes owner, and the owner becomes an admin. Neither stands alone: each needs the other and the
         // new ownerId.
@@ -292,7 +304,7 @@ service cloud.firestore {
         );
         // A member edits their own profile copy and the role stays. Only the owner sets the role of anyone
         // else to admin or member: an admin makes no admins. Nobody becomes owner this way: only a transfer does.
-        allow update: if fitsName() && keepsJoin() && keepsAway() && (
+        allow update: if fitsName() && keepsJoin() && keepsAway() && keepsNotifications() && (
           (isMember(spaceId) && request.auth.uid == memberId && request.resource.data.role == resource.data.role) ||
           (isOwner(spaceId) && resource.data.role != 'owner' && request.resource.data.role in ['admin', 'member']) ||
           handsOwnership()
