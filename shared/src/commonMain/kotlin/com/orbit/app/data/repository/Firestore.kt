@@ -1,7 +1,9 @@
 package com.orbit.app.data.repository
 
 import com.orbit.app.data.mapper.mapMember
+import com.orbit.app.data.mapper.notificationField
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.User
 import com.orbit.app.domain.repository.AuthRepository
 import dev.gitlive.firebase.firestore.DocumentSnapshot
@@ -67,6 +69,5 @@ internal fun DocumentSnapshot.toMember(): Member = mapMember(
     role = field("role"),
     awayFrom = field("awayFrom"),
     awayUntil = field("awayUntil"),
-    notifyChanges = field("notifyChanges"),
-    notifyAssignments = field("notifyAssignments"),
+    notifications = NotificationKind.entries.associateWith { field<Boolean>(notificationField(it)) },
 )
