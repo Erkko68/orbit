@@ -21,14 +21,20 @@ import com.orbit.app.core.designsystem.component.OrbitTaskRow
 import com.orbit.app.core.designsystem.component.OrbitTextField
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
+import com.orbit.app.core.designsystem.component.OrbitWarningText
+import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.domain.model.ProposalChange
 import com.orbit.app.feature.assistant.dictation.DictationButton
 import com.orbit.app.feature.assistant.title
 import com.orbit.app.feature.item.ui.face
+import com.orbit.app.feature.item.ui.label
 import com.orbit.app.feature.planreview.PlanReviewUiState
 import com.orbit.app.feature.planreview.PlanReviewViewModel
 import com.orbit.app.feature.spacehome.items.spaceItemLabel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.sanity_loading
+import orbit.shared.generated.resources.sanity_failed
+import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.back
 import orbit.shared.generated.resources.ic_arrow_back
 import orbit.shared.generated.resources.plan_accept_all
@@ -80,7 +86,13 @@ fun PlanReviewScreen(
         topBar = {
             OrbitTopBar(
                 title = state.spaceName ?: stringResource(Res.string.plan_title),
-                navigationIcon = { OrbitIconButton(Res.drawable.ic_arrow_back, stringResource(Res.string.back), onBack) },
+                navigationIcon = {
+                    OrbitIconButton(
+                        Res.drawable.ic_arrow_back,
+                        stringResource(Res.string.back),
+                        onBack
+                    )
+                },
             )
         },
         primaryAction = if (state.empty) {
@@ -112,6 +124,14 @@ fun PlanReviewScreen(
             action = if (state.canAcceptAll) stringResource(Res.string.plan_accept_all) else null,
             onAction = viewModel::acceptAll,
         )
+        when {
+            state.checksFailed -> {
+                OrbitWarningText(stringResource(Res.string.sanity_failed))
+                OrbitTextButton(stringResource(Res.string.retry), viewModel::retryChecks)
+            }
+
+            state.checksLoading -> OrbitWarningText(stringResource(Res.string.sanity_loading))
+        }
         OrbitGroup(state.proposals, key = { it.item.id }, modifier = Modifier.fillMaxWidth()) { row ->
             val item = row.item
             OrbitTaskRow(
@@ -133,6 +153,7 @@ fun PlanReviewScreen(
                     .joinToString(" · ").ifEmpty { null }?.uppercase(),
                 faces = item.faces.map { it.face() },
                 overdue = item.isOverdue(state.today),
+                warnings = row.warnings.map { it.label(state.memberNames) },
             )
         }
         AdjustSection(state, viewModel)

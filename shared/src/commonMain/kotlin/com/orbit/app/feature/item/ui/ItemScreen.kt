@@ -26,6 +26,7 @@ import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
+import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.component.orbitGroup
 import com.orbit.app.core.designsystem.component.orbitItem
 import com.orbit.app.core.designsystem.theme.OrbitShape
@@ -265,6 +266,11 @@ private fun LazyListScope.itemBody(
                 (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
             }
             orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
+            state.planningWarnings.forEachIndexed { index, warning ->
+                item(key = "planning-warning-$index") {
+                    OrbitWarningText(warning.label(state.memberNames), orbitItem(Modifier.fillMaxWidth()))
+                }
+            }
             if (state.costShown && state.cost != null && itemId.isNotEmpty()) {
                 item(key = "cost-tip") {
                     ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
@@ -348,7 +354,8 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
         // Planned on the expense screen (#300). A new item's goes there and back with it, written on Create.
         ItemRow.COST -> OrbitActionRow(
             title = stringResource(Res.string.item_cost),
-            supporting = state.cost?.let { formatMoney(it.total, state.currency) } ?: stringResource(Res.string.item_add_cost),
+            supporting = state.cost?.let { formatMoney(it.total, state.currency) }
+                ?: stringResource(Res.string.item_add_cost),
             icon = Res.drawable.ic_wallet,
             onClick = if (state.canPlanCost) ({ onOpenCost(state.draftCost) }) else null,
             modifier = modifier,
