@@ -18,6 +18,7 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
+import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.component.memberShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.initialsOf
@@ -69,6 +70,7 @@ internal fun AssigneeSheet(state: ItemUiState, viewModel: ItemViewModel) {
         if (state.pickingRotation != null) RotationRows(state, viewModel) else MemberRows(state, viewModel)
         // Without planning for everyone, the user gives the item only to themselves (ADR 0022).
         if (state.assignsOthers) AssignOthers(state, viewModel)
+        state.editorPlanningWarnings.forEach { OrbitWarningText(it.label(state.memberNames)) }
         if (state.failed) {
             OrbitErrorText(stringResource(Res.string.item_action_failed))
         }
@@ -94,7 +96,10 @@ private fun AssignOthers(state: ItemUiState, viewModel: ItemViewModel) {
 private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
     OrbitGroup(state.pickableFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
         OrbitMemberRow(
-            member.face(), member.id in state.pickingAssigneeIds, { viewModel.toggleAssignee(member.id) }, Modifier.fillMaxWidth(),
+            member.face(),
+            member.id in state.pickingAssigneeIds,
+            { viewModel.toggleAssignee(member.id) },
+            Modifier.fillMaxWidth(),
         )
     }
 }
@@ -116,7 +121,13 @@ private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
         val index = state.pickingRotationFaces.indexOfFirst { it.id == member.id }
         OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.giveTurn(member.id) }) {
             val face = member.face()
-            OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Medium)
+            OrbitAvatar(
+                face.initials,
+                face.color,
+                photoUrl = face.photoUrl,
+                shape = face.shape,
+                size = OrbitAvatarSize.Medium
+            )
             Text(member.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             if (index > 0) {
                 OrbitIconButton(
@@ -140,7 +151,13 @@ private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
         OrbitGroup(state.pickingOutsideRotationFaces, key = { it.id }, modifier = Modifier.fillMaxWidth()) { member ->
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.toggleAssignee(member.id) }) {
                 val face = member.face()
-                OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Medium)
+                OrbitAvatar(
+                    face.initials,
+                    face.color,
+                    photoUrl = face.photoUrl,
+                    shape = face.shape,
+                    size = OrbitAvatarSize.Medium
+                )
                 Text(member.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             }
         }

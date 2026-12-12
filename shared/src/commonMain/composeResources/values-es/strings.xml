@@ -702,4 +702,11 @@
     <string name="tip_settlement_body">Paga a la otra persona fuera de Orbit. Si tienes una deuda, usa Marcar como pagado después de pagar para actualizar los saldos.</string>
     <string name="tip_dismiss">Entendido</string>
     <string name="tip_dismiss_failed">No se ha podido guardar esta preferencia. Inténtalo de nuevo.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Revisar: otro elemento tiene el mismo título y la misma planificación.</string>
+    <string name="sanity_reminder_after_date">Revisar: este aviso previo cae después de la fecha límite.</string>
+    <string name="sanity_nobody_available">Revisar: todos los miembros actuales de esta rotación están ausentes en la fecha límite.</string>
+    <string name="sanity_overloaded">Revisar: %1$s tiene mucho más esfuerzo previsto en la semana que empieza el %2$s.</string>
+    <string name="sanity_loading">Comprobando el plan con el espacio… Puedes confirmar igualmente.</string>
+    <string name="sanity_failed">Algunas comprobaciones del plan no están disponibles. Reintenta; puedes confirmar igualmente.</string>
 </resources>

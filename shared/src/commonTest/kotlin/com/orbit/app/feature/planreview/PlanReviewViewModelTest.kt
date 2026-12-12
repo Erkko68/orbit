@@ -67,11 +67,12 @@ class PlanReviewViewModelTest {
         spaceId: String = "space-1",
         spaces: SpaceRepository = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "ben" to Role.MEMBER),
         plans: PlanRepository = InMemoryPlanRepository(savedSpaces, savedItems),
-    ) = PlanReviewViewModel(spaceId, plan, plans, assistant, spaces, auth).also { viewModel ->
+    ) = PlanReviewViewModel(spaceId, plan, plans, assistant, spaces, auth, savedItems).also { viewModel ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
     }
 
-    private fun draft(space: SpaceProposal? = null) = PlanDraft().apply { propose(Plan(space, listOf(bins, groceries))) }
+    private fun draft(space: SpaceProposal? = null) =
+        PlanDraft().apply { propose(Plan(space, listOf(bins, groceries))) }
 
     @Test
     fun showsEachProposalAsItsTasksRowInTheSpace() = runTest {
@@ -287,7 +288,8 @@ class PlanReviewViewModelTest {
 
     @Test
     fun acceptAllLeavesTheRemovedOutAndItsCheckKeepsOne() = runTest {
-        assistant = ScriptedAssistantRepository(emptyList(), adjustments = listOf(listOf(AdjustedProposal("proposal-0", bins))))
+        assistant =
+            ScriptedAssistantRepository(emptyList(), adjustments = listOf(listOf(AdjustedProposal("proposal-0", bins))))
         val plan = draft()
         val viewModel = board(plan)
         viewModel.onRequestChange("forget the groceries")
@@ -367,17 +369,24 @@ class PlanReviewViewModelTest {
         val answer = CompletableDeferred<List<AdjustedProposal>>()
         val requests = mutableListOf<String>()
         val slow = object : AssistantRepository {
-            override suspend fun nextStep(spaceId: String, answers: List<InterviewAnswer>): InterviewStep = error("unused")
+            override suspend fun nextStep(spaceId: String, answers: List<InterviewAnswer>): InterviewStep =
+                error("unused")
 
             override suspend fun quickAdd(spaceId: String, text: String): List<NewItem> = error("unused")
 
-            override suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String): List<AdjustedProposal> {
+            override suspend fun adjustPlan(
+                spaceId: String,
+                proposals: List<Proposal>,
+                text: String
+            ): List<AdjustedProposal> {
                 requests += text
                 return answer.await()
             }
         }
-        val viewModel = PlanReviewViewModel("space-1", draft(), InMemoryPlanRepository(savedSpaces, savedItems), slow,
-            FakeSpaceRepository.withMembers("ana" to Role.OWNER), auth)
+        val viewModel = PlanReviewViewModel(
+            "space-1", draft(), InMemoryPlanRepository(savedSpaces, savedItems), slow,
+            FakeSpaceRepository.withMembers("ana" to Role.OWNER), auth, savedItems
+        )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         viewModel.acceptAll()
         viewModel.onRequestChange("forget the groceries")

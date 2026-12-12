@@ -2,6 +2,7 @@ package com.orbit.app.feature.planreview
 
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.ProposalChange
+import com.orbit.app.domain.usecase.PlanWarning
 import com.orbit.app.feature.spacehome.items.SpaceItem
 import kotlinx.datetime.LocalDate
 
@@ -9,7 +10,12 @@ import kotlinx.datetime.LocalDate
 const val ADJUST_MAX_LENGTH = 300
 
 /** A proposal as the row its item gets in Tasks, whether the user accepted it, and how the last change marked it. */
-data class ProposalRow(val item: SpaceItem, val accepted: Boolean, val change: ProposalChange? = null) {
+data class ProposalRow(
+    val item: SpaceItem,
+    val accepted: Boolean,
+    val change: ProposalChange? = null,
+    val warnings: List<PlanWarning> = emptyList(),
+) {
     /** Removed by the last change: its check keeps it after all. */
     val removed: Boolean get() = change == ProposalChange.REMOVED
 }
@@ -24,6 +30,9 @@ data class PlanReviewUiState(
     /** The space the plan is for: the one it proposes, or the one it was asked from. Unknown while it loads. */
     val spaceName: String? = null,
     val proposals: List<ProposalRow> = emptyList(),
+    val memberNames: Map<String, String> = emptyMap(),
+    val checksLoading: Boolean = true,
+    val checksFailed: Boolean = false,
     /** Today, for the rows' due dates. */
     val today: LocalDate? = null,
     /** The plan makes a new space, rather than adding to [spaceName]. */

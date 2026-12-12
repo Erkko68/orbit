@@ -702,4 +702,11 @@
     <string name="tip_settlement_body">Paga l’altra persona fuori da Orbit. Se sei tu a dover pagare, dopo il pagamento usa Segna come pagato per aggiornare i saldi.</string>
     <string name="tip_dismiss">Ho capito</string>
     <string name="tip_dismiss_failed">Impossibile salvare questa preferenza. Riprova.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Da controllare: un altro elemento ha lo stesso titolo e la stessa pianificazione.</string>
+    <string name="sanity_reminder_after_date">Da controllare: questo anticipo del promemoria cade dopo la scadenza.</string>
+    <string name="sanity_nobody_available">Da controllare: tutti i membri attuali di questa rotazione sono assenti alla scadenza.</string>
+    <string name="sanity_overloaded">Da controllare: %1$s ha molto più impegno pianificato nella settimana dal %2$s.</string>
+    <string name="sanity_loading">Controllo del piano rispetto allo spazio… Puoi comunque confermare.</string>
+    <string name="sanity_failed">Alcuni controlli del piano non sono disponibili. Riprova; puoi comunque confermare.</string>
 </resources>

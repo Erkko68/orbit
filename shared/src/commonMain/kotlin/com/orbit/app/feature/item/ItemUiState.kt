@@ -16,6 +16,8 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.usecase.scheduleWarnings
 import com.orbit.app.feature.item.assignment.AssignmentDraft
 import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.effort.EffortDraft
@@ -163,6 +165,23 @@ data class ItemUiState(
 
     /** A reminder counts back from a date, so its row shows once the item has one. */
     val showsReminder: Boolean get() = schedule != null
+
+    /** Advisory planning problems never change canCreate/canSave or the rotation's fallback. */
+    val planningWarnings
+        get() = scheduleWarnings(
+            ItemModules(schedule = schedule, assignment = assignment, reminder = reminder), members,
+        )
+
+    /** Preview before Save, including when a new date makes an existing rotation unavailable. */
+    val editorPlanningWarnings
+        get() = scheduleWarnings(
+            ItemModules(
+                schedule = if (scheduleDraft != null) scheduleDraft.schedule else schedule,
+                assignment = if (assignmentDraft != null) assignmentDraft.assignment else assignment,
+                reminder = if (reminderDraft != null) reminderDraft.toReminder() else reminder,
+            ),
+            members,
+        )
 
     /** What the name field shows while it is typed, and after. */
     val shownTitle: String get() = titleDraft ?: title

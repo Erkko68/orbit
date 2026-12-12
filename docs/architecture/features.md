@@ -101,6 +101,19 @@ The assistant interviews the user and proposes a plan; nothing is saved until th
 
 `ServerAssistantRepository` calls the server with the user's ID token. `ProposalMapper` checks each item again with `validateItem` before it reaches the board.
 
+**Plan sanity checks (#86).** `checkPlan` in the domain compares the current proposals with the space's open items.
+Each proposal row shows its own advisory warnings: a duplicate title and schedule, unusually high weekly planned
+effort, a reminder advance after the deadline, or a rotation whose remaining participants are all away at the
+deadline. They never disable acceptance or confirmation. Checks recalculate after edits, removals, adjustments,
+accepting a removed proposal again, and live changes in the space. A failed items/members read says the checks
+are unavailable and offers retry; it never silently treats missing context as an empty space. Confirmation remains
+available during loading or failure. A new space uses its prospective owner and reads no nonexistent items collection.
+
+The manual item's form and Who/When/Reminder drafts use `scheduleWarnings` too, showing scheduling problems before
+Save without changing validation, permissions, the rotation fallback or persistence. Closing the editor discards its
+preview with the draft. Repeating reminders after the deadline (#101) are valid; only a negative advance is flagged.
+The weekly estimate, duplicate matching and limitations are specified in [ADR 0025](../adr/0025-advisory-plan-checks.md).
+
 ## Notifications
 
 - **Local reminders** are scheduled by each phone (`core/notification/`: `NotificationScheduler`, `ReminderSync`, `RepeatQueue`). See Items and reminders for repeats.

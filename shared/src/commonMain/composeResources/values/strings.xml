@@ -702,4 +702,11 @@
     <string name="tip_settlement_body">Pay the other person outside Orbit. If you owe money, use Mark as paid after paying to update the balances.</string>
     <string name="tip_dismiss">Got it</string>
     <string name="tip_dismiss_failed">Couldn’t save this preference. Try again.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">To check: another item has the same title and schedule.</string>
+    <string name="sanity_reminder_after_date">To check: this reminder advance falls after the due date.</string>
+    <string name="sanity_nobody_available">To check: every current member of this rotation is away on the due date.</string>
+    <string name="sanity_overloaded">To check: %1$s has much more planned effort in the week starting %2$s.</string>
+    <string name="sanity_loading">Checking the plan against the space… You can still confirm.</string>
+    <string name="sanity_failed">Some plan checks are unavailable. Try again; you can still confirm.</string>
 </resources>
