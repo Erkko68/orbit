@@ -107,6 +107,9 @@ class FirestorePersonalDataRepository(
 private fun DocumentSnapshot.membershipFields(builder: JsonObjectBuilder) {
     text(builder, "role", "displayName", "photoUrl", "invitationCode", "awayFrom", "awayUntil")
     time(builder, "joinedAt")
+    // The member's own notification choices (#103), when they made any.
+    get<Boolean?>("notifyChanges")?.let { builder.put("notifyChanges", it) }
+    get<Boolean?>("notifyAssignments")?.let { builder.put("notifyAssignments", it) }
 }
 
 private fun DocumentSnapshot.itemFields(builder: JsonObjectBuilder) {

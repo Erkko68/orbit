@@ -24,6 +24,8 @@ import com.orbit.app.testing.FailingInvitationRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryInvitationRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.RecordingPushTopics
+import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -56,6 +58,7 @@ class InviteSheetTest : ComposeTest() {
                     inviteViewModel = InviteViewModel("space-1", invitations, spaces, auth),
                     sharer = TextSharer { shared += it },
                     fairnessViewModel = FairnessViewModel("space-1", InMemoryItemRepository(auth), spaces),
+                    notificationsViewModel = NotificationsViewModel("space-1", spaces, auth, RecordingPushTopics()),
                 )
             }
         }

@@ -1,6 +1,7 @@
 package com.orbit.app.testing
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -19,7 +20,8 @@ import kotlinx.datetime.LocalDate
 internal class FakeSpaceRepository(
     space: Space,
     members: List<Member>,
-    private val writeFailure: Exception? = null,
+    /** Every write throws this while it is set; a test clears it to let the next one through. */
+    var writeFailure: Exception? = null,
 ) : SpaceRepository {
     private val space = MutableStateFlow(space)
     private val members = MutableStateFlow(members)
@@ -45,6 +47,20 @@ internal class FakeSpaceRepository(
     override suspend fun clearAway(spaceId: String) {
         writeFailure?.let { throw it }
         members.update { all -> all.mapIndexed { i, m -> if (i == 0) m.copy(awayFrom = null, awayUntil = null) else m } }
+    }
+
+    /** Has no signed-in user either: the first member is the one who changes their notices. */
+    override suspend fun setNotification(spaceId: String, kind: NotificationKind, enabled: Boolean) {
+        writeFailure?.let { throw it }
+        members.update { all ->
+            all.mapIndexed { i, m ->
+                when {
+                    i != 0 -> m
+                    kind == NotificationKind.CHANGES -> m.copy(notifyChanges = enabled)
+                    else -> m.copy(notifyAssignments = enabled)
+                }
+            }
+        }
     }
 
     override suspend fun joinSpace(code: String): String = error("Not used by these tests")

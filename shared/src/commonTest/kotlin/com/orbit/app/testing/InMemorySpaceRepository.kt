@@ -4,6 +4,7 @@ import com.orbit.app.data.repository.requireUser
 import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.currenciesLike
@@ -69,6 +70,11 @@ class InMemorySpaceRepository(
     }
 
     override suspend fun clearAway(spaceId: String) = updateMe(spaceId) { it.copy(awayFrom = null, awayUntil = null) }
+
+    override suspend fun setNotification(spaceId: String, kind: NotificationKind, enabled: Boolean) =
+        updateMe(spaceId) {
+            if (kind == NotificationKind.CHANGES) it.copy(notifyChanges = enabled) else it.copy(notifyAssignments = enabled)
+        }
 
     private suspend fun updateMe(spaceId: String, change: (Member) -> Member) {
         val userId = auth.requireUser().id

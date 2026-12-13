@@ -5,6 +5,7 @@ import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
@@ -255,6 +256,64 @@ class ReceivedChangesTest : ComposeTest() {
         received().handle(assigned(spaceId, itemId) - "changeId")
         assertTrue("assigned-$itemId" !in scheduler.pending)
         assertTrue("reminder-$itemId-30" in scheduler.pending)
+    }
+
+    // The user's own switches for the space (#103)
+
+    @Test
+    fun aCompletionNoticeTheUserTurnedOffIsNotShownButTheRemindersStillResync() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = items.create(spaceId, dinner)
+        spaces.setNotification(spaceId, NotificationKind.CHANGES, enabled = false)
+
+        received().handle(change(spaceId, itemId))
+
+        assertTrue(notices.isEmpty())
+        assertTrue("reminder-$itemId-30" in scheduler.pending)
+    }
+
+    @Test
+    fun anAssignmentNoticeTheUserTurnedOffIsNotShownNorRememberedAsShown() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        spaces.setNotification(spaceId, NotificationKind.ASSIGNMENTS, enabled = false)
+
+        received().handle(assigned(spaceId, itemId))
+        assertTrue("assigned-$itemId" !in scheduler.pending)
+        assertTrue("reminder-$itemId-30" in scheduler.pending)
+
+        // Turned back on, the same push would show: switching off did not use it up.
+        spaces.setNotification(spaceId, NotificationKind.ASSIGNMENTS, enabled = true)
+        received().handle(assigned(spaceId, itemId))
+        assertEquals("Bo assigned you Dinner", scheduler.pending.getValue("assigned-$itemId").title)
+    }
+
+    @Test
+    fun turningOffOneKindLeavesTheOtherOn() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = assignedDinner(spaceId)
+        spaces.setNotification(spaceId, NotificationKind.CHANGES, enabled = false)
+        received().handle(assigned(spaceId, itemId))
+        assertTrue("assigned-$itemId" in scheduler.pending)
+
+        spaces.setNotification(spaceId, NotificationKind.CHANGES, enabled = true)
+        spaces.setNotification(spaceId, NotificationKind.ASSIGNMENTS, enabled = false)
+        val own = items.create(spaceId, NewItem("Laundry"))
+        received().handle(change(spaceId, own))
+        assertEquals(setOf("completed-$own"), notices.keys)
+    }
+
+    @Test
+    fun anotherMembersSwitchesDoNotSilenceTheUser() = runTest {
+        val spaceId = spaceWithBo()
+        val itemId = items.create(spaceId, dinner)
+        auth.signIn("bo@orbit.app", "secret")
+        spaces.setNotification(spaceId, NotificationKind.CHANGES, enabled = false)
+        auth.signIn("ana@orbit.app", "secret")
+
+        received().handle(change(spaceId, itemId))
+
+        assertEquals(setOf("completed-$itemId"), notices.keys)
     }
 
     @Test

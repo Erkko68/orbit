@@ -29,6 +29,8 @@ import com.orbit.app.feature.member.fairness.FairnessViewModel
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
+import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
+import com.orbit.app.testing.RecordingPushTopics
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryInvitationRepository
 import com.orbit.app.testing.InMemorySpaceRepository
@@ -51,6 +53,7 @@ class SpaceSettingsScreenTest : ComposeTest() {
         email: String,
         repository: SpaceRepository = spaces,
         otherMembers: Boolean = true,
+        push: RecordingPushTopics = RecordingPushTopics(),
     ) {
         runBlocking {
             auth.signIn("ana@orbit.app", "secret")
@@ -75,12 +78,32 @@ class SpaceSettingsScreenTest : ComposeTest() {
                     inviteViewModel = InviteViewModel("space-1", InMemoryInvitationRepository(auth), repository, auth),
                     sharer = TextSharer {},
                     fairnessViewModel = FairnessViewModel("space-1", items, repository),
+                    notificationsViewModel = NotificationsViewModel("space-1", repository, auth, push),
                 )
             }
         }
     }
 
     private fun spaceNow() = runBlocking { spaces.observeSpaces().first().single() }
+
+    @Test
+    fun anyMemberTurnsTheirOwnNoticesOffAndOn() = runComposeUiTest {
+        showSettingsAs("cy@orbit.app")
+
+        onNodeWithText("Completed items").performScrollTo().assertIsOn().performClick()
+        onNodeWithText("Completed items").assertIsOff()
+        onNodeWithText("Assigned to me").performScrollTo().assertIsOn()
+        onNodeWithText("Completed items").performClick()
+        onNodeWithText("Completed items").assertIsOn()
+    }
+
+    @Test
+    fun aPhoneThatCannotReceivePushesShowsNoNotificationSwitches() = runComposeUiTest {
+        showSettingsAs("cy@orbit.app", push = RecordingPushTopics(canReceive = false))
+
+        onNodeWithText("Completed items").assertDoesNotExist()
+        onNodeWithText("Assigned to me").assertDoesNotExist()
+    }
 
     @Test
     fun anOwnerAloneInTheSpaceCanInviteFromTheMembersSection() = runComposeUiTest {

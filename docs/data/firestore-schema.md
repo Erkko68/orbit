@@ -166,6 +166,7 @@ The email is not stored: it comes from the Firebase Auth account.
 | `joinedAt` | timestamp | yes | Server time |
 | `invitationCode` | string | only for a member who joined | The invitation that let them in. Written with the join, which the rules check against it; never changed. |
 | `awayFrom`, `awayUntil` | string (`yyyy-MM-dd`) | no, both or neither | The first and last day of the member's away period (#48), one period at a time. Only the member sets or clears them, on their own document; rotation skips them while the period runs (#49). `awayUntil` is not before `awayFrom`. A period already over is kept but not shown. Cleared by deleting both fields. |
+| `notifyChanges`, `notifyAssignments` | boolean | no | Whether this member's phones show the push notices of the space (#103): what others complete (`notifyChanges`) and what is assigned to them, a new item or their turn (`notifyAssignments`). Missing means on. Only the member sets them, on their own document, and the receiving phone applies them (ADR 0019): a notice turned off is not shown, while the silent reminder resync still runs and local reminders are never silenced. Included in the member's own data export. |
 
 ### `spaces/{spaceId}/items/{itemId}`
 
@@ -386,6 +387,7 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | `joinSpace` | `invitations/{code}`, then `spaces/{id}` and `spaces/{id}/members/{uid}` | A `get` of the invitation from the server, a check of the user's spaces, then one batch: `memberIds` gets the user (`arrayUnion`) and the member document names the invitation. Awaited, never queued offline. |
 | `renameSpace` | `spaces/{id}` | `update` of `name` |
 | `setPermissions` | `spaces/{id}` | `update` of `permissions.plan`, `permissions.expenses` and `permissions.invite`, all three |
+| `setNotification` | `spaces/{id}/members/{uid}` | `update` of the one field, `notifyChanges` or `notifyAssignments`, on the caller's own document (#103) |
 | `changeRole` | `spaces/{id}/members/{uid}` | `update` of `role` |
 | `transferOwnership` | `spaces/{id}`, `spaces/{id}/members/{new owner}`, `spaces/{id}/members/{uid}` | One batch: `ownerId`, the new owner's `role: owner`, the caller's `role: admin` |
 | `leaveSpace` | `spaces/{id}` and `spaces/{id}/members/{uid}` | One batch: `memberIds` loses the user (`arrayRemove`), `formerMembers.<uid>` keeps their name and their member document is deleted. Not for the owner. |

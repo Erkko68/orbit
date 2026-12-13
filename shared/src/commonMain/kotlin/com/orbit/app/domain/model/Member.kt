@@ -23,6 +23,13 @@ enum class Role {
     }
 }
 
+/**
+ * The kinds of push notice a member can turn off in a space (#103, ADR 0019): what other members change, which shows
+ * as a completion, and what is assigned to them, a new item or their turn. Reminders are not one: they are the member's
+ * own and are never silenced here.
+ */
+enum class NotificationKind { CHANGES, ASSIGNMENTS }
+
 /** One membership of a space, with a copy of the user's public profile. */
 data class Member(
     val userId: String,
@@ -32,7 +39,16 @@ data class Member(
     /** The first and last day of the member's away period, both or neither (#48). One period at a time. */
     val awayFrom: LocalDate? = null,
     val awayUntil: LocalDate? = null,
+    /** Which push notices of this space the member lets this app show (#103): all of them unless they turned one off. */
+    val notifyChanges: Boolean = true,
+    val notifyAssignments: Boolean = true,
 ) {
+    /** The member wants the notices of [kind] shown. */
+    fun wants(kind: NotificationKind): Boolean = when (kind) {
+        NotificationKind.CHANGES -> notifyChanges
+        NotificationKind.ASSIGNMENTS -> notifyAssignments
+    }
+
     /** The member is away on [today]: rotation skips them (#49). A period that has passed no longer counts. */
     fun isAway(today: LocalDate): Boolean = awayFrom != null && awayUntil != null && today in awayFrom..awayUntil
 
