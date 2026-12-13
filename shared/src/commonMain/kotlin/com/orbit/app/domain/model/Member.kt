@@ -25,8 +25,8 @@ enum class Role {
 
 /**
  * The kinds of push notice a member can turn off in a space (#103, ADR 0019): what other members change, which shows
- * as a completion, and what is assigned to them, a new item or their turn. Reminders are not one: they are the member's
- * own and are never silenced here.
+ * as a completion, and assignments: a new item, their turn, or someone declining an item they gave (#91). Reminders are
+ * not one: they are the member's own and are never silenced here.
  */
 enum class NotificationKind { CHANGES, ASSIGNMENTS }
 

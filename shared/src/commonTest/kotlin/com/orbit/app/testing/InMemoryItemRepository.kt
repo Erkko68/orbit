@@ -2,6 +2,7 @@ package com.orbit.app.testing
 
 import com.orbit.app.data.repository.requireUser
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Item
@@ -14,8 +15,12 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.canDecline
+import com.orbit.app.domain.usecase.declined
 import com.orbit.app.domain.usecase.itemCostExpense
+import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.nextTurn
+import com.orbit.app.domain.usecase.recordAfterWrite
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -66,6 +71,8 @@ class InMemoryItemRepository(
             createdBy = auth.requireUser().id,
             createdAt = Clock.System.now(),
             modules = item.modules,
+            assignmentRecord = item.modules.assignment
+                ?.let { recordAfterWrite(null, AssignmentRecord(), it, auth.requireUser().id) } ?: AssignmentRecord(),
         )
         items.update { it + (spaceId to it[spaceId].orEmpty() + stored) }
         return id
@@ -90,11 +97,51 @@ class InMemoryItemRepository(
         edit(spaceId, itemId) { it.copy(description = description) }
 
 
-    override suspend fun setModule(spaceId: String, itemId: String, module: Module) =
-        edit(spaceId, itemId) { it.copy(modules = it.modules.with(module)) }
+    override suspend fun setModule(spaceId: String, itemId: String, module: Module) {
+        val userId = auth.requireUser().id
+        edit(spaceId, itemId) {
+            val record = if (module is Assignment) {
+                recordAfterWrite(it.modules.assignment, it.assignmentRecord, module, userId)
+            } else {
+                it.assignmentRecord
+            }
+            it.copy(modules = it.modules.with(module), assignmentRecord = record)
+        }
+    }
 
     override suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType) =
-        edit(spaceId, itemId) { it.copy(modules = it.modules.without(type)) }
+        edit(spaceId, itemId) {
+            it.copy(
+                modules = it.modules.without(type),
+                assignmentRecord = if (type == ModuleType.ASSIGNMENT) AssignmentRecord() else it.assignmentRecord,
+            )
+        }
+
+    /** The users each declined item was announced to, in order, as the push would have told them. */
+    val declinesTold = mutableListOf<Pair<String, String>>()
+
+    override suspend fun acceptAssignment(spaceId: String, itemId: String) {
+        val userId = auth.requireUser().id
+        edit(spaceId, itemId) {
+            check(it.mustReply(userId)) { "Item $itemId asks nothing of $userId" }
+            it.copy(assignmentRecord = it.assignmentRecord.copy(acceptedBy = it.assignmentRecord.acceptedBy + userId))
+        }
+    }
+
+    override suspend fun declineAssignment(spaceId: String, itemId: String) {
+        val userId = auth.requireUser().id
+        val item = items.value[spaceId].orEmpty().first { it.id == itemId }
+        check(item.canDecline(userId)) { "Item $itemId cannot be declined by $userId" }
+        val assignment = checkNotNull(item.modules.assignment)
+        val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
+            val members = checkNotNull(spaces) { "A rotation needs the space's members" }.observeMembers(spaceId).first()
+            nextTurn(rotation, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+                .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
+        }
+        val (after, record) = declined(assignment, item.assignmentRecord, userId, turn)
+        item.assignmentRecord.assignedBy?.takeIf { it != userId }?.let { declinesTold += itemId to it }
+        edit(spaceId, itemId) { it.copy(modules = it.modules.with(after), assignmentRecord = record) }
+    }
 
     override suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean) =
         editEntry(spaceId, itemId, entryId) { it.copy(checked = checked) }

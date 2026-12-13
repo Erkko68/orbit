@@ -92,7 +92,7 @@ class SpaceSettingsScreenTest : ComposeTest() {
 
         onNodeWithText("Completed items").performScrollTo().assertIsOn().performClick()
         onNodeWithText("Completed items").assertIsOff()
-        onNodeWithText("Assigned to me").performScrollTo().assertIsOn()
+        onNodeWithText("Assignments").performScrollTo().assertIsOn()
         onNodeWithText("Completed items").performClick()
         onNodeWithText("Completed items").assertIsOn()
     }
@@ -102,7 +102,7 @@ class SpaceSettingsScreenTest : ComposeTest() {
         showSettingsAs("cy@orbit.app", push = RecordingPushTopics(canReceive = false))
 
         onNodeWithText("Completed items").assertDoesNotExist()
-        onNodeWithText("Assigned to me").assertDoesNotExist()
+        onNodeWithText("Assignments").assertDoesNotExist()
     }
 
     @Test

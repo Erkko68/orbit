@@ -2,11 +2,13 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Module
@@ -16,7 +18,8 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
-import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.usecase.canDecline
+import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.scheduleWarnings
 import com.orbit.app.feature.item.assignment.AssignmentDraft
 import com.orbit.app.feature.item.checklist.ChecklistDraft
@@ -71,6 +74,8 @@ data class ItemUiState(
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,
+    /** Who assigned the item and how its assignees answered (ADR 0026). */
+    val assignmentRecord: AssignmentRecord = AssignmentRecord(),
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
     val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
@@ -213,6 +218,26 @@ data class ItemUiState(
         get() = if (isAnyones) memberFaces else memberFaces.filter { it.id in assigneeIds }
 
     val isAnyones: Boolean get() = assignment == Assignment.Anyone
+
+    /** Someone else gave the user the item and they have not answered: Accept and Decline show (ADR 0026). */
+    val mustReply: Boolean
+        get() = loaded && !isNew && currentUserId?.let { assignmentRecord.mustReply(assignment, it) } == true
+
+    /** The user may refuse the item: it came from someone else, or it is their turn in a rotation. */
+    val canDecline: Boolean
+        get() = loaded && !isNew && currentUserId?.let { assignmentRecord.canDecline(assignment, it) } == true
+
+    /** The card with Accept and Decline shows while there is something to answer and the item is still to do. */
+    val showsReply: Boolean get() = (mustReply || canDecline) && !isDone
+
+    /** Answering is one write at a time. */
+    val canReply: Boolean get() = !submitting && showsReply
+
+    /** Who gave the user the item, as the members' names say; null when nobody is known. */
+    val assignerName: String? get() = assignmentRecord.assignedBy?.let(memberNames::get)
+
+    /** Members who declined the item and were not given it again, as their names. */
+    val declinedNames: List<String> get() = assignmentRecord.declinedBy.mapNotNull(memberNames::get)
 
     /** The user gives items to anyone, takes turns and makes them anyone's; without planning for everyone, only to themselves. */
     val assignsOthers: Boolean get() = may.plan
