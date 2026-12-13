@@ -186,7 +186,7 @@ class ItemViewModel(
         if (uiState.value.canDo) submit { items.reopen(spaceId, itemId) }
     }
 
-    /** The assignee takes the item someone else gave them (ADR 0025). */
+    /** The assignee takes the item someone else gave them (ADR 0026). */
     fun acceptAssignment() {
         if (uiState.value.canReply && uiState.value.mustReply) submit { items.acceptAssignment(spaceId, itemId) }
     }

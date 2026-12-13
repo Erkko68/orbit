@@ -42,6 +42,8 @@ import com.orbit.app.feature.spacesettings.SpaceSettingsUiState
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteSheet
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
+import com.orbit.app.feature.spacesettings.notifications.NotificationsSection
+import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_edit_name
 import orbit.shared.generated.resources.activity_settings_body
@@ -112,6 +114,8 @@ fun SpaceSettingsScreen(
     inviteViewModel: InviteViewModel = koinViewModel(key = "invite-$spaceId") { parametersOf(spaceId) },
     sharer: TextSharer = koinInject(),
     fairnessViewModel: FairnessViewModel = koinViewModel(key = "fairness-$spaceId") { parametersOf(spaceId) },
+    notificationsViewModel: NotificationsViewModel =
+        koinViewModel(key = "notifications-$spaceId") { parametersOf(spaceId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val members by membersViewModel.uiState.collectAsStateWithLifecycle()
@@ -192,6 +196,7 @@ fun SpaceSettingsScreen(
             membersViewModel.retry()
         }
         if (state.role != null) MemberPermissions(state, viewModel)
+        if (state.role != null) NotificationsSection(notificationsViewModel)
         SpaceActions(
             listOfNotNull(
                 SpaceAction(

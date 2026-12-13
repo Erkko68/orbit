@@ -35,7 +35,7 @@ import kotlin.time.Instant
 private const val ANA = "ana@orbit.app"
 private const val MIKA = "mika@orbit.app"
 
-/** Accepting and declining an item someone else gave you (#91, ADR 0025). Ana owns the space; Mika is a plain member. */
+/** Accepting and declining an item someone else gave you (#91, ADR 0026). Ana owns the space; Mika is a plain member. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AssignmentReplyViewModelTest {
     private val auth = InMemoryAuthRepository()

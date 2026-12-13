@@ -16,6 +16,9 @@ import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.receipt.ReceiptImage
 import com.orbit.app.core.receipt.ReceiptPick
+import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Member
@@ -509,5 +512,40 @@ class ExpenseScreenTest : ComposeTest() {
         setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).assertExists()
         onNodeWithText("Scan receipt").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSavedReceiptOffersTheListEntriesItBoughtAndConfirmingTicksThem() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
+        val items = InMemoryItemRepository(auth)
+        runBlocking {
+            auth.register("ana", "secret", "Ana")
+            val entries = listOf(ChecklistEntry("e1", "Leche"), ChecklistEntry("e2", "Queso"))
+            items.create("space-1", NewItem("Weekly shop", modules = ItemModules(checklist = Checklist(entries))))
+        }
+        var closed = false
+        val vm = ExpenseViewModel(
+            "space-1", "", "", "", InMemoryExpenseRepository(auth), spaces, auth, items,
+            FakeReceiptTextRecognizer(lines = listOf("BAR PEPE", "LECHE ENTERA 1,40", "TOTAL 1,40")),
+        )
+        setContent { OrbitTheme { ExpenseScreen("space-1", "", { closed = true }, viewModel = vm) } }
+        vm.scanReceipt()
+        vm.onReceiptPick(ReceiptPick.Picked(ReceiptImage("file:///receipt.jpg")))
+        waitForIdle()
+
+        onNodeWithText("Save").performClick()
+        waitForIdle()
+        onNodeWithText("Tick what you bought").assertIsDisplayed()
+        onNodeWithText("Leche").assertIsDisplayed()
+        onNodeWithText("Weekly shop").assertIsDisplayed()
+        onNodeWithText("Queso").assertDoesNotExist()
+        assertFalse(closed)
+
+        onNodeWithText("Mark as bought").performClick()
+        waitForIdle()
+        assertTrue(closed)
+        val entries = runBlocking { items.observeItems("space-1").first().single().modules.checklist?.entries }
+        assertEquals(listOf("Leche"), entries?.filter { it.checked }?.map { it.text })
     }
 }

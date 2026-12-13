@@ -54,7 +54,7 @@ internal class RecurrenceDocument(
 /**
  * [assigneeId] is how one member was stored before an item could have several: read, never written. For a rotation,
  * [rotation] is the order and [assigneeIds] holds the one member whose turn it is (ADR 0015). The last three are the
- * record of who gave the item and how its assignees answered (ADR 0025), missing on older items.
+ * record of who gave the item and how its assignees answered (ADR 0026), missing on older items.
  */
 @Serializable
 internal class AssignmentDocument(

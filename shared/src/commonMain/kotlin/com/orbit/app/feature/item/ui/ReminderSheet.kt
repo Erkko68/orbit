@@ -16,6 +16,7 @@ import com.orbit.app.core.designsystem.component.OrbitNumberWheel
 import com.orbit.app.core.designsystem.component.OrbitOptionWheel
 import com.orbit.app.core.designsystem.component.OrbitShapeBadge
 import com.orbit.app.core.designsystem.component.OrbitSheet
+import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.component.OrbitSheetPages
 import com.orbit.app.core.designsystem.component.OrbitChoiceRow
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
@@ -76,6 +77,7 @@ internal fun ReminderSheet(state: ItemUiState, viewModel: ItemViewModel) {
 
 @Composable
 private fun ReminderList(state: ItemUiState, viewModel: ItemViewModel) {
+    state.editorPlanningWarnings.forEach { OrbitWarningText(it.label(state.memberNames)) }
     OrbitGroup<Any>(state.reminderOffsets + ADD, key = { it }, modifier = Modifier.fillMaxWidth()) { row ->
         if (row is Duration) {
             OrbitGroupRow(Modifier.fillMaxWidth()) {

@@ -2,6 +2,7 @@ package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -47,7 +48,13 @@ internal const val PERMISSION_PLAN = "plan"
 internal const val PERMISSION_EXPENSES = "expenses"
 internal const val PERMISSION_INVITE = "invite"
 
-/** A member from the fields of its document. The document id is the user's uid. */
+/**
+ * A member from the fields of its document. The document id is the user's uid.
+ *
+ * [notifications] holds each kind's stored switch as read. Only an explicit `false` turns a notice
+ * off: a kind that is missing, `null` or unreadable is on, so a member who never touched the
+ * switches gets every notice (#103).
+ */
 internal fun mapMember(
     userId: String,
     displayName: String?,
@@ -55,6 +62,7 @@ internal fun mapMember(
     role: String?,
     awayFrom: String? = null,
     awayUntil: String? = null,
+    notifications: Map<NotificationKind, Boolean?> = emptyMap(),
 ) = Member(
     userId = userId,
     displayName = displayName.orEmpty(),
@@ -62,7 +70,15 @@ internal fun mapMember(
     role = roleOf(role),
     awayFrom = dateOf(awayFrom),
     awayUntil = dateOf(awayUntil),
+    notifyChanges = notifications[NotificationKind.CHANGES] != false,
+    notifyAssignments = notifications[NotificationKind.ASSIGNMENTS] != false,
 )
+
+/** The field of a member document that holds whether [kind] is on (#103). */
+internal fun notificationField(kind: NotificationKind): String = when (kind) {
+    NotificationKind.CHANGES -> "notifyChanges"
+    NotificationKind.ASSIGNMENTS -> "notifyAssignments"
+}
 
 /** A stored day, or none when it is missing or unreadable: a period needs both ends, and then one bad one hides it. */
 private fun dateOf(date: String?): LocalDate? = try {

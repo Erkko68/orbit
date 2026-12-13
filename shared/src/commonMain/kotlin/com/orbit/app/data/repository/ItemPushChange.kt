@@ -9,7 +9,7 @@ data class ItemPushChange(
     val completed: Boolean = false,
     val assignedIds: Set<String> = emptySet(),
     val turn: Boolean = false,
-    /** Who assigned the item, told that its assignee declined it (ADR 0025). */
+    /** Who assigned the item, told that its assignee declined it (ADR 0026). */
     val declinedTo: String? = null,
 )
 

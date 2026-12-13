@@ -24,7 +24,7 @@ The [architecture overview](overview.md) says where code lives; this page says w
 
 ## Items and reminders
 
-An item is one form ([ADR 0010](../adr/0010-standard-navigation-and-one-item-form.md)): modules shown as rows, "Add detail", and sheets with an explicit Save (When, Reminder, Effort, Who, checklist). Closing a sheet without Save discards its draft; on a new item Save only updates the local form until Create. Who stages assignment and rotation together until Save. An item someone else gave you opens with a card that says who, with Accept and Decline (`ItemReplyCard`, #91, [ADR 0025](../adr/0025-assignment-acceptance.md)); declining a rotation's turn only passes it on, and the Who row says who declined an item left with no one by name. During a save, changes and dismissal are blocked; failure retains the editor for retry. Nested Back returns to the parent editor without confirming it ([confirmation contract](state-and-viewmodels.md#confirming-and-cancelling-task-details)).
+An item is one form ([ADR 0010](../adr/0010-standard-navigation-and-one-item-form.md)): modules shown as rows, "Add detail", and sheets with an explicit Save (When, Reminder, Effort, Who, checklist). Closing a sheet without Save discards its draft; on a new item Save only updates the local form until Create. Who stages assignment and rotation together until Save. An item someone else gave you opens with a card that says who, with Accept and Decline (`ItemReplyCard`, #91, [ADR 0026](../adr/0026-assignment-acceptance.md)); declining a rotation's turn only passes it on, and the Who row says who declined an item left with no one by name. During a save, changes and dismissal are blocked; failure retains the editor for retry. Nested Back returns to the parent editor without confirming it ([confirmation contract](state-and-viewmodels.md#confirming-and-cancelling-task-details)).
 
 **Reminders and repeats (#101, [ADR 0023](../adr/0023-reminder-repeats-and-ios-queue.md)).** The item keeps independently removable offsets before its deadline and adds one optional repeat after it, hourly or daily at the same local time. A failed Save keeps the draft; a write in progress disables another Save. Only confirmed reminders reach notification sync.
 
@@ -84,6 +84,13 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 - Lines can also be typed by hand with no scan: the section always shows its add row. A line has a name, how many and a price, and while the split is By line, who had it.
 - The lines are never saved. They check the total, and By line turns them into each person's share, saved as exact cents. Nothing is saved until Save. A photo with no text, no total or no camera app says so under the row and the form works by hand.
 
+**Ticking what a receipt bought (#100).** After Save writes a new expense that has receipt lines, `ExpenseViewModel` looks for the open entries of the space's lists that the lines seem to have bought, and opens a sheet with them all ticked instead of closing. Nothing on the lists changes until the user confirms.
+
+- `matchBoughtEntries` (`domain/usecase/MatchBoughtEntries.kt`) matches by whole words: every word of the entry must be a word of one line, ignoring case and accents (`ñ` and `ç` fold too). "leche" is on "LECHE ENTERA 1L"; "sal" is not on "salmón". Discount lines are not purchases. Only open items and unticked entries count, and only lists the member can tick (`doableBy`).
+- Confirm ticks the entries still ticked in the sheet, through `ItemRepository.setEntryChecked`. A list whose open entries are all ticked is completed, as ticking the last entry does in the item (ADR 0008). A list with a planned cost is ticked but not completed, because completing it would add its expense again (ADR 0014).
+- The expense is already saved when the sheet opens: closing it leaves the lists as they were. Looking for entries only decorates the saved expense, so a failed read closes the screen as before. A tick or a completion that fails stays in the sheet with an error, to try again.
+- Lines typed by hand offer the same as scanned ones.
+
 Tests cover reactive balances, confirmation and cancellation, failed writes, retries and duplicate submissions. UI tests exercise settling up, row alignment, large text and the four translated label sets.
 
 ## Assistant
@@ -100,6 +107,19 @@ The assistant interviews the user and proposes a plan; nothing is saved until th
 | Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |
 
 `ServerAssistantRepository` calls the server with the user's ID token. `ProposalMapper` checks each item again with `validateItem` before it reaches the board.
+
+**Plan sanity checks (#86).** `checkPlan` in the domain compares the current proposals with the space's open items.
+Each proposal row shows its own advisory warnings: a duplicate title and schedule, unusually high weekly planned
+effort, a reminder advance after the deadline, or a rotation whose remaining participants are all away at the
+deadline. They never disable acceptance or confirmation. Checks recalculate after edits, removals, adjustments,
+accepting a removed proposal again, and live changes in the space. A failed items/members read says the checks
+are unavailable and offers retry; it never silently treats missing context as an empty space. Confirmation remains
+available during loading or failure. A new space uses its prospective owner and reads no nonexistent items collection.
+
+The manual item's form and Who/When/Reminder drafts use `scheduleWarnings` too, showing scheduling problems before
+Save without changing validation, permissions, the rotation fallback or persistence. Closing the editor discards its
+preview with the draft. Repeating reminders after the deadline (#101) are valid; only a negative advance is flagged.
+The weekly estimate, duplicate matching and limitations are specified in [ADR 0025](../adr/0025-advisory-plan-checks.md).
 
 ## Notifications
 

@@ -45,11 +45,11 @@ interface ItemRepository {
 
     suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType)
 
-    /** The signed-in assignee accepts an item someone else gave them (ADR 0025). */
+    /** The signed-in assignee accepts an item someone else gave them (ADR 0026). */
     suspend fun acceptAssignment(spaceId: String, itemId: String)
 
     /**
-     * The signed-in assignee refuses an item (ADR 0025). A `member` assignment loses them and records the refusal; a
+     * The signed-in assignee refuses an item (ADR 0026). A `member` assignment loses them and records the refusal; a
      * rotation passes its turn to the next member who is not away. Whoever assigned it is told.
      */
     suspend fun declineAssignment(spaceId: String, itemId: String)

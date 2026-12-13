@@ -7,7 +7,7 @@ import com.orbit.app.domain.model.Item
 /**
  * [userId] has the item from someone else and has not answered: it is a `member` assignment that names them, written by
  * another member, and they are not among those who accepted. A rotation's turn and an item the user gave themselves
- * ask for nothing (ADR 0025).
+ * ask for nothing (ADR 0026).
  */
 fun AssignmentRecord.mustReply(assignment: Assignment?, userId: String): Boolean {
     if (assignment !is Assignment.ToMembers) return false

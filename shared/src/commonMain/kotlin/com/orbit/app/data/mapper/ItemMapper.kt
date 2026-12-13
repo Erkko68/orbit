@@ -98,7 +98,7 @@ internal fun assignmentDocument(assignment: Assignment, record: AssignmentRecord
 
 /**
  * The modules as [userId] writes them anew, as when a delete is undone: the rules let a new item name only its creator
- * as who assigned it, and carry no replies (ADR 0025), so the stored ones are dropped and the creator stamped.
+ * as who assigned it, and carry no replies (ADR 0026), so the stored ones are dropped and the creator stamped.
  */
 internal fun ModulesDocument.asGivenBy(userId: String) = ModulesDocument(
     schedule = schedule,

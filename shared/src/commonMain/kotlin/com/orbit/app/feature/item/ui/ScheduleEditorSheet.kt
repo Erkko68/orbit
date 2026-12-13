@@ -30,6 +30,7 @@ import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitSheetPages
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTimeWheel
+import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
@@ -91,7 +92,13 @@ private const val DURATION = "duration"
 
 private enum class ScheduleStep { FORM, DATE, TIME, REPEAT, CUSTOM_REPEAT }
 
-private class ScheduleRow(val title: String, val icon: DrawableResource, val shape: OrbitShape, val set: Boolean, val onClick: () -> Unit)
+private class ScheduleRow(
+    val title: String,
+    val icon: DrawableResource,
+    val shape: OrbitShape,
+    val set: Boolean,
+    val onClick: () -> Unit
+)
 
 /**
  * Edits an item's schedule in one sheet that changes in place: a due date with an optional time, or a window of dates,
@@ -145,6 +152,7 @@ internal fun ScheduleEditorSheet(editor: ScheduleDraft, state: ItemUiState, view
 
 @Composable
 private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: ItemViewModel) {
+    state.editorPlanningWarnings.forEach { OrbitWarningText(it.label(state.memberNames)) }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
@@ -194,7 +202,11 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
             onClick = viewModel::openRepeat,
         ),
     )
-    OrbitGroup<Any>(rows + DURATION, key = { (it as? ScheduleRow)?.shape ?: DURATION }, modifier = Modifier.fillMaxWidth()) { row ->
+    OrbitGroup<Any>(
+        rows + DURATION,
+        key = { (it as? ScheduleRow)?.shape ?: DURATION },
+        modifier = Modifier.fillMaxWidth()
+    ) { row ->
         if (row is ScheduleRow) {
             OrbitActionRow(
                 title = row.title,
@@ -228,7 +240,11 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
 @Composable
 private fun RepeatPresetsPage(editor: ScheduleDraft, viewModel: ItemViewModel) {
     val custom = editor.isCustomRepeat
-    OrbitGroup<Any>(editor.repeatPresets.map { Preset(it) } + CUSTOM, key = { (it as? Preset)?.recurrence ?: it }, modifier = Modifier.fillMaxWidth()) { row ->
+    OrbitGroup<Any>(
+        editor.repeatPresets.map { Preset(it) } + CUSTOM,
+        key = { (it as? Preset)?.recurrence ?: it },
+        modifier = Modifier.fillMaxWidth()
+    ) { row ->
         if (row is Preset) {
             val picked = !custom && editor.recurrence == row.recurrence
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.pickRepeat(row.recurrence) }) {

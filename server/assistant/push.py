@@ -101,7 +101,7 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
         result["turn"] = "true" if data.get("turn", False) else "false"
     declined_to = data.get("declinedTo")
     if declined_to is not None:
-        # Whoever assigned the item, told that its assignee declined it (ADR 0025). Never the actor themselves.
+        # Whoever assigned the item, told that its assignee declined it (ADR 0026). Never the actor themselves.
         if not isinstance(declined_to, str) or not declined_to or len(declined_to) > MAX_ID_LENGTH or change_id is None:
             raise AssistantError("INVALID_ARGUMENT", "Expected declinedTo as a uid, with a changeId.")
         if declined_to != actor:

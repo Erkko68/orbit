@@ -157,7 +157,7 @@ class FirestoreItemRepository(
         }
 
     override suspend fun setModule(spaceId: String, itemId: String, module: Module) {
-        // Who wrote an assignment, and who has answered it, go with it (ADR 0025).
+        // Who wrote an assignment, and who has answered it, go with it (ADR 0026).
         val record = if (module is Assignment) recordFor(spaceId, itemId, module) else AssignmentRecord()
         update(
             spaceId,

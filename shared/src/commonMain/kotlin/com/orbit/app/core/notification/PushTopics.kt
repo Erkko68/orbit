@@ -5,6 +5,9 @@ package com.orbit.app.core.notification
  * retries it, offline too. iOS has no push without an APNs key, so there it does nothing.
  */
 interface PushTopics {
+    /** This phone can receive pushes at all: what the notification switches of a space (#103) control exists only then. */
+    val canReceive: Boolean
+
     fun subscribe(topic: String)
 
     fun unsubscribe(topic: String)

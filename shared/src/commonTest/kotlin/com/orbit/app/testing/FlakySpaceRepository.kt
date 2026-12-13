@@ -1,6 +1,7 @@
 package com.orbit.app.testing
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
@@ -38,6 +39,9 @@ internal class FlakySpaceRepository(private var spaceFailures: Int = 0, private 
     override suspend fun setAway(spaceId: String, from: LocalDate, until: LocalDate) = error("Not used by these tests")
 
     override suspend fun clearAway(spaceId: String) = error("Not used by these tests")
+
+    override suspend fun setNotification(spaceId: String, kind: NotificationKind, enabled: Boolean) =
+        error("Not used by these tests")
 
     override suspend fun joinSpace(code: String): String = error("Not used by these tests")
 

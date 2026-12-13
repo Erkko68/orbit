@@ -2,7 +2,7 @@ import { describe, it, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { firebase, serverTime, testEnv } from './setup.js';
 
-// The reply to an assignment made by someone else (ADR 0025). Alice owns s1, Bob is an admin, Charlie and Dana are
+// The reply to an assignment made by someone else (ADR 0026). Alice owns s1, Bob is an admin, Charlie and Dana are
 // plain members, and `plan` is off, so a member answers without being allowed to plan.
 describe('Assignment replies', () => {
   const union = (...ids) => firebase.firestore.FieldValue.arrayUnion(...ids);

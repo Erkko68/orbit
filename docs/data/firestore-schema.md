@@ -166,6 +166,7 @@ The email is not stored: it comes from the Firebase Auth account.
 | `joinedAt` | timestamp | yes | Server time |
 | `invitationCode` | string | only for a member who joined | The invitation that let them in. Written with the join, which the rules check against it; never changed. |
 | `awayFrom`, `awayUntil` | string (`yyyy-MM-dd`) | no, both or neither | The first and last day of the member's away period (#48), one period at a time. Only the member sets or clears them, on their own document; rotation skips them while the period runs (#49). `awayUntil` is not before `awayFrom`. A period already over is kept but not shown. Cleared by deleting both fields. |
+| `notifyChanges`, `notifyAssignments` | boolean | no | Whether this member's phones show the push notices of the space (#103): what others complete (`notifyChanges`) and assignments: a new item, their turn, or a decline of an item they gave (`notifyAssignments`). Missing means on. Only the member sets them, on their own document, and the receiving phone applies them (ADR 0019): a notice turned off is not shown, while the silent reminder resync still runs and local reminders are never silenced. Included in the member's own data export. |
 
 ### `spaces/{spaceId}/items/{itemId}`
 
@@ -216,7 +217,7 @@ The next occurrence is the first date after both the schedule's date and the com
 | `mode` | string | yes | `member`, `anyone`, `rotation` or `claim` (read only). Unknown skips the module. |
 | `assigneeIds` | array of uid | for `member` and `rotation` | The members who have it by name. Never for `anyone`. For `rotation`, exactly one: the member whose turn it is. Must be in `memberIds` (the app checks it). Older items have a single `assigneeId`, still read. |
 | `rotation` | array of uid | for `rotation` | The order of the turns (ADR 0015): two or more different members, the one in `assigneeIds` among them. Members who left stay in it and are skipped. Completing a recurring item rewrites `assigneeIds` in the same batch that moves the schedule (ADR 0011). |
-| `assignedBy` | uid | no | Who wrote the assignment, stamped by the app when a write adds an assignee (ADR 0025). Absent on older items, which never ask for acceptance. |
+| `assignedBy` | uid | no | Who wrote the assignment, stamped by the app when a write adds an assignee (ADR 0026). Absent on older items, which never ask for acceptance. |
 | `acceptedBy` | array of uid | no | The assignees who accepted an assignment made by someone else. Only the assignee adds themselves; a reassignment keeps the replies of those who still have the item. |
 | `declinedBy` | array of uid | no | Who declined and has not been given the item again. Only the decliner adds themselves. Declining a `member` assignment removes them from `assigneeIds` (the module becomes `anyone` when no one is left, with an empty `assigneeIds`); declining a rotation only passes the turn, and records nothing. |
 
@@ -389,6 +390,7 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | `joinSpace` | `invitations/{code}`, then `spaces/{id}` and `spaces/{id}/members/{uid}` | A `get` of the invitation from the server, a check of the user's spaces, then one batch: `memberIds` gets the user (`arrayUnion`) and the member document names the invitation. Awaited, never queued offline. |
 | `renameSpace` | `spaces/{id}` | `update` of `name` |
 | `setPermissions` | `spaces/{id}` | `update` of `permissions.plan`, `permissions.expenses` and `permissions.invite`, all three |
+| `setNotification` | `spaces/{id}/members/{uid}` | `update` of the one field, `notifyChanges` or `notifyAssignments`, on the caller's own document (#103) |
 | `changeRole` | `spaces/{id}/members/{uid}` | `update` of `role` |
 | `transferOwnership` | `spaces/{id}`, `spaces/{id}/members/{new owner}`, `spaces/{id}/members/{uid}` | One batch: `ownerId`, the new owner's `role: owner`, the caller's `role: admin` |
 | `leaveSpace` | `spaces/{id}` and `spaces/{id}/members/{uid}` | One batch: `memberIds` loses the user (`arrayRemove`), `formerMembers.<uid>` keeps their name and their member document is deleted. Not for the owner. |

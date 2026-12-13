@@ -607,6 +607,11 @@
     <string name="expense_receipt_line_who">Quién lo tuvo</string>
     <string name="expense_receipt_line_remove">Quitar la línea</string>
     <string name="expense_receipt_line_done">Hecho</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Marca lo que compraste</string>
+    <string name="expense_bought_body">Estas entradas de tus listas parecen estar en el tique. Deja fuera lo que no se compró.</string>
+    <string name="expense_bought_confirm">Marcar como comprado</string>
+    <string name="expense_bought_failed">No se pudieron marcar algunas. Inténtalo de nuevo, o cierra para dejarlas.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->
@@ -671,6 +676,14 @@
     <string name="permissions_invite_body">Compartir un código o un enlace para unirse al espacio.</string>
     <string name="permissions_note">El propietario y los administradores siempre pueden hacer todo esto, y solo ellos lo cambian.</string>
     <string name="permissions_failed">No se ha podido guardar el cambio. Inténtalo de nuevo.</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_changes">Elementos completados</string>
+    <string name="notifications_changes_body">Cuando alguien completa un elemento que creaste o compartes</string>
+    <string name="notifications_assignments">Asignaciones</string>
+    <string name="notifications_assignments_body">Cuando te asignan un elemento, es tu turno o alguien rechaza un elemento que le diste</string>
+    <string name="notifications_note">Solo para este espacio. Tus propios recordatorios siempre siguen activos.</string>
+    <string name="notifications_failed">No se ha podido guardar el cambio. Inténtalo de nuevo.</string>
+    <string name="notifications_load_failed">No se han podido cargar tus ajustes de notificaciones.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Exportar mis datos</string>
     <string name="account_export_body">Elige qué incluir en un archivo JSON.</string>
@@ -710,4 +723,11 @@
     <string name="tip_settlement_body">Paga a la otra persona fuera de Orbit. Si tienes una deuda, usa Marcar como pagado después de pagar para actualizar los saldos.</string>
     <string name="tip_dismiss">Entendido</string>
     <string name="tip_dismiss_failed">No se ha podido guardar esta preferencia. Inténtalo de nuevo.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Revisar: otro elemento tiene el mismo título y la misma planificación.</string>
+    <string name="sanity_reminder_after_date">Revisar: este aviso previo cae después de la fecha límite.</string>
+    <string name="sanity_nobody_available">Revisar: todos los miembros actuales de esta rotación están ausentes en la fecha límite.</string>
+    <string name="sanity_overloaded">Revisar: %1$s tiene mucho más esfuerzo previsto en la semana que empieza el %2$s.</string>
+    <string name="sanity_loading">Comprobando el plan con el espacio… Puedes confirmar igualmente.</string>
+    <string name="sanity_failed">Algunas comprobaciones del plan no están disponibles. Reintenta; puedes confirmar igualmente.</string>
 </resources>

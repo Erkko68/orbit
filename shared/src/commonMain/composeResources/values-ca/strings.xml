@@ -607,6 +607,11 @@
     <string name="expense_receipt_line_who">Qui ho va tenir</string>
     <string name="expense_receipt_line_remove">Treu la línia</string>
     <string name="expense_receipt_line_done">Fet</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Marca el que has comprat</string>
+    <string name="expense_bought_body">Aquestes entrades de les teves llistes semblen ser al tiquet. Deixa fora el que no s’ha comprat.</string>
+    <string name="expense_bought_confirm">Marca com a comprat</string>
+    <string name="expense_bought_failed">No s’han pogut marcar algunes. Torna-ho a provar, o tanca per deixar-les.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->
@@ -671,6 +676,14 @@
     <string name="permissions_invite_body">Compartir un codi o un enllaç per unir-se a l’espai.</string>
     <string name="permissions_note">El propietari i els administradors sempre poden fer tot això, i només ells ho canvien.</string>
     <string name="permissions_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <string name="notifications_title">Notificacions</string>
+    <string name="notifications_changes">Elements completats</string>
+    <string name="notifications_changes_body">Quan algú completa un element que has creat o comparteixes</string>
+    <string name="notifications_assignments">Assignacions</string>
+    <string name="notifications_assignments_body">Quan t’assignen un element, és el teu torn o algú rebutja un element que li has donat</string>
+    <string name="notifications_note">Només per a aquest espai. Els teus propis recordatoris sempre continuen actius.</string>
+    <string name="notifications_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
+    <string name="notifications_load_failed">No s’han pogut carregar els teus ajustos de notificacions.</string>
     <!-- Personal data export (#114). -->
     <string name="account_export">Exporta les meves dades</string>
     <string name="account_export_body">Tria què vols incloure en un fitxer JSON.</string>
@@ -710,4 +723,11 @@
     <string name="tip_settlement_body">Paga a l’altra persona fora d’Orbit. Si deus diners, fes servir Marca com a pagat després de pagar per actualitzar els saldos.</string>
     <string name="tip_dismiss">Entesos</string>
     <string name="tip_dismiss_failed">No s’ha pogut desar aquesta preferència. Torna-ho a provar.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Cal revisar: un altre element té el mateix títol i la mateixa planificació.</string>
+    <string name="sanity_reminder_after_date">Cal revisar: aquest avís previ cau després de la data límit.</string>
+    <string name="sanity_nobody_available">Cal revisar: tots els membres actuals d’aquesta rotació són absents en la data límit.</string>
+    <string name="sanity_overloaded">Cal revisar: %1$s té molt més esforç previst la setmana que comença el %2$s.</string>
+    <string name="sanity_loading">Comprovant el pla amb l’espai… Pots confirmar igualment.</string>
+    <string name="sanity_failed">Algunes comprovacions del pla no estan disponibles. Torna-ho a provar; pots confirmar igualment.</string>
 </resources>

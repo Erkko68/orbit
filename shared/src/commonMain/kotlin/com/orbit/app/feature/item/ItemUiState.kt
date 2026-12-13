@@ -8,6 +8,7 @@ import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Module
@@ -19,6 +20,7 @@ import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
 import com.orbit.app.domain.usecase.canDecline
 import com.orbit.app.domain.usecase.mustReply
+import com.orbit.app.domain.usecase.scheduleWarnings
 import com.orbit.app.feature.item.assignment.AssignmentDraft
 import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.effort.EffortDraft
@@ -72,7 +74,7 @@ data class ItemUiState(
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,
-    /** Who assigned the item and how its assignees answered (ADR 0025). */
+    /** Who assigned the item and how its assignees answered (ADR 0026). */
     val assignmentRecord: AssignmentRecord = AssignmentRecord(),
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
     val may: Permissions = Permissions().forRole(null),
@@ -169,6 +171,23 @@ data class ItemUiState(
     /** A reminder counts back from a date, so its row shows once the item has one. */
     val showsReminder: Boolean get() = schedule != null
 
+    /** Advisory planning problems never change canCreate/canSave or the rotation's fallback. */
+    val planningWarnings
+        get() = scheduleWarnings(
+            ItemModules(schedule = schedule, assignment = assignment, reminder = reminder), members,
+        )
+
+    /** Preview before Save, including when a new date makes an existing rotation unavailable. */
+    val editorPlanningWarnings
+        get() = scheduleWarnings(
+            ItemModules(
+                schedule = if (scheduleDraft != null) scheduleDraft.schedule else schedule,
+                assignment = if (assignmentDraft != null) assignmentDraft.assignment else assignment,
+                reminder = if (reminderDraft != null) reminderDraft.toReminder() else reminder,
+            ),
+            members,
+        )
+
     /** What the name field shows while it is typed, and after. */
     val shownTitle: String get() = titleDraft ?: title
 
@@ -200,7 +219,7 @@ data class ItemUiState(
 
     val isAnyones: Boolean get() = assignment == Assignment.Anyone
 
-    /** Someone else gave the user the item and they have not answered: Accept and Decline show (ADR 0025). */
+    /** Someone else gave the user the item and they have not answered: Accept and Decline show (ADR 0026). */
     val mustReply: Boolean
         get() = loaded && !isNew && currentUserId?.let { assignmentRecord.mustReply(assignment, it) } == true
 

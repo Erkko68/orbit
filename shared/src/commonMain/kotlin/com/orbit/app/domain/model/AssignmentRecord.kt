@@ -1,7 +1,7 @@
 package com.orbit.app.domain.model
 
 /**
- * What an item remembers about its assignment besides who has it (ADR 0025): who gave it, and how the members it was
+ * What an item remembers about its assignment besides who has it (ADR 0026): who gave it, and how the members it was
  * given to answered. Stored next to the assignment, so it goes when the assignment does.
  */
 data class AssignmentRecord(

@@ -245,4 +245,41 @@ describe('Members subcollection', () => {
       await assertFails(away('charlie', 'charlie').update({ role: 'admin', awayFrom: '2026-11-20', awayUntil: '2026-11-27' }));
     });
   });
+
+  describe('notification choices (#103)', () => {
+    const member = (uid, who) =>
+      testEnv.authenticatedContext(uid).firestore().collection('spaces').doc('s1').collection('members').doc(who);
+
+    it('lets a member turn their own notices on and off, one kind at a time', async () => {
+      await assertSucceeds(member('charlie', 'charlie').update({ notifyChanges: false }));
+      await assertSucceeds(member('charlie', 'charlie').update({ notifyAssignments: false }));
+      await assertSucceeds(member('charlie', 'charlie').update({ notifyChanges: true, notifyAssignments: true }));
+    });
+
+    it('lets the owner and an admin set their own too', async () => {
+      await assertSucceeds(member('alice', 'alice').update({ notifyChanges: false }));
+      await assertSucceeds(member('bob', 'bob').update({ notifyAssignments: false }));
+    });
+
+    it('denies setting the choices of someone else, owner and admin included', async () => {
+      await assertFails(member('alice', 'charlie').update({ notifyChanges: false }));
+      await assertFails(member('bob', 'charlie').update({ notifyAssignments: false }));
+      await assertFails(member('charlie', 'alice').update({ notifyChanges: false }));
+    });
+
+    it('denies the owner changing a role and a choice of a member in one write', async () => {
+      await assertFails(member('alice', 'charlie').update({ role: 'admin', notifyChanges: false }));
+      await assertSucceeds(member('alice', 'charlie').update({ role: 'admin' }));
+    });
+
+    it('denies a choice that is not a boolean', async () => {
+      await assertFails(member('charlie', 'charlie').update({ notifyChanges: 'no' }));
+      await assertFails(member('charlie', 'charlie').update({ notifyAssignments: 0 }));
+      await assertFails(member('charlie', 'charlie').update({ notifyChanges: null }));
+    });
+
+    it('denies a member changing their role together with a choice', async () => {
+      await assertFails(member('charlie', 'charlie').update({ role: 'admin', notifyChanges: false }));
+    });
+  });
 });

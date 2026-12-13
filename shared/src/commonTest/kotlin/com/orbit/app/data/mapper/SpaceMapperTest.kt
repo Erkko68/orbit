@@ -1,13 +1,16 @@
 package com.orbit.app.data.mapper
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NotificationKind
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import dev.gitlive.firebase.firestore.Timestamp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SpaceMapperTest {
     @Test
@@ -59,6 +62,38 @@ class SpaceMapperTest {
         val roles = stored.map { mapMember("ana", "Ana", photoUrl = null, role = it).role }
 
         assertEquals(listOf(Role.OWNER, Role.ADMIN, Role.MEMBER, Role.MEMBER, Role.MEMBER), roles)
+    }
+
+    @Test
+    fun aMemberWhoNeverTouchedTheSwitchesGetsEveryNotice() {
+        val member = mapMember("ana", "Ana", photoUrl = null, role = "member")
+
+        assertTrue(member.notifyChanges)
+        assertTrue(member.notifyAssignments)
+    }
+
+    @Test
+    fun aNoticeTurnedOffIsTheOnlyOneOff() {
+        val stored = mapOf(NotificationKind.CHANGES to false, NotificationKind.ASSIGNMENTS to true)
+        val member = mapMember("ana", "Ana", photoUrl = null, role = "member", notifications = stored)
+
+        assertFalse(member.notifyChanges)
+        assertTrue(member.notifyAssignments)
+    }
+
+    @Test
+    fun onlyAnExplicitFalseTurnsANoticeOff() {
+        val stored = mapOf(NotificationKind.CHANGES to null, NotificationKind.ASSIGNMENTS to false)
+        val member = mapMember("ana", "Ana", photoUrl = null, role = "member", notifications = stored)
+
+        assertTrue(member.notifyChanges)
+        assertFalse(member.notifyAssignments)
+    }
+
+    @Test
+    fun eachNoticeIsStoredInItsOwnField() {
+        assertEquals("notifyChanges", notificationField(NotificationKind.CHANGES))
+        assertEquals("notifyAssignments", notificationField(NotificationKind.ASSIGNMENTS))
     }
 
     @Test

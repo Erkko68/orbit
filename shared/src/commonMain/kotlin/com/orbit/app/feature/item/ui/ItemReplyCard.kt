@@ -23,7 +23,7 @@ import orbit.shared.generated.resources.item_reply_given_unknown
 import orbit.shared.generated.resources.item_reply_turn
 
 /**
- * What the assignee is asked when someone else gave them the item: Accept and Decline (ADR 0025). A rotation's turn asks
+ * What the assignee is asked when someone else gave them the item: Accept and Decline (ADR 0026). A rotation's turn asks
  * nothing, so it only offers Decline.
  */
 @Composable

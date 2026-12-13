@@ -1,4 +1,4 @@
-# ADR 0025: An assignment made by someone else is accepted or declined by its assignee
+# ADR 0026: An assignment made by someone else is accepted or declined by its assignee
 
 - Status: Proposed
 - Date: 2026-12-11
