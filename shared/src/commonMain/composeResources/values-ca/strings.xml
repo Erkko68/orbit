@@ -599,6 +599,11 @@
     <string name="expense_receipt_line_who">Qui ho va tenir</string>
     <string name="expense_receipt_line_remove">Treu la línia</string>
     <string name="expense_receipt_line_done">Fet</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Marca el que has comprat</string>
+    <string name="expense_bought_body">Aquestes entrades de les teves llistes semblen ser al tiquet. Deixa fora el que no s’ha comprat.</string>
+    <string name="expense_bought_confirm">Marca com a comprat</string>
+    <string name="expense_bought_failed">No s’han pogut marcar algunes. Torna-ho a provar, o tanca per deixar-les.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->

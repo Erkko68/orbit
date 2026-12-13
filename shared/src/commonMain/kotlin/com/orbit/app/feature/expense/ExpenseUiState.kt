@@ -76,6 +76,8 @@ data class ExpenseUiState(
     val receiptLines: List<ReceiptLine> = emptyList(),
     /** The line open in its sheet, being added or changed. */
     val lineDraft: ReceiptLineDraft? = null,
+    /** The list entries the saved receipt seems to have bought, offered to tick before the screen closes (#100). */
+    val bought: BoughtOffer? = null,
 ) {
     val editing: Boolean get() = original != null
 
@@ -175,7 +177,7 @@ data class ExpenseUiState(
         get() = may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
 
     val canSave: Boolean
-        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !scanning && !closed && member != null && date != null &&
+        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !scanning && !closed && bought == null && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,

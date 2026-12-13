@@ -1263,4 +1263,315 @@ class ExpenseViewModelTest {
         vm.toggleMember("marc")
         assertEquals(mapOf("ana" to 500L, "bea" to 500L), vm.uiState.value.split)
     }
+
+    // Ticking what a scanned receipt bought (#100)
+
+    /** A new expense from [itemisedReceipt], ready to save: its lines are LECHE, PAN and the discount DTO PAN. */
+    private fun TestScope.scanned(
+        repository: ItemRepository,
+        spaces: SpaceRepository = people(),
+    ): ExpenseViewModel {
+        val vm = ExpenseViewModel(
+            "space-1", "", "", "", controlled, spaces, auth, repository,
+            FakeReceiptTextRecognizer(lines = itemisedReceipt),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+        vm.scan()
+        vm.pickDate(LocalDate(2026, 11, 4))
+        return vm
+    }
+
+    private suspend fun shoppingList(
+        repository: ItemRepository = items,
+        assignment: Assignment? = null,
+        entries: List<String> = listOf("Leche", "Pan", "Queso", "Dto"),
+        cost: Cost? = null,
+    ): String = repository.create(
+        "space-1",
+        NewItem(
+            "Shopping",
+            modules = ItemModules(
+                checklist = Checklist(entries.mapIndexed { index, text -> ChecklistEntry("e${index + 1}", text) }),
+                assignment = assignment,
+                cost = cost,
+            ),
+        ),
+    )
+
+    private suspend fun statusOf(listId: String, repository: ItemRepository = items) =
+        repository.observeItems("space-1").first().single { it.id == listId }.status
+
+    private suspend fun tickedEntries(repository: ItemRepository = items) =
+        repository.observeItems("space-1").first().flatMap { it.modules.checklist?.entries.orEmpty() }
+            .filter { it.checked }.map { it.text }
+
+    @Test
+    fun aSavedReceiptOffersTheEntriesItBoughtAndOnlyConfirmingTicksThem() = runTest {
+        signIn()
+        val listId = shoppingList()
+        val vm = scanned(items)
+        vm.save()
+
+        val state = vm.uiState.value
+        assertEquals(1, ledger.observeExpenses("space-1").first().size)
+        // The discount is not something bought, and an entry no line has stays off.
+        assertEquals(listOf("$listId/e1", "$listId/e2"), state.bought?.entries?.map { it.key })
+        assertEquals(state.bought?.entries?.map { it.key }?.toSet(), state.bought?.ticked)
+        assertFalse(state.closed)
+        assertFalse(state.canSave)
+        assertEquals(emptyList(), tickedEntries())
+
+        vm.toggleBought("$listId/e2")
+        assertEquals(setOf("$listId/e1"), vm.uiState.value.bought?.ticked)
+        vm.confirmBought()
+        assertEquals(listOf("Leche"), tickedEntries())
+        assertNull(vm.uiState.value.bought)
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun closingTheOfferLeavesTheListsAsTheyWereAndKeepsTheExpense() = runTest {
+        signIn()
+        shoppingList()
+        val vm = scanned(items)
+        vm.save()
+        assertNotNull(vm.uiState.value.bought)
+        // The form behind the sheet takes no edits while it is open.
+        vm.onTitleChange("Other")
+        assertEquals("MERCADONA S.A.", vm.uiState.value.title)
+
+        vm.dismissBought()
+        assertNull(vm.uiState.value.bought)
+        assertTrue(vm.uiState.value.closed)
+        assertEquals(emptyList(), tickedEntries())
+        assertEquals(1, ledger.observeExpenses("space-1").first().size)
+    }
+
+    @Test
+    fun withNothingToTickTheScreenClosesAsItAlwaysDid() = runTest {
+        signIn()
+        shoppingList(entries = listOf("Queso", "Dto"))
+        val vm = scanned(items)
+        vm.save()
+        assertNull(vm.uiState.value.bought)
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun anExpenseWithoutAScanOrOfAnEditOffersNothing() = runTest {
+        signIn()
+        shoppingList(entries = listOf("Pan"))
+        val typed = open()
+        typed.fill()
+        typed.save()
+        assertNull(typed.uiState.value.bought)
+        assertTrue(typed.uiState.value.closed)
+
+        val id = ledger.observeExpenses("space-1").first().single().id
+        val edit = open(id)
+        edit.onTitleChange("Bread")
+        edit.save()
+        assertNull(edit.uiState.value.bought)
+        assertTrue(edit.uiState.value.closed)
+    }
+
+    @Test
+    fun aTickThatFailsStaysInTheSheetAndTheRetryTicksOnlyWhatIsLeft() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        val listId = shoppingList(controlledItems)
+        val vm = scanned(controlledItems)
+        vm.save()
+
+        var writes = 0
+        controlledItems.beforeWrite = { if (writes++ == 0) error("Denied") }
+        vm.confirmBought()
+        val state = vm.uiState.value
+        assertTrue(state.bought?.failed == true)
+        assertFalse(state.bought.applying)
+        assertFalse(state.closed)
+        assertEquals(listOf("$listId/e1"), state.bought.entries.map { it.key })
+        assertEquals(listOf("Pan"), tickedEntries())
+
+        vm.confirmBought()
+        assertEquals(listOf("Leche", "Pan"), tickedEntries())
+        assertTrue(vm.uiState.value.closed)
+        assertNull(vm.uiState.value.bought)
+    }
+
+    @Test
+    fun theOfferCannotBeAppliedTwiceWhileItWrites() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        shoppingList(controlledItems)
+        val vm = scanned(controlledItems)
+        vm.save()
+
+        val gate = CompletableDeferred<Unit>()
+        controlledItems.beforeWrite = { gate.await() }
+        vm.confirmBought()
+        assertTrue(vm.uiState.value.bought?.applying == true)
+        vm.confirmBought()
+        vm.dismissBought()
+        assertNotNull(vm.uiState.value.bought)
+        assertFalse(vm.uiState.value.closed)
+
+        gate.complete(Unit)
+        assertEquals(2, controlledItems.writes.count { it == "checkEntry" })
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun aFailedReadOfTheListsStillSavesAndClosesTheExpense() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        shoppingList(controlledItems)
+        val vm = scanned(controlledItems)
+        controlledItems.beforeRead = { error("Items unavailable") }
+        vm.save()
+        assertEquals(1, ledger.observeExpenses("space-1").first().size)
+        assertNull(vm.uiState.value.bought)
+        assertTrue(vm.uiState.value.closed)
+        assertFalse(vm.uiState.value.failed)
+    }
+
+    @Test
+    fun aFailedExpenseWriteOffersNothingAndKeepsTheForm() = runTest {
+        signIn()
+        shoppingList()
+        val vm = scanned(items)
+        controlled.failWrites = true
+        vm.save()
+        assertNull(vm.uiState.value.bought)
+        assertTrue(vm.uiState.value.failed)
+        assertFalse(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun aListWhoseLastOpenEntriesAreBoughtIsCompleted() = runTest {
+        signIn()
+        val finished = shoppingList(entries = listOf("Leche", "Pan", "Sal"))
+        items.setEntryChecked("space-1", finished, "e3", true)
+        val unfinished = shoppingList()
+        val vm = scanned(items)
+        vm.save()
+        vm.confirmBought()
+
+        // Sal was ticked before, so Leche and Pan were all that was open on this list.
+        assertTrue(statusOf(finished) is ItemStatus.Done)
+        // Queso and Dto are still open on the other list.
+        assertEquals(ItemStatus.Open, statusOf(unfinished))
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun aListWithAnEntryLeftOutStaysOpen() = runTest {
+        signIn()
+        val listId = shoppingList(entries = listOf("Leche", "Pan"))
+        val vm = scanned(items)
+        vm.save()
+        vm.toggleBought("$listId/e2")
+        vm.confirmBought()
+
+        assertEquals(listOf("Leche"), tickedEntries())
+        assertEquals(ItemStatus.Open, statusOf(listId))
+    }
+
+    @Test
+    fun aListWithAPlannedCostIsTickedButNotCompletedSoItsExpenseIsNotAddedTwice() = runTest {
+        signIn()
+        val listId = shoppingList(entries = listOf("Leche", "Pan"), cost = Cost("ana", mapOf("ana" to 248L)))
+        val vm = scanned(items)
+        vm.save()
+        vm.confirmBought()
+
+        assertEquals(listOf("Leche", "Pan"), tickedEntries())
+        assertEquals(ItemStatus.Open, statusOf(listId))
+        assertEquals(1, ledger.observeExpenses("space-1").first().size)
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun aCompletionThatFailsStaysInTheSheetAndTheRetryCompletesTheList() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        val listId = shoppingList(controlledItems, entries = listOf("Leche", "Pan"))
+        val vm = scanned(controlledItems)
+        vm.save()
+
+        controlledItems.beforeWrite = { if (it == "complete") error("Denied") }
+        vm.confirmBought()
+        val offer = vm.uiState.value.bought
+        assertTrue(offer?.failed == true)
+        assertFalse(vm.uiState.value.closed)
+        assertEquals(listOf("Leche", "Pan"), tickedEntries(controlledItems))
+        assertEquals(ItemStatus.Open, statusOf(listId, controlledItems))
+        assertEquals(listOf("$listId/e1", "$listId/e2"), offer?.entries?.map { it.key })
+
+        controlledItems.beforeWrite = {}
+        vm.confirmBought()
+        assertTrue(statusOf(listId, controlledItems) is ItemStatus.Done)
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
+    fun aRetryDoesNotCompleteAgainAListThatAlreadyWas() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        val first = shoppingList(controlledItems, entries = listOf("Leche"))
+        val second = shoppingList(controlledItems, entries = listOf("Pan"))
+        val vm = scanned(controlledItems)
+        vm.save()
+
+        var ticks = 0
+        // The first list is ticked and completed; the tick of the second one fails.
+        controlledItems.beforeWrite = { if (it == "checkEntry" && ticks++ == 1) error("Denied") }
+        vm.confirmBought()
+        assertTrue(vm.uiState.value.bought?.failed == true)
+        assertEquals(listOf("$second/e1"), vm.uiState.value.bought?.entries?.map { it.key })
+        assertTrue(statusOf(first, controlledItems) is ItemStatus.Done)
+
+        vm.confirmBought()
+        assertTrue(statusOf(second, controlledItems) is ItemStatus.Done)
+        assertTrue(vm.uiState.value.closed)
+        // One completion for each list: the retry did not repeat the first.
+        assertEquals(2, controlledItems.writes.count { it == "complete" })
+    }
+
+    @Test
+    fun whatTheUserLeftOutStaysInTheSheetAfterAFailedTick() = runTest {
+        signIn()
+        val controlledItems = ControlledItemRepository(items)
+        val first = shoppingList(controlledItems, entries = listOf("Leche", "Pan"))
+        val second = shoppingList(controlledItems, entries = listOf("Pan"))
+        val vm = scanned(controlledItems)
+        vm.save()
+        vm.toggleBought("$first/e2")
+
+        // The first list's Leche is ticked; the tick of the second list's Pan fails.
+        var ticks = 0
+        controlledItems.beforeWrite = { if (it == "checkEntry" && ++ticks == 2) error("Denied") }
+        vm.confirmBought()
+        val offer = vm.uiState.value.bought
+        assertEquals(setOf("$second/e1"), offer?.ticked)
+        assertEquals(listOf("$first/e2", "$second/e1"), offer?.entries?.map { it.key })
+        assertTrue(offer?.failed == true)
+    }
+
+    @Test
+    fun onlyTheListsTheMemberMayTickAreOffered() = runTest {
+        // Bea makes the lists; Ana, who may not plan for others, only does what is hers or no one's.
+        auth.register("bea", "secret", "Bea")
+        val restricted = FakeSpaceRepository.withMembers(
+            "ana" to Role.MEMBER, "bea" to Role.MEMBER,
+            permissions = Permissions(plan = false),
+        )
+        shoppingList(assignment = Assignment.ToMembers(setOf("bea")))
+        val anyones = shoppingList(assignment = Assignment.Anyone)
+        signIn()
+        val vm = scanned(items, restricted)
+        vm.save()
+        // Only the list that is no one's: the other one is Bea's, and she did not plan it for Ana.
+        assertEquals(listOf("$anyones/e1", "$anyones/e2"), vm.uiState.value.bought?.entries?.map { it.key })
+    }
 }

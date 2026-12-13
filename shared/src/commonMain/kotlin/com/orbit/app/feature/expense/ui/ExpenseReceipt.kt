@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAmountRow
+import com.orbit.app.core.designsystem.component.OrbitCheck
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitGroup
@@ -192,6 +193,39 @@ internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel
                 )
             }
         }
+    }
+}
+
+/**
+ * What the saved receipt seems to have bought (#100): the open entries of the space's lists that match its lines, all
+ * ticked, to mark as bought. Closing the sheet leaves the lists as they were.
+ */
+@Composable
+internal fun BoughtSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
+    val offer = state.bought ?: return
+    OrbitSheet(
+        title = stringResource(Res.string.expense_bought_title),
+        closeDescription = stringResource(Res.string.close),
+        onDismiss = viewModel::dismissBought,
+        confirmText = stringResource(Res.string.expense_bought_confirm),
+        onConfirm = viewModel::confirmBought,
+        confirmEnabled = !offer.applying && offer.ticked.isNotEmpty(),
+        dismissEnabled = !offer.applying,
+    ) {
+        Text(stringResource(Res.string.expense_bought_body), style = MaterialTheme.typography.bodyLarge)
+        OrbitGroup(offer.entries, key = { it.key }, modifier = Modifier.fillMaxWidth()) { entry ->
+            OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.toggleBought(entry.key) }) {
+                OrbitHeading(entry.text, entry.itemTitle, Modifier.weight(1f))
+                OrbitCheck(
+                    entry.key in offer.ticked,
+                    { viewModel.toggleBought(entry.key) },
+                    entry.text,
+                    enabled = !offer.applying,
+                    compact = true,
+                )
+            }
+        }
+        if (offer.failed) OrbitErrorText(stringResource(Res.string.expense_bought_failed))
     }
 }
 
