@@ -32,7 +32,7 @@ data class AccountUiState(
     val signsInWithGoogle: Boolean = true,
     /** The assistant is turned on in the account: its switch, and every way into it (#112). */
     val assistantEnabled: Boolean = true,
-    /** They accepted what the assistant sends to the AI provider. The consent sheet then offers to withdraw it. */
+    /** They accepted what the assistant sends to our assistant server. The consent sheet then offers to withdraw it. */
     val aiConsent: Boolean = false,
     /**
      * The spaces the user owns with other people in them. While there is one, the account is not deleted:

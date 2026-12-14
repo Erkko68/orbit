@@ -12,7 +12,7 @@ data class User(
     val displayName: String,
     val photoUrl: String?,
     val email: String? = null,
-    /** They accepted what the assistant sends to the AI provider, once for the account. */
+    /** They accepted what the assistant sends to our assistant server, once for the account. */
     val aiConsent: Boolean = false,
     /**
      * They turned the assistant on in their account (#112). On until they turn it off, and independent of

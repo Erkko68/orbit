@@ -137,7 +137,7 @@ The signed-in user's private profile. Only its owner reads or writes it.
 | `language` | string | yes | `es`, `ca`, `it` or `en`, from the phone. Refreshed on every sign-in. For the server only: the app reads the phone's. |
 | `timeZone` | string | yes | IANA id, from the phone. Same as `language`. |
 | `createdAt` | timestamp | yes | Server time |
-| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to the AI provider (#71). Missing until then, so the notice is asked once per account, on any device. Withdrawing it (#112) deletes the field, so the notice is asked again. |
+| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to our assistant server and its model (#71, #387). Missing until then, so the notice is asked once per account, on any device. Withdrawing it (#112) deletes the field, so the notice is asked again. |
 | `assistantEnabled` | boolean | no | The switch in the account screen (#112). Missing counts as `true`, so profiles from before it keep the assistant on. `false` disables every way into the assistant, like having no connection, and keeps the manual paths. Turning it off keeps `aiConsentAt`; withdrawing the consent sets it to `false`. The app enforces it: the assistant server does not read it. |
 
 The email is not stored: it comes from the Firebase Auth account.
@@ -425,7 +425,7 @@ Every write above but the reads also adds an entry to `spaces/{id}/activity` in 
 
 Once Firestore has a `create`, `delete`, `rename`, `setModule`, `removeModule`, `complete` or `reopen`, the repository asks the assistant server to push it to the other members (`ItemChangePush`, [ADR 0019](../adr/0019-item-changes-pushed-through-fcm-topics.md)). A description or a checklist entry moves no reminder and is not pushed.
 
-Assignment notifications (#90) add no stored fields or collections. The writer compares previous and next assignments and includes only newly responsible member ids in the post-commit push, including a rotation's next current member, confirmed plan items and restored assignments from undo. A batch that changes the schedule and assignment sends one envelope per item. The receiving phone reads the item under the existing rules; assignment notices exclude the actor and take precedence over a completion notice for the same recipient. Its bounded duplicate cache (`shown_item_changes`, last 128 displayed identities scoped by account, space, item and actor) lives in Multiplatform Settings. Per-space switches are #103 and are not introduced here.
+Assignment notifications (#90) add no stored fields or collections. The writer compares previous and next assignments and includes only newly responsible member ids in the post-commit push, including a rotation's next current member, confirmed plan items and restored assignments from undo. A batch that changes the schedule and assignment sends one envelope per item. The receiving phone reads the item under the existing rules; assignment notices exclude the actor and take precedence over a completion notice for the same recipient. Its bounded duplicate cache (`shown_item_changes`, last 128 displayed identities scoped by account, space, item and actor) lives in Multiplatform Settings. The per-space switches that turn these notices off are `notifyAssignments` and `notifyChanges` on the member document (#103).
 
 ### `FirestorePlanRepository`
 
