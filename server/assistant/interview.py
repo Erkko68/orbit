@@ -44,6 +44,8 @@ OPENERS = {
 MAX_MEMBERS = 50
 MAX_ITEMS = 100
 MAX_TEXT = 300
+# How much of the conversation a follow-up brings: the app sends the latest messages, oldest first.
+MAX_MESSAGES = 30
 
 # What the model writes, as JSON Schema. The server adds the id and the position, which are not the
 # model's to decide. [suggestion] is what the model would answer, for "Decide for me". [ready] says it knows enough to
@@ -248,6 +250,26 @@ def answers_text(interview: Interview) -> str:
             said += " (chosen by the assistant)"
         lines.append(f"Q: {answer.question}\nA: {said}")
     return "\n".join(lines)
+
+
+def parse_conversation(value: object) -> list[tuple[bool, str]]:
+    """What was said before a follow-up, oldest first: whether the user said it, and the text. An app that sends none is
+    an older one. Raises ValueError when it is not the shape the app sends."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_MESSAGES:
+        raise ValueError(f"conversation must be a list of at most {MAX_MESSAGES}")
+    messages = []
+    for message in value:
+        if not isinstance(message, dict):
+            raise ValueError("a message is not an object")
+        messages.append((message.get("mine") is True, _text(message.get("text"), "message")))
+    return messages
+
+
+def conversation_text(messages: list[tuple[bool, str]]) -> str:
+    """The conversation as the prompts show it, one line per message."""
+    return "\n".join(f"{'User' if mine else 'You'}: {text}" for mine, text in messages) or "(nothing before this)"
 
 
 def today_text(today: date) -> str:

@@ -9,6 +9,10 @@
       "enum": [1],
       "description": "The version of this schema."
     },
+    "reply": {
+      "type": "string",
+      "description": "One short sentence to the user that says what changed, in their language. An app that does not know it ignores it."
+    },
     "items": {
       "type": "array",
       "description": "The plan's items after the change, in order.",

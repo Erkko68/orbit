@@ -1,9 +1,10 @@
-"""Plan adjustments (#88): on the review board the user says what to change, and the model returns the adjusted plan.
+"""Plan adjustments (#88): the user writes what to change in the proposed plan, and the model returns the adjusted plan.
 
 Like the interview, the server keeps no state: the call brings the plan's proposals as the app has them, the user's
-request and the space's context. Each proposal goes to the model as a handle (p1, p2), and comes back kept (its handle
+request, what they said before it (#385) and the space's context. Each proposal goes to the model as a handle (p1, p2), and comes back kept (its handle
 alone), changed (its handle with the new item), or not at all, which removes it. An item without a handle is added.
-What comes back is checked like a plan's (#65); the app marks each proposal added, changed or removed for review.
+What comes back is checked like a plan's (#65); the app marks each proposal added, changed or removed for review. The
+model also answers the user in a sentence, which the app shows over the plan.
 """
 
 import json
@@ -20,14 +21,16 @@ from assistant.interview import (
     Interview,
     calendar_text,
     context_text,
+    conversation_text,
     example_dates,
+    parse_conversation,
     parse_interview,
     today_text,
     user_name,
 )
 from assistant.proposals import by_name, item_errors, load, renamed, with_handles
 
-ADJUST_PROMPT = Template((PROMPTS / "adjust.v1.md").read_text(encoding="utf-8"))
+ADJUST_PROMPT = Template((PROMPTS / "adjust.v2.md").read_text(encoding="utf-8"))
 
 # The adjustment schema's version this server writes. A change an older app cannot read gets a new version.
 ADJUSTMENT_VERSION = 1
@@ -35,6 +38,9 @@ ADJUSTMENT_SCHEMA = load(f"adjustment.v{ADJUSTMENT_VERSION}.json")
 
 # The context fields of a call: the same as an interview's.
 CONTEXT = ("language", "today", "newSpace", "members", "items", "space")
+
+# The longest reply the app shows. A longer one is cut rather than losing the plan with it.
+MAX_REPLY = 300
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,7 @@ class Adjustment:
     text: str
     proposals: dict[str, dict]
     space: Interview
+    conversation: list[tuple[bool, str]]
 
 
 def parse_adjustment(data: object) -> Adjustment:
@@ -64,12 +71,13 @@ def parse_adjustment(data: object) -> Adjustment:
         text.strip(),
         {f"p{index}": proposal for index, proposal in enumerate(proposals, start=1)},
         parse_interview({key: data[key] for key in CONTEXT if key in data}),
+        parse_conversation(data.get("conversation")),
     )
 
 
 def adjust_plan(uid: str | None, data: object, generate: Generate) -> dict:
-    """The signed-in caller's plan with their change made, checked: `{"version": 1, "items": [{"from"?, "item"}]}`. A
-    rejected call never reaches the AI."""
+    """The signed-in caller's plan with their change made, checked: `{"version": 1, "items": [{"from"?, "item"}], "reply"?}`.
+    A rejected call never reaches the AI."""
     if uid is None:
         raise AssistantError("UNAUTHENTICATED", "Sign in to use the assistant.")
     try:
@@ -116,6 +124,7 @@ def _prompt(request: Adjustment) -> str:
         context=context_text(space),
         user=user_name(space),
         proposals=proposals,
+        conversation=conversation_text(request.conversation),
         text=request.text,
     )
 
@@ -147,7 +156,11 @@ def checked_adjustment(answer: object, request: Adjustment) -> dict:
             items.append({"item": item})
         else:
             logging.warning("Dropped proposal %d of the adjustment: no item and no proposal it keeps", index)
-    return {"version": ADJUSTMENT_VERSION, "items": items}
+    adjusted = {"version": ADJUSTMENT_VERSION, "items": items}
+    reply = answer.get("reply")
+    if isinstance(reply, str) and reply.strip():
+        adjusted["reply"] = reply.strip()[:MAX_REPLY]
+    return adjusted
 
 
 def _checked_item(item: object, space: Interview, index: int) -> dict | None:

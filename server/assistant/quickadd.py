@@ -1,6 +1,6 @@
 """Quick add (#93): one line of the user's text turned into item proposals, checked like a plan's (#65).
 
-Like the interview, the server keeps no state: the call brings the line and the space's context, and members reach the
+Like the interview, the server keeps no state: the call brings the line, what was said before it (#385) and the space's context, and members reach the
 model as handles (m1, m2), the user first. The app shows what comes back for review; nothing is saved here.
 """
 
@@ -16,14 +16,16 @@ from assistant.interview import (
     Interview,
     calendar_text,
     context_text,
+    conversation_text,
     example_dates,
+    parse_conversation,
     parse_interview,
     today_text,
     user_name,
 )
 from assistant.proposals import by_name, item_errors, kept, load, schema_errors, with_handles
 
-QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v2.md").read_text(encoding="utf-8"))
+QUICK_ADD_PROMPT = Template((PROMPTS / "quickadd.v3.md").read_text(encoding="utf-8"))
 
 # The quick add schema's version this server writes. A change an older app cannot read gets a new version.
 QUICK_ADD_VERSION = 1
@@ -36,10 +38,11 @@ CONTEXT = ("language", "today", "members", "items", "space")
 
 @dataclass(frozen=True)
 class QuickAdd:
-    """What a call brings: the user's line and the space it is for."""
+    """What a call brings: the user's line, the space it is for and what was said before it."""
 
     text: str
     space: Interview
+    conversation: list[tuple[bool, str]]
 
 
 def parse_quick_add(data: object) -> QuickAdd:
@@ -51,7 +54,11 @@ def parse_quick_add(data: object) -> QuickAdd:
         raise ValueError("the text is blank")
     if len(text) > MAX_TEXT:
         raise ValueError(f"the text is longer than {MAX_TEXT} characters")
-    return QuickAdd(text.strip(), parse_interview({key: data[key] for key in CONTEXT if key in data}))
+    return QuickAdd(
+        text.strip(),
+        parse_interview({key: data[key] for key in CONTEXT if key in data}),
+        parse_conversation(data.get("conversation")),
+    )
 
 
 def quick_add(uid: str | None, data: object, generate: Generate) -> dict:
@@ -81,6 +88,7 @@ def _prompt(request: QuickAdd) -> str:
         **example_dates(space.today),
         context=context_text(space),
         user=user_name(space),
+        conversation=conversation_text(request.conversation),
         text=request.text,
     )
 
