@@ -30,10 +30,7 @@ fun OrbitSearchSheet(
         error?.let { OrbitErrorText(it) }
         OrbitTextField(query, onQueryChange, searchPlaceholder, Modifier.fillMaxWidth())
         OrbitGroup(choices, key = { it.first }, modifier = Modifier.fillMaxWidth()) { (key, label) ->
-            OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { if (enabled) onSelect(key) }) {
-                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                OrbitCheck(key == selected, { onSelect(key) }, label, enabled = enabled, compact = true)
-            }
+            OrbitChoiceRow(label, key == selected, { onSelect(key) }, Modifier.fillMaxWidth(), enabled)
         }
     }
 }

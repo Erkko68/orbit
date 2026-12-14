@@ -34,7 +34,6 @@ private val Neutral92 = Color(0xFFE8E7EF)
 private val Neutral94 = Color(0xFFEEEDF5)
 
 // The brand blue.
-private val Blue10 = Color(0xFF011B3D)
 private val Blue25 = Color(0xFF023A77)
 private val Blue30 = Color(0xFF03468C)
 private val Blue40 = Color(0xFF045DB7)
@@ -152,12 +151,6 @@ data class OrbitAccent(
 /** Semantic colors outside the M3 scheme. Read them via `OrbitTheme.colors`. */
 @Immutable
 data class OrbitColors(
-    val success: Color,
-    val onSuccess: Color,
-    val warning: Color,
-    val onWarning: Color,
-    val info: Color,
-    val onInfo: Color,
     /** Fills that tell people apart (avatars) and the badges of spaces. Text on them is always [Ink]. */
     val spaceAccents: List<Color>,
     /** What the accent paints in this theme, the same in every space: a space is told apart by its people (#293). */
@@ -179,12 +172,6 @@ data class OrbitColors(
 private val SpaceAccents = listOf(Blue80, Coral80, Blue70, Coral70, Blue90, Coral90)
 
 internal val LightOrbitColors = OrbitColors(
-    success = Blue40,
-    onSuccess = White,
-    warning = Coral40,
-    onWarning = White,
-    info = Blue40,
-    onInfo = White,
     spaceAccents = SpaceAccents,
     brand = OrbitAccent(
         fill = Blue60,
@@ -201,12 +188,6 @@ internal val LightOrbitColors = OrbitColors(
 )
 
 internal val DarkOrbitColors = OrbitColors(
-    success = Blue80,
-    onSuccess = Ink,
-    warning = Coral80,
-    onWarning = Ink,
-    info = Blue80,
-    onInfo = Ink,
     spaceAccents = SpaceAccents,
     brand = OrbitAccent(
         fill = Blue70,
