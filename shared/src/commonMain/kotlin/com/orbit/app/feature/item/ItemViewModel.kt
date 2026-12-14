@@ -9,8 +9,8 @@ import com.orbit.app.core.membersOrYou
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
-import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -25,6 +25,7 @@ import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.usecase.rolledForward
 import com.orbit.app.feature.item.assignment.AssignmentDraft
@@ -58,9 +59,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -124,7 +122,7 @@ class ItemViewModel(
         auth.session,
     ) { all, members, user ->
         val space = all.firstOrNull { it.id == spaceId }
-        val role = members.firstOrNull { it.userId == user?.id }?.role
+        val role = members.roleOf(user?.id)
         ItemContext(
             space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY,
             (space?.permissions ?: Permissions()).forRole(role),
@@ -558,8 +556,6 @@ class ItemViewModel(
     }
 
     private fun modules(): ItemModules = uiState.value.modules.fold(ItemModules(), ItemModules::with)
-
-    private fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     private fun entries(): List<ChecklistEntry> =
         uiState.value.modules.filterIsInstance<Checklist>().firstOrNull()?.entries.orEmpty()

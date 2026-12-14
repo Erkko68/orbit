@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
-import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.decorating
 import com.orbit.app.core.initialsOf
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.feature.item.label
@@ -19,14 +21,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /**
  * The members of a space, and for the owner the way to change their roles, in a sheet: a member becomes an admin, an
@@ -38,16 +36,15 @@ class SpaceMembersViewModel(
     auth: AuthRepository,
 ) : ViewModel() {
     private val retries = Channel<Unit>(Channel.CONFLATED)
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today = today()
 
     /** The last role change: whose it is, and whether it is under way or failed, with the handover dialog. */
     private val change = MutableStateFlow(RoleChange())
 
     /** Only decorates the header and the dialog, so it does not hold the members back. */
     private val spaceName = spaces.observeSpaces()
-        .orOnFailure("Loading the spaces", emptyList())
+        .decorating("Loading the spaces", emptyList())
         .map { all -> all.firstOrNull { it.id == spaceId }?.name.orEmpty() }
-        .onStart { emit("") }
 
     val uiState: StateFlow<SpaceMembersUiState> = combine(
         spaces.observeMembers(spaceId).asLoad("Loading the members of $spaceId", retries),
@@ -56,7 +53,7 @@ class SpaceMembersViewModel(
         change,
     ) { load, user, name, change ->
         val members = load.valueOrNull.orEmpty()
-        val mine = members.firstOrNull { it.userId == user?.id }?.role
+        val mine = members.roleOf(user?.id)
         val owns = mine == Role.OWNER
         val shown = members.mapIndexed { index, member ->
             val other = member.userId != user?.id

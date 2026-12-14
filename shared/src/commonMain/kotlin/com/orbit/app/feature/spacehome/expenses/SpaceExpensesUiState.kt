@@ -1,5 +1,7 @@
 package com.orbit.app.feature.spacehome.expenses
 
+import com.orbit.app.core.firstOfMonth
+import com.orbit.app.core.today
 import com.orbit.app.domain.model.Balances
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Expense
@@ -9,15 +11,12 @@ import com.orbit.app.domain.model.SuggestedPayment
 import com.orbit.app.domain.usecase.filterExpenses
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.expenses_balances
 import orbit.shared.generated.resources.expenses_filter_all_kinds
 import orbit.shared.generated.resources.filter_expenses
 import orbit.shared.generated.resources.filter_reimbursements
 import org.jetbrains.compose.resources.StringResource
-import kotlin.time.Clock
 
 data class SpaceExpensesUiState(
     val loading: Boolean = true,
@@ -39,7 +38,7 @@ data class SpaceExpensesUiState(
     /** The filter sheet is open. */
     val filtering: Boolean = false,
     val tab: ExpensesTab = ExpensesTab.EXPENSES,
-    val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+    val today: LocalDate = today(),
 ) {
     fun name(id: String): String = faces[id]?.name ?: id
 
@@ -101,9 +100,7 @@ sealed interface ExpenseMemberFilter {
     data class Member(val id: String) : ExpenseMemberFilter
 }
 
-internal fun currentMonth(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault()).let {
-    LocalDate(it.year, it.month, 1)
-}
+internal fun currentMonth(): LocalDate = today().firstOfMonth()
 
 /** The filters over the ledger: spending, or the reimbursements recorded through Settle up. */
 enum class ExpenseFilter(val label: StringResource, val matches: (Expense) -> Boolean) {

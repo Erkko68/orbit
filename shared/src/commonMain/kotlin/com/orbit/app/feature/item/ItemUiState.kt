@@ -18,6 +18,7 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.usecase.canDecline
 import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.scheduleWarnings
@@ -30,6 +31,10 @@ import kotlin.time.Duration
 
 /** Someone who can have the item, with their place in the space, which gives them a colour and a shape. */
 data class ItemFace(val id: String, val name: String, val index: Int, val photoUrl: String?)
+
+/** These members in the order of the space, which is their place in it. */
+internal fun List<Member>.faces(): List<ItemFace> =
+    mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) }
 
 /**
  * Immutable state of the Item screen, the same for every item: its title, its description and the modules it has, or
@@ -197,18 +202,10 @@ data class ItemUiState(
      */
     val canDelete: Boolean
         get() = proposing || !isNew && currentUserId != null && (
-                createdBy == currentUserId || members.firstOrNull { it.userId == currentUserId }?.role?.managesSpace == true
+                createdBy == currentUserId || members.roleOf(currentUserId)?.managesSpace == true
                 )
 
-    val memberFaces: List<ItemFace>
-        get() = members.mapIndexed { index, member ->
-            ItemFace(
-                member.userId,
-                member.displayName,
-                index,
-                member.photoUrl
-            )
-        }
+    val memberFaces: List<ItemFace> get() = members.faces()
 
     /** Who has the item by name. */
     val assigneeIds: Set<String> get() = assignment?.assigneeIds.orEmpty()

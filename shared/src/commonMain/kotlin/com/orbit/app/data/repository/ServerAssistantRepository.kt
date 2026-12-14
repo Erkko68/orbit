@@ -2,6 +2,7 @@ package com.orbit.app.data.repository
 
 import androidx.compose.ui.text.intl.Locale
 import com.orbit.app.core.membersOrYou
+import com.orbit.app.core.today
 import com.orbit.app.data.mapper.InterviewContext
 import com.orbit.app.data.mapper.adjustRequest
 import com.orbit.app.data.mapper.adjustedProposals
@@ -32,9 +33,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /** Where the assistant server answers (ADR 0007): HTTPS through the Cloudflare tunnel to Èric's server. */
 internal const val ASSISTANT_SERVER_URL = "https://orbit.biri.es"
@@ -93,7 +91,7 @@ class ServerAssistantRepository(
         val space = if (spaceId.isEmpty()) null else orNetworkError { spaces.observeSpaces().first().find { it.id == spaceId } }
         return InterviewContext(
             language = Locale.current.language,
-            today = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+            today = today(),
             newSpace = spaceId.isEmpty(),
             spaceName = space?.name.orEmpty(),
             memberNames = members.map { it.displayName },

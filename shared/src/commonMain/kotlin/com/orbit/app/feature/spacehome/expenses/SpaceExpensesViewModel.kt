@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Balances
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
@@ -18,6 +19,7 @@ import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.calculateBalances
 import com.orbit.app.feature.item.ItemFace
+import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,16 +27,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlinx.datetime.todayIn
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.expenses_settlement_title
 import org.jetbrains.compose.resources.getString
-import kotlin.time.Clock
 
 private data class LedgerFilters(
     val kind: ExpenseFilter = ExpenseFilter.ALL,
@@ -71,7 +70,7 @@ class SpaceExpensesViewModel(
     ) { ledger, members, allSpaces, user ->
         val space = allSpaces.firstOrNull { it.id == spaceId }
         val former = space?.formerMembers.orEmpty()
-        val current = members.mapIndexed { index, it -> ItemFace(it.userId, it.displayName, index, it.photoUrl) }
+        val current = members.faces()
         val left = (former.keys - current.map { it.id }.toSet()).sorted().mapIndexed { index, id ->
             ItemFace(id, former.getValue(id), members.size + index, null)
         }
@@ -172,7 +171,7 @@ class SpaceExpensesViewModel(
                         title,
                         payment.paidBy,
                         split,
-                        Clock.System.todayIn(TimeZone.currentSystemDefault()),
+                        today(),
                         ExpenseKind.SETTLEMENT
                     ),
                 )

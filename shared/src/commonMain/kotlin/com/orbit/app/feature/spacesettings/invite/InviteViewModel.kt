@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
 import com.orbit.app.core.attempt
+import com.orbit.app.core.decorating
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Invitation
 import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -51,7 +53,7 @@ class InviteViewModel(
         spaces.observeMembers(spaceId).orOnFailure("Loading the members of $spaceId", emptyList()),
         spaces.observeSpaces().orOnFailure("Loading the spaces", emptyList()),
     ) { user, members, all ->
-        val role = members.firstOrNull { it.userId == user?.id }?.role
+        val role = members.roleOf(user?.id)
         (all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions()).forRole(role).invite
     }.distinctUntilChanged()
 
@@ -75,9 +77,8 @@ class InviteViewModel(
 
     /** Only the share message needs the name, so the dialog does not wait for it. */
     private val spaceName: Flow<String> = spaces.observeSpaces()
-        .orOnFailure("Loading the spaces", emptyList())
+        .decorating("Loading the spaces", emptyList())
         .map { all -> all.firstOrNull { it.id == spaceId }?.name.orEmpty() }
-        .onStart { emit("") }
 
     val uiState: StateFlow<InviteUiState> =
         combine(canInvite, activeInvitation, spaceName, form) { can, load, name, form ->

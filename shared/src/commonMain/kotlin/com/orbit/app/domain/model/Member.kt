@@ -56,5 +56,8 @@ data class Member(
     fun awayUntilFrom(today: LocalDate): LocalDate? = awayUntil?.takeIf { awayFrom != null && it >= today }
 }
 
+/** The role of [userId] among these members, or null when they are not one of them. */
+fun List<Member>.roleOf(userId: String?): Role? = firstOrNull { it.userId == userId }?.role
+
 /** An away period is valid when it ends on or after the day it starts. */
 fun isValidAway(from: LocalDate, until: LocalDate): Boolean = until >= from

@@ -3,6 +3,7 @@ package com.orbit.app.domain.usecase
 import com.orbit.app.domain.model.AuthError
 import com.orbit.app.domain.model.AuthException
 import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.first
@@ -20,7 +21,7 @@ suspend fun closeAccount(auth: AuthRepository, spaces: SpaceRepository, password
     val me = checkNotNull(auth.session.first()) { "Not signed in" }
     val mine = spaces.observeSpaces().first()
     val owned = mine.filter { space ->
-        spaces.observeMembers(space.id).first().firstOrNull { it.userId == me.id }?.role == Role.OWNER
+        spaces.observeMembers(space.id).first().roleOf(me.id) == Role.OWNER
     }
     val shared = owned.filter { it.memberIds.size > 1 }
     if (shared.isNotEmpty()) return shared.map { it.name }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.channels.Channel
@@ -16,9 +17,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /**
  * The signed-in user's away period in a space, for the Away row on their own member screen: a sheet with the first and
@@ -26,7 +24,7 @@ import kotlin.time.Clock
  */
 class AwayViewModel(private val spaceId: String, private val userId: String, private val spaces: SpaceRepository) :
     ViewModel() {
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today = today()
     private val retries = Channel<Unit>(Channel.CONFLATED)
 
     /** What the sheet holds: whether it is open, its days and the write in progress. */

@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.Load
-import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.decorating
+import com.orbit.app.core.firstOfMonth
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.agendaOf
 import com.orbit.app.domain.model.Completion
@@ -21,7 +23,6 @@ import com.orbit.app.domain.usecase.occurrencesBetween
 import com.orbit.app.feature.spacehome.filterFaces
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import com.orbit.app.feature.spacehome.items.toSpaceItem
-import kotlin.time.Clock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -44,7 +44,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 
 /** The Calendar destination of a space: the month or the list, and the day picked in the month. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -63,8 +62,7 @@ class SpaceCalendarViewModel(
 
     // Members only decorate the rows: a slow or failed read must not hide the items.
     private val members = flow { emitAll(spaces.observeMembers(spaceId)) }
-        .onStart { emit(emptyList()) }
-        .orOnFailure("Loading assignees for the calendar of $spaceId", emptyList())
+        .decorating("Loading assignees for the calendar of $spaceId", emptyList())
 
     // Who "Mine" is in the filters.
     private val userId = auth.session.map { it?.id }
@@ -78,8 +76,7 @@ class SpaceCalendarViewModel(
     private val completed: Flow<List<Item>> = combine(
         selected.flatMapLatest { day -> completionsOn(day) },
         flow { emitAll(items.observeItems(spaceId)) }
-            .onStart { emit(emptyList()) }
-            .orOnFailure("Loading the items completed in $spaceId", emptyList()),
+            .decorating("Loading the items completed in $spaceId", emptyList()),
     ) { done, all ->
         val byId = all.associateBy { it.id }
         // Shown checked, even when a recurring item went on to its next date and is open again.
@@ -168,8 +165,7 @@ class SpaceCalendarViewModel(
         val end = day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
         return flow { emitAll(items.observeRecentCompletions(spaceId, day.atStartOfDayIn(zone))) }
             .map { all -> all.filter { !it.reopened && it.completedAt < end } }
-            .onStart { emit(emptyList()) }
-            .orOnFailure("Loading what was completed on $day in $spaceId", emptyList())
+            .decorating("Loading what was completed on $day in $spaceId", emptyList())
     }
 
     fun retry() {
@@ -183,10 +179,6 @@ class SpaceCalendarViewModel(
         selected.value = if (today.firstOfMonth() == first) today else first
     }
 }
-
-private fun today() = Clock.System.todayIn(TimeZone.currentSystemDefault())
-
-private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
 
 private fun LocalDate.lastOfMonth() = firstOfMonth().plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
 

@@ -5,10 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PlanDraft
 import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
+import com.orbit.app.core.decorating
+import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.core.attempt
 import com.orbit.app.core.membersOrYou
-import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.Item
@@ -26,15 +27,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -53,7 +50,7 @@ class PlanReviewViewModel(
     auth: AuthRepository,
     items: ItemRepository,
 ) : ViewModel() {
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today = today()
 
     /** The board's own part of the state: the request for a change, the summary, the save and its outcome. */
     private val confirmation = MutableStateFlow(PlanReviewUiState())
@@ -70,7 +67,7 @@ class PlanReviewViewModel(
     val uiState: StateFlow<PlanReviewUiState> = combine(
         plan.review,
         checks,
-        spaces.observeSpaces().onStart { emit(emptyList()) }.orOnFailure("Loading the spaces", emptyList()),
+        spaces.observeSpaces().decorating("Loading the spaces", emptyList()),
         confirmation,
     ) { review, checks, all, confirm ->
         val members = checks.first.valueOrNull.orEmpty()

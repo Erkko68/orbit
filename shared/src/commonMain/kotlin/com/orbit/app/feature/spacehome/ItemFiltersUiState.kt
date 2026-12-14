@@ -5,6 +5,7 @@ import com.orbit.app.domain.usecase.ItemFilters
 import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.feature.item.ItemFace
+import com.orbit.app.feature.item.faces
 
 /** Each tab owns its choices and sheet; member reads only supply names and faces. */
 data class ItemFiltersUiState(
@@ -34,6 +35,4 @@ data class ItemFiltersUiState(
     private fun select(selection: ItemFilters) = copy(selection = selection)
 }
 
-internal fun List<Member>.filterFaces(): List<ItemFace> = mapIndexed { index, member ->
-    ItemFace(member.userId, member.displayName, index, member.photoUrl)
-}.sortedWith(compareBy({ it.name }, { it.id }))
+internal fun List<Member>.filterFaces(): List<ItemFace> = faces().sortedWith(compareBy({ it.name }, { it.id }))

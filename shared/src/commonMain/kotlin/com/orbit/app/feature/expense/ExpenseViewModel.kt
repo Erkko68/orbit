@@ -1,5 +1,7 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.core.decorating
+import com.orbit.app.core.today
 import com.orbit.app.domain.usecase.ExpenseSplit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,7 +13,6 @@ import com.orbit.app.core.isMoneyInput
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
-import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.receipt.ReceiptImage
 import com.orbit.app.core.receipt.ReceiptPick
 import com.orbit.app.core.receipt.ReceiptTextRecognizer
@@ -33,21 +34,18 @@ import com.orbit.app.domain.usecase.HUNDRED_PERCENT
 import com.orbit.app.domain.usecase.matchBoughtEntries
 import com.orbit.app.domain.usecase.readReceipt
 import com.orbit.app.domain.usecase.splitByWeights
+import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import kotlin.math.absoluteValue
-import kotlin.time.Clock
 
 /**
  * One explicit Save writes a new entry or edits the existing one. Nothing is persisted while typing. With an [itemId]
@@ -76,7 +74,7 @@ class ExpenseViewModel(
     private val form = MutableStateFlow<ExpenseUiState?>(null)
     private val locale = deviceMoneyLocale()
     private val scanAvailable = receipts.isAvailable()
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today = today()
     private val loaded = combine(
         spaces.observeSpaces(),
         spaces.observeMembers(spaceId),
@@ -86,8 +84,8 @@ class ExpenseViewModel(
             // The item whose cost this is, or whose checklist it buys: what the screen is about.
             itemId.isNotEmpty() || sourceItemId.isNotEmpty() -> items.observeItems(spaceId)
             // Only names the item an expense came from.
-            expenseId.isNotEmpty() -> items.observeItems(spaceId).onStart { emit(emptyList()) }
-                .orOnFailure("Loading the item of expense $expenseId", emptyList())
+            expenseId.isNotEmpty() -> items.observeItems(spaceId)
+                .decorating("Loading the item of expense $expenseId", emptyList())
 
             else -> flowOf(emptyList<Item>())
         },
@@ -105,7 +103,7 @@ class ExpenseViewModel(
         val allocation = (original?.customAllocation ?: cost?.customAllocation)
             ?.takeIf { it.keys.all { id -> id in knownIds } }
         val formerIds = (saved.orEmpty().keys + listOfNotNull(savedPayer) + allocation.orEmpty().keys) - currentIds
-        val people = members.mapIndexed { index, it -> ItemFace(it.userId, it.displayName, index, it.photoUrl) } +
+        val people = members.faces() +
                 formerIds.sorted().mapIndexed { index, it ->
                     ItemFace(it, space?.formerMembers?.get(it) ?: it, members.size + index, null)
                 }

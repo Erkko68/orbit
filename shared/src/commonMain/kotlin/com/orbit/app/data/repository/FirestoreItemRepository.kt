@@ -1,6 +1,7 @@
 package com.orbit.app.data.repository
 
 import co.touchlab.kermit.Logger
+import com.orbit.app.core.today
 import com.orbit.app.data.mapper.ACTION_REOPEN
 import com.orbit.app.data.mapper.AssignmentDocument
 import com.orbit.app.data.mapper.ChecklistDocument
@@ -61,9 +62,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -216,7 +214,7 @@ class FirestoreItemRepository(
         val assignment = checkNotNull(item.modules.assignment) { "Item $itemId has no assignment" }
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
             val members = firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE)
-            nextTurn(rotation, members.documents.map { it.toMember() }, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+            nextTurn(rotation, members.documents.map { it.toMember() }, today())
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, _) = declined(assignment, item.assignmentRecord, userId, turn)
@@ -309,7 +307,7 @@ class FirestoreItemRepository(
         val expense = item.modules.cost?.let {
             val space = firestore.collection(SPACES).document(spaceId).get(Source.CACHE)
             val members = checkNotNull(space.field<List<String>>("memberIds")) { "No members in $spaceId" }
-            itemCostExpense(item, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+            itemCostExpense(item, members, today())
         }
         // A rotation passes the item on with the roll-forward, to whoever is not away on the next occurrence.
         val rotation = item.modules.assignment as? Assignment.Rotation

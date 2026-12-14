@@ -2,31 +2,30 @@ package com.orbit.app.feature.spacehome
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbit.app.core.decorating
 import com.orbit.app.core.initialsOf
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.receipt.ReceiptTextRecognizer
+import com.orbit.app.core.today
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.isDueFor
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.LastSpaceRepository
 import com.orbit.app.domain.repository.SpaceRepository
-import com.orbit.app.feature.item.ItemFace
+import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 class SpaceHomeViewModel(
     private val spaceId: String,
@@ -48,12 +47,11 @@ class SpaceHomeViewModel(
     /** The header only decorates: the items show their own failures, so here a failure says nothing rather than "all clear". */
     private val loadedItems: Flow<List<Item>?> = items.observeItems(spaceId)
         .map<List<Item>, List<Item>?> { it }
-        .onStart { emit(null) }
-        .orOnFailure("Loading the items of $spaceId", null)
+        .decorating("Loading the items of $spaceId", null)
 
     val uiState: StateFlow<SpaceHomeUiState> = combine(
-        spaces.observeSpaces().onStart { emit(emptyList()) }.orOnFailure("Loading the spaces", emptyList()),
-        spaces.observeMembers(spaceId).onStart { emit(emptyList()) }.orOnFailure("Loading the members of $spaceId", emptyList()),
+        spaces.observeSpaces().decorating("Loading the spaces", emptyList()),
+        spaces.observeMembers(spaceId).decorating("Loading the members of $spaceId", emptyList()),
         loadedItems,
         auth.session,
         combine(form, connectivity.isOnline().orOnFailure("Observing the connection", true)) { state, online ->
@@ -61,14 +59,14 @@ class SpaceHomeViewModel(
         },
     ) { allSpaces, members, loaded, user, form ->
         val space = allSpaces.firstOrNull { it.id == spaceId }
-        val role = members.firstOrNull { it.userId == user?.id }?.role
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val role = members.roleOf(user?.id)
+        val today = today()
         form.copy(
             name = space?.name.orEmpty(),
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
             assistantEnabled = user?.assistantEnabled != false,
-            faces = members.mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) },
+            faces = members.faces(),
             today = today,
             headline = loaded?.let { headlineOf(it, user?.id, today) },
             may = (space?.permissions ?: Permissions()).forRole(role),
