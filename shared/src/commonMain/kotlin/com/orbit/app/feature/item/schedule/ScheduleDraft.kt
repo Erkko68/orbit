@@ -27,8 +27,8 @@ data class ScheduleDraft(
     val window: Boolean = false,
     val date: LocalDate,
     val endDate: LocalDate = date.nextDay(),
-    /** "HH:MM", or blank for none. Only for a due date. */
-    val time: String = "",
+    /** The time of day, or none. Only for a due date. */
+    val time: LocalTime? = null,
     /** How long it takes, on the two wheels. Nothing on either means no length. */
     val durationHours: Int = 0,
     val durationMinutes: Int = 0,
@@ -51,15 +51,22 @@ data class ScheduleDraft(
     /** The sheet shows the wheels of a repeat of the user's own. */
     val customRepeat: Boolean = false,
 ) {
-    val parsedTime: LocalTime? get() = parseTime(time)
-    val timeInvalid: Boolean get() = !window && time.isNotBlank() && parsedTime == null
+    /** The page of the sheet showing: a picker or the repeat pages are over the form, the form is under them all. */
+    val step: ScheduleStep
+        get() = when {
+            picking != null -> ScheduleStep.DATE
+            pickingTime -> ScheduleStep.TIME
+            customRepeat -> ScheduleStep.CUSTOM_REPEAT
+            editingRepeat -> ScheduleStep.REPEAT
+            else -> ScheduleStep.FORM
+        }
 
     private val minutes: Int get() = durationHours * MINUTES_PER_HOUR + durationMinutes
 
     private val candidate: Schedule
         get() = Schedule(
             date = date,
-            time = parsedTime.takeIf { !window },
+            time = time.takeIf { !window },
             endDate = endDate.takeIf { window },
             duration = minutes.takeIf { it > 0 }?.minutes,
         )
@@ -107,7 +114,7 @@ data class ScheduleDraft(
     val errors: List<ItemError> get() = scheduleErrors(candidate) + recurrenceErrors(recurrence, candidate)
 
     /** What Save writes, or null while the draft is invalid. */
-    val schedule: Schedule? get() = candidate.takeIf { !timeInvalid && errors.isEmpty() }
+    val schedule: Schedule? get() = candidate.takeIf { errors.isEmpty() }
 
     /** Picks a weekday of a weekly repeat, or takes it off unless it is the last one. */
     fun withWeekdayToggled(day: DayOfWeek): ScheduleDraft = when {
@@ -117,7 +124,7 @@ data class ScheduleDraft(
     }
 
     /** The hour and the minute the time picker opens on: the time set, or the top of the morning without one. */
-    val pickerTime: LocalTime get() = parsedTime ?: DefaultPickerTime
+    val pickerTime: LocalTime get() = time ?: DefaultPickerTime
 
     /** The date the picker opens on. */
     val pickerDate: LocalDate?
@@ -167,11 +174,10 @@ data class ScheduleDraft(
 
     fun closeTimePicker(): ScheduleDraft = copy(pickingTime = false)
 
-    fun withTime(hour: Int, minute: Int): ScheduleDraft =
-        copy(time = "${hour.twoDigits()}:${minute.twoDigits()}", pickingTime = false)
+    fun withTime(hour: Int, minute: Int): ScheduleDraft = copy(time = LocalTime(hour, minute), pickingTime = false)
 
     /** Leaves the item without a time, so it is due at any point of its day. */
-    fun withoutTime(): ScheduleDraft = copy(time = "", pickingTime = false)
+    fun withoutTime(): ScheduleDraft = copy(time = null, pickingTime = false)
 
     fun withDurationHours(hours: Int): ScheduleDraft = copy(durationHours = hours)
 
@@ -206,7 +212,7 @@ data class ScheduleDraft(
                 window = schedule.endDate != null,
                 date = schedule.date,
                 endDate = schedule.endDate ?: schedule.date.nextDay(),
-                time = schedule.time?.let(::formatTime).orEmpty(),
+                time = schedule.time,
                 durationHours = minutes / MINUTES_PER_HOUR,
                 durationMinutes = minutes % MINUTES_PER_HOUR,
                 today = today,
@@ -219,16 +225,7 @@ enum class ScheduleDate { START, END, UNTIL }
 
 enum class RepeatUnit { DAYS, WEEKS, MONTHS, YEARS }
 
+/** The pages of the schedule's sheet. */
+enum class ScheduleStep { FORM, DATE, TIME, REPEAT, CUSTOM_REPEAT }
+
 private fun LocalDate.nextDay() = plus(DatePeriod(days = 1))
-
-private val TIME = Regex("""(\d{1,2}):(\d{2})""")
-
-private fun parseTime(text: String): LocalTime? {
-    val (hour, minute) = TIME.matchEntire(text.trim())?.destructured ?: return null
-    return if (hour.toInt() in 0..23 && minute.toInt() in 0..59) LocalTime(hour.toInt(), minute.toInt()) else null
-}
-
-private fun formatTime(time: LocalTime) =
-    "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
-
-private fun Int.twoDigits(): String = toString().padStart(2, '0')

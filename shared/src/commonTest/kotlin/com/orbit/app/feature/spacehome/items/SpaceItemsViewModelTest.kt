@@ -14,7 +14,7 @@ import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.ItemKindFilter
-import com.orbit.app.domain.usecase.ItemMemberFilter
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.FailingItemRepository
 import com.orbit.app.testing.FakeSpaceRepository
@@ -167,7 +167,6 @@ class SpaceItemsViewModelTest {
         val rows = viewModel.uiState.first { it.items.size == 2 }.items.associateBy { it.title }
         assertFalse(rows.getValue("Book plumber").canDo)
         assertTrue(rows.getValue("Water plants").canDo)
-        assertFalse(rows.getValue("Water plants").canPlan)
 
         viewModel.toggleDone(anas, done = true)
         assertTrue(items.observeItems(id).first().none { it.status is ItemStatus.Done })
@@ -227,7 +226,7 @@ class SpaceItemsViewModelTest {
         assertEquals(2, viewModel.uiState.value.done.map { it.rowKey }.distinct().size)
         assertTrue(viewModel.uiState.value.done.all { it.title == "Water plants" })
 
-        viewModel.selectMemberFilter(ItemMemberFilter.Mine)
+        viewModel.selectMemberFilter(MemberFilter.Mine)
         assertEquals(2, viewModel.uiState.value.done.size)
         viewModel.selectKind(ItemKindFilter.LISTS)
         assertTrue(viewModel.uiState.value.done.isEmpty())
@@ -555,7 +554,7 @@ class SpaceItemsViewModelTest {
         val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        viewModel.selectMemberFilter(ItemMemberFilter.Mine)
+        viewModel.selectMemberFilter(MemberFilter.Mine)
 
         assertEquals("Mine", viewModel.uiState.value.turn?.title)
         assertEquals(emptyList(), viewModel.uiState.value.items)

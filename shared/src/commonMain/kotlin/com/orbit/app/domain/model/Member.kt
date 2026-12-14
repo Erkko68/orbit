@@ -25,8 +25,8 @@ enum class Role {
 
 /**
  * The kinds of push notice a member can turn off in a space (#103, ADR 0019): what other members change, which shows
- * as a completion, and what is assigned to them, a new item or their turn. Reminders are not one: they are the member's
- * own and are never silenced here.
+ * as a completion, and assignments: a new item, their turn, or someone declining an item they gave (#91). Reminders are
+ * not one: they are the member's own and are never silenced here.
  */
 enum class NotificationKind { CHANGES, ASSIGNMENTS }
 
@@ -55,6 +55,9 @@ data class Member(
     /** The last day of the period while it is still ahead or running, so a finished one is not shown. */
     fun awayUntilFrom(today: LocalDate): LocalDate? = awayUntil?.takeIf { awayFrom != null && it >= today }
 }
+
+/** The role of [userId] among these members, or null when they are not one of them. */
+fun List<Member>.roleOf(userId: String?): Role? = firstOrNull { it.userId == userId }?.role
 
 /** An away period is valid when it ends on or after the day it starts. */
 fun isValidAway(from: LocalDate, until: LocalDate): Boolean = until >= from

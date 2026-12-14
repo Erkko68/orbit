@@ -102,7 +102,7 @@ def _prompt(request: Adjustment) -> str:
         )
     else:
         space_rule = "The space exists already."
-    name_of = {handle: name for handle, name in space.members}
+    name_of = dict(space.members)
     proposals = "\n".join(
         f"{handle}: {json.dumps(renamed(proposal, lambda member: name_of.get(member, member)), ensure_ascii=False)}"
         for handle, proposal in request.proposals.items()
@@ -133,20 +133,13 @@ def checked_adjustment(answer: object, request: Adjustment) -> dict:
         or not isinstance(answer.get("items"), list)
     ):
         raise ValueError(f"not an adjustment of version {ADJUSTMENT_VERSION}")
-    handles = {handle for handle, _ in request.space.members}
     used: set[str] = set()
     items = []
     for index, entry in enumerate(answer["items"]):
         entry = entry if isinstance(entry, dict) else {}
         source = entry.get("from")
         source = source if source in request.proposals and source not in used else None
-        item = entry.get("item")
-        if item is not None:
-            item = with_handles(item, request.space.handle_of)
-            errors = item_errors(item, handles)
-            if errors:
-                logging.warning("Dropped proposal %d of the adjustment: %s", index, "; ".join(errors))
-                item = None
+        item = _checked_item(entry.get("item"), request.space, index)
         if source is not None:
             used.add(source)
             items.append({"from": source, "item": item if item is not None else request.proposals[source]})
@@ -155,3 +148,15 @@ def checked_adjustment(answer: object, request: Adjustment) -> dict:
         else:
             logging.warning("Dropped proposal %d of the adjustment: no item and no proposal it keeps", index)
     return {"version": ADJUSTMENT_VERSION, "items": items}
+
+
+def _checked_item(item: object, space: Interview, index: int) -> dict | None:
+    """The model's [item] with its members by handle, or None when there is none or it breaks a rule, which is logged."""
+    if item is None:
+        return None
+    item = with_handles(item, space.handle_of)
+    errors = item_errors(item, {handle for handle, _ in space.members})
+    if errors:
+        logging.warning("Dropped proposal %d of the adjustment: %s", index, "; ".join(errors))
+        return None
+    return item

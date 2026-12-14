@@ -31,6 +31,7 @@ class QuickAddSheetTest : ComposeTest() {
     private val draft = PlanDraft()
     private val results = mutableListOf<QuickAddResult>()
     private var byHand = 0
+    private var tidyUps = 0
 
     @AfterTest
     fun tearDown() {
@@ -53,6 +54,7 @@ class QuickAddSheetTest : ComposeTest() {
                     onAddByHand = { byHand++ },
                     onResult = { results += it },
                     onOpenAssistant = {},
+                    onTidyUp = { tidyUps++ },
                     assistantUnavailable = null,
                     viewModel = QuickAddViewModel("space-1", assistant, draft),
                 )
@@ -111,5 +113,14 @@ class QuickAddSheetTest : ComposeTest() {
         waitForIdle()
         assertEquals(1, byHand)
         assertTrue(assistant.lines.isEmpty())
+    }
+
+    @Test
+    fun tidyUpIsUnderTheAssistant() = runComposeUiTest {
+        show(ScriptedAssistantRepository(emptyList()))
+
+        onNodeWithText("Tidy up").performScrollTo().performClick()
+
+        assertEquals(1, tidyUps)
     }
 }

@@ -44,6 +44,7 @@ import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
@@ -279,10 +280,10 @@ private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesVie
         OrbitFilterGroup(
             stringResource(Res.string.expenses_filter_person),
             listOf(
-                OrbitFilterOption(stringResource(Res.string.filter_all), state.memberFilter == ExpenseMemberFilter.All),
-                OrbitFilterOption(stringResource(Res.string.filter_mine), state.memberFilter == ExpenseMemberFilter.Mine),
+                OrbitFilterOption(stringResource(Res.string.filter_all), state.memberFilter == MemberFilter.All),
+                OrbitFilterOption(stringResource(Res.string.filter_mine), state.memberFilter == MemberFilter.Mine),
             ),
-            { if (it == 0) viewModel.selectAllMembers() else viewModel.selectMine() },
+            { viewModel.selectMemberFilter(if (it == 0) MemberFilter.All else MemberFilter.Mine) },
         )
         OrbitFilterGroup(
             stringResource(Res.string.expenses_filter_kind),
@@ -293,8 +294,8 @@ private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesVie
         OrbitGroup(state.filterMembers, key = { it.id }, Modifier.fillMaxWidth()) { person ->
             OrbitMemberRow(
                 person.face(),
-                state.memberFilter == ExpenseMemberFilter.Member(person.id),
-                { viewModel.selectMember(person.id) },
+                state.memberFilter == MemberFilter.Member(person.id),
+                { viewModel.selectMemberFilter(MemberFilter.Member(person.id)) },
                 Modifier.fillMaxWidth(),
             )
         }

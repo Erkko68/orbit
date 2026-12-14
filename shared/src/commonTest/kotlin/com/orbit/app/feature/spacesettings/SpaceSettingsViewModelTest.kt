@@ -338,4 +338,16 @@ class SpaceSettingsViewModelTest {
         assertFalse(viewModel.uiState.value.gone)
         assertEquals(1, spaces.observeSpaces().first().size)
     }
+
+    @Test
+    fun tidyUpOpensAndCloses() = runTest {
+        flat()
+        val viewModel = settingsViewModel()
+
+        viewModel.openTidyUp()
+        assertTrue(viewModel.uiState.value.tidyUpOpen)
+
+        viewModel.closeTidyUp()
+        assertFalse(viewModel.uiState.value.tidyUpOpen)
+    }
 }

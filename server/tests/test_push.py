@@ -74,8 +74,27 @@ def test_self_assignment_only_resyncs_and_never_forwards_unrecognised_content():
     assert body["message"]["data"] == {**CHANGE, "event": "changed", "actor": "ana", "changeId": "change-1"}
 
 
+def test_a_decline_is_told_to_who_assigned_the_item_in_a_high_priority_message():
+    [(_, body, _)] = sent_by(space_of("ana", "ben"), {
+        **CHANGE, "event": "changed", "changeId": "change-1", "declinedTo": "ben",
+    })
+    assert body["message"]["data"] == {
+        **CHANGE, "event": "changed", "actor": "ana", "changeId": "change-1", "declinedTo": "ben",
+    }
+    assert body["message"]["android"] == {"priority": "high"}
+
+
+def test_declining_an_item_you_assigned_yourself_tells_nobody():
+    [(_, body, _)] = sent_by(space_of("ana"), {
+        **CHANGE, "event": "changed", "changeId": "change-1", "declinedTo": "ana",
+    })
+    assert "declinedTo" not in body["message"]["data"]
+    assert body["message"]["android"] == {"priority": "normal"}
+
+
 @pytest.mark.parametrize("extra", [
-    {"changeId": "../bad"}, {"changeId": 5}, {"assignedIds": "ben"}, {"assignedIds": ["ben"]},
+    {"changeId": "../bad"}, {"changeId": "c", "declinedTo": 5}, {"changeId": "c", "declinedTo": ""},
+    {"changeId": "c", "declinedTo": ["ben"]}, {"changeId": "c", "declinedTo": "x" * 129}, {"declinedTo": "ben"}, {"changeId": 5}, {"assignedIds": "ben"}, {"assignedIds": ["ben"]},
     {"changeId": "c", "assignedIds": [None]}, {"changeId": "c", "assignedIds": [""]},
     {"changeId": "c", "assignedIds": ["x" * 129]}, {"turn": "true"},
     {"changeId": "c", "assignedIds": ["b"] * 101},

@@ -2,6 +2,7 @@ package com.orbit.app.feature.expense
 
 import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.core.MoneyLocale
+import com.orbit.app.feature.expense.split.SharesDraft
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,12 +11,16 @@ import kotlin.test.assertTrue
 
 class ExpenseSplitProgressTest {
     private val state = ExpenseUiState(
-        mode = ExpenseSplit.EXACT,
         amount = "12,40",
         locale = MoneyLocale(",", "."),
-        selected = setOf("ana", "bea"),
-        exact = mapOf("ana" to "7,00", "bea" to "3,00"),
+        sharesDraft = SharesDraft(
+            mode = ExpenseSplit.EXACT,
+            selected = setOf("ana", "bea"),
+            exact = mapOf("ana" to "7,00", "bea" to "3,00"),
+        ),
     )
+
+    private fun ExpenseUiState.withShares(change: SharesDraft.() -> SharesDraft) = copy(sharesDraft = sharesDraft.change())
 
     @Test
     fun reportsTheAmountStillToAssignAndTheExcessAndAnExactMatch() {
@@ -24,10 +29,10 @@ class ExpenseSplitProgressTest {
         assertEquals(240L, short.remaining)
         assertNull(short.excess)
         assertFalse(short.matched)
-        val over = requireNotNull(state.copy(exact = mapOf("ana" to "7,00", "bea" to "6,00")).splitProgress)
+        val over = requireNotNull(state.withShares { copy(exact = mapOf("ana" to "7,00", "bea" to "6,00")) }.splitProgress)
         assertEquals(60L, over.excess)
         assertNull(over.remaining)
-        val match = requireNotNull(state.copy(exact = mapOf("ana" to "7,00", "bea" to "5,40")).splitProgress)
+        val match = requireNotNull(state.withShares { copy(exact = mapOf("ana" to "7,00", "bea" to "5,40")) }.splitProgress)
         assertTrue(match.matched)
         assertNull(match.remaining)
         assertNull(match.excess)
@@ -35,12 +40,12 @@ class ExpenseSplitProgressTest {
 
     @Test
     fun usesOnlySelectedPeopleAndRejectsMissingOrInvalidAmounts() {
-        assertEquals(700L, state.copy(selected = setOf("ana")).splitProgress?.assigned)
-        assertNull(state.copy(selected = emptySet()).splitProgress)
-        assertNull(state.copy(mode = ExpenseSplit.EQUAL).splitProgress)
+        assertEquals(700L, state.withShares { copy(selected = setOf("ana")) }.splitProgress?.assigned)
+        assertNull(state.withShares { copy(selected = emptySet()) }.splitProgress)
+        assertNull(state.withShares { copy(mode = ExpenseSplit.EQUAL) }.splitProgress)
         assertNull(state.copy(amount = "").splitProgress)
         for (text in listOf("", "-1", "1,234")) {
-            val invalid = state.copy(exact = state.exact + ("bea" to text))
+            val invalid = state.withShares { copy(exact = exact + ("bea" to text)) }
             assertNull(invalid.splitProgress)
             assertEquals(setOf("bea"), invalid.invalidShareIds)
         }
@@ -49,11 +54,10 @@ class ExpenseSplitProgressTest {
 
     @Test
     fun neverWrapsAnOverflowIntoAMisleadingRemainingAmount() {
-        val large = state.copy(
-            amount = "92233720368547758,07",
-            exact = mapOf("ana" to "92233720368547758,07", "bea" to "0,01"),
-        )
+        val large = state.copy(amount = "92233720368547758,07").withShares {
+            copy(exact = mapOf("ana" to "92233720368547758,07", "bea" to "0,01"))
+        }
         assertNull(large.splitProgress)
-        assertEquals(Long.MAX_VALUE, large.copy(exact = large.exact + ("bea" to "0")).splitProgress?.assigned)
+        assertEquals(Long.MAX_VALUE, large.withShares { copy(exact = exact + ("bea" to "0")) }.splitProgress?.assigned)
     }
 }

@@ -24,6 +24,8 @@ data class Item(
     val costExpenseId: String? = null,
     /** This occurrence already recorded its effort decision, even when it had no effort module. */
     val effortRecorded: Boolean = false,
+    /** Who assigned the item and how its assignees answered (ADR 0026). */
+    val assignmentRecord: AssignmentRecord = AssignmentRecord(),
 )
 
 /**
@@ -31,7 +33,7 @@ data class Item(
  * among [members] says.
  */
 fun Item.deletableBy(userId: String?, members: List<Member>): Boolean =
-    userId != null && (createdBy == userId || members.firstOrNull { it.userId == userId }?.role?.managesSpace == true)
+    userId != null && (createdBy == userId || members.roleOf(userId)?.managesSpace == true)
 
 /** The item is still to do, it is [userId]'s, and it is due by [today]. */
 fun Item.isDueFor(userId: String, today: LocalDate): Boolean {

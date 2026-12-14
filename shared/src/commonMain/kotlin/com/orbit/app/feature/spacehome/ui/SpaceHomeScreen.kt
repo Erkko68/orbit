@@ -26,6 +26,7 @@ import com.orbit.app.feature.spacehome.expenses.SpaceExpensesTab
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
 import com.orbit.app.feature.spacehome.quickadd.QuickAddResult
 import com.orbit.app.feature.spacehome.quickadd.QuickAddSheet
+import com.orbit.app.feature.tidyup.TidyUpSheet
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
@@ -54,8 +55,8 @@ import org.koin.core.parameter.parametersOf
  * Expenses has the ledger. The components load themselves. The add button says what it adds and adds it in one tap: a
  * new expense on Expenses, a new item elsewhere, which starts on the day picked in Calendar's month. Its small button
  * is the other way in: a receipt on Expenses through [onScanReceipt], and elsewhere quick add (#93), whose proposals
- * open through [onQuickAdded], with the assistant under it through [onOpenAssistant]. The account avatar calls
- * [onOpenAccount].
+ * open through [onQuickAdded], with the assistant under it through [onOpenAssistant], and tidying up (#96). The account
+ * avatar calls [onOpenAccount].
  */
 @Composable
 fun SpaceHomeScreen(
@@ -158,9 +159,11 @@ fun SpaceHomeScreen(
             onAddByHand = { viewModel.closeQuickAdd(); onNewItem(state.newItemDay) },
             onResult = { result -> viewModel.closeQuickAdd(); onQuickAdded(result) },
             onOpenAssistant = { viewModel.closeQuickAdd(); onOpenAssistant() },
+            onTidyUp = viewModel::openTidyUp,
             assistantUnavailable = state.assistantUnavailable?.let { stringResource(it) },
         )
     }
+    if (state.tidyUpOpen) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
 }
 
 @Composable

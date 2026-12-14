@@ -7,7 +7,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 
 /** A secondary text action with the same height and corners as the other Orbit controls. */
 @Composable
@@ -16,14 +15,13 @@ fun OrbitTextButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = MaterialTheme.colorScheme.primary,
 ) {
     TextButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = ControlHeight),
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.textButtonColors(contentColor = color),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
     ) {
         Text(text, style = MaterialTheme.typography.titleSmall)
     }

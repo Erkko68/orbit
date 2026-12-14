@@ -166,7 +166,7 @@ The email is not stored: it comes from the Firebase Auth account.
 | `joinedAt` | timestamp | yes | Server time |
 | `invitationCode` | string | only for a member who joined | The invitation that let them in. Written with the join, which the rules check against it; never changed. |
 | `awayFrom`, `awayUntil` | string (`yyyy-MM-dd`) | no, both or neither | The first and last day of the member's away period (#48), one period at a time. Only the member sets or clears them, on their own document; rotation skips them while the period runs (#49). `awayUntil` is not before `awayFrom`. A period already over is kept but not shown. Cleared by deleting both fields. |
-| `notifyChanges`, `notifyAssignments` | boolean | no | Whether this member's phones show the push notices of the space (#103): what others complete (`notifyChanges`) and what is assigned to them, a new item or their turn (`notifyAssignments`). Missing means on. Only the member sets them, on their own document, and the receiving phone applies them (ADR 0019): a notice turned off is not shown, while the silent reminder resync still runs and local reminders are never silenced. Included in the member's own data export. |
+| `notifyChanges`, `notifyAssignments` | boolean | no | Whether this member's phones show the push notices of the space (#103): what others complete (`notifyChanges`) and assignments: a new item, their turn, or a decline of an item they gave (`notifyAssignments`). Missing means on. Only the member sets them, on their own document, and the receiving phone applies them (ADR 0019): a notice turned off is not shown, while the silent reminder resync still runs and local reminders are never silenced. Included in the member's own data export. |
 
 ### `spaces/{spaceId}/items/{itemId}`
 
@@ -217,6 +217,9 @@ The next occurrence is the first date after both the schedule's date and the com
 | `mode` | string | yes | `member`, `anyone`, `rotation` or `claim` (read only). Unknown skips the module. |
 | `assigneeIds` | array of uid | for `member` and `rotation` | The members who have it by name. Never for `anyone`. For `rotation`, exactly one: the member whose turn it is. Must be in `memberIds` (the app checks it). Older items have a single `assigneeId`, still read. |
 | `rotation` | array of uid | for `rotation` | The order of the turns (ADR 0015): two or more different members, the one in `assigneeIds` among them. Members who left stay in it and are skipped. Completing a recurring item rewrites `assigneeIds` in the same batch that moves the schedule (ADR 0011). |
+| `assignedBy` | uid | no | Who wrote the assignment, stamped by the app when a write adds an assignee (ADR 0026). Absent on older items, which never ask for acceptance. |
+| `acceptedBy` | array of uid | no | The assignees who accepted an assignment made by someone else. Only the assignee adds themselves; a reassignment keeps the replies of those who still have the item. |
+| `declinedBy` | array of uid | no | Who declined and has not been given the item again. Only the decliner adds themselves. Declining a `member` assignment removes them from `assigneeIds` (the module becomes `anyone` when no one is left, with an empty `assigneeIds`); declining a rotation only passes the turn, and records nothing. |
 
 #### `modules.checklist`
 
@@ -402,7 +405,7 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | `observeAgenda` | `spaces/{id}/items` where `status == open` and `modules.schedule.date <=` a date | Listener, retried the same way. `agendaOf` sorts the result into overdue and each day to the end of the week. Calendar asks up to the later of the end of the week and the end of the month shown, so one listener serves both the list and the month |
 | `create` | `spaces/{id}/items/{itemId}` | `set` of the whole new item |
 | `delete` | same | `delete`. The rules allow its creator, an admin or the owner. Reads the item from the cache for its entry in the history |
-| `deleteProposed` | same, for each item | One batch: `delete` of every item of a confirmed removal (#89), each with its history entry marked `source: assistant` under one `planId`. The app offers only items the rules let the user delete |
+| `deleteProposed` | same, for each item | One batch: `delete` of every item of a confirmed removal (#89) or tidy-up (#96), each with its history entry marked `source: assistant` under one `planId`. The app offers only items the rules let the user delete |
 | `rename` | same | `update` of `title` |
 | `setDescription` | same | `update` of `description` (deleted when empty) and delete of the retired `details` |
 | `setModule` | same | `update` of `modules.<type>` (the whole module) |

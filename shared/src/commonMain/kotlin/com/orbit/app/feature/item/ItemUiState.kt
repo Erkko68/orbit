@@ -2,20 +2,24 @@ package com.orbit.app.feature.item
 
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.domain.model.Assignment
-import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.AssignmentRecord
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Effort
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
-import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.model.costErrors
+import com.orbit.app.domain.model.roleOf
+import com.orbit.app.domain.usecase.canDecline
+import com.orbit.app.domain.usecase.mustReply
+import com.orbit.app.domain.usecase.scheduleWarnings
 import com.orbit.app.feature.item.assignment.AssignmentDraft
 import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.feature.item.effort.EffortDraft
@@ -25,6 +29,10 @@ import kotlin.time.Duration
 
 /** Someone who can have the item, with their place in the space, which gives them a colour and a shape. */
 data class ItemFace(val id: String, val name: String, val index: Int, val photoUrl: String?)
+
+/** These members in the order of the space, which is their place in it. */
+internal fun List<Member>.faces(): List<ItemFace> =
+    mapIndexed { index, member -> ItemFace(member.userId, member.displayName, index, member.photoUrl) }
 
 /**
  * Immutable state of the Item screen, the same for every item: its title, its description and the modules it has, or
@@ -57,7 +65,7 @@ data class ItemUiState(
     val status: ItemStatus = ItemStatus.Open,
     /** This occurrence's cost is in the ledger already, so completing it again adds nothing. */
     val costCharged: Boolean = false,
-    val modules: List<Module> = emptyList(),
+    val modules: ItemModules = ItemModules(),
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
     val notFound: Boolean = false,
@@ -69,6 +77,8 @@ data class ItemUiState(
     val memberNames: Map<String, String> = emptyMap(),
     val members: List<Member> = emptyList(),
     val currentUserId: String? = null,
+    /** Who assigned the item and how its assignees answered (ADR 0026). */
+    val assignmentRecord: AssignmentRecord = AssignmentRecord(),
     /** What the user may do in the space (ADR 0022). Nothing until the space and its members load. */
     val may: Permissions = Permissions().forRole(null),
     /** The schedule being edited, while its sheet is open. */
@@ -121,8 +131,8 @@ data class ItemUiState(
     val canSaveSchedule: Boolean get() = canSubmit && scheduleDraft?.schedule != null
     val canSaveChecklist: Boolean get() = canSubmit && checklistDraft.canSaveEntry
 
-    val cost: Cost? get() = modules.filterIsInstance<Cost>().firstOrNull()
-    val effort: Effort? get() = modules.filterIsInstance<Effort>().firstOrNull()
+    val cost: Cost? get() = modules.cost
+    val effort: Effort? get() = modules.effort
     val editingEffort: Boolean get() = effortDraft != null
     val canSaveEffort: Boolean get() = canSubmit && effortDraft?.canSave == true
 
@@ -140,10 +150,10 @@ data class ItemUiState(
     /** What the description field shows while it is typed, and after. */
     val shownDescription: String get() = descriptionDraft ?: description.orEmpty()
 
-    val assignment: Assignment? get() = modules.filterIsInstance<Assignment>().firstOrNull()
-    val schedule: Schedule? get() = modules.filterIsInstance<Schedule>().firstOrNull()
-    val recurrence: Recurrence? get() = modules.filterIsInstance<Recurrence>().firstOrNull()
-    val reminder: Reminder? get() = modules.filterIsInstance<Reminder>().firstOrNull()
+    val assignment: Assignment? get() = modules.assignment
+    val schedule: Schedule? get() = modules.schedule
+    val recurrence: Recurrence? get() = modules.recurrence
+    val reminder: Reminder? get() = modules.reminder
     val editedReminder: Reminder? get() = reminderDraft?.reminder ?: reminder
     val reminderOffsets: List<Duration> get() = editedReminder?.offsets.orEmpty()
     val reminderRepeat: ReminderRepeat? get() = editedReminder?.repeat
@@ -164,6 +174,23 @@ data class ItemUiState(
     /** A reminder counts back from a date, so its row shows once the item has one. */
     val showsReminder: Boolean get() = schedule != null
 
+    /** Advisory planning problems never change canCreate/canSave or the rotation's fallback. */
+    val planningWarnings
+        get() = scheduleWarnings(
+            ItemModules(schedule = schedule, assignment = assignment, reminder = reminder), members,
+        )
+
+    /** Preview before Save, including when a new date makes an existing rotation unavailable. */
+    val editorPlanningWarnings
+        get() = scheduleWarnings(
+            ItemModules(
+                schedule = if (scheduleDraft != null) scheduleDraft.schedule else schedule,
+                assignment = if (assignmentDraft != null) assignmentDraft.assignment else assignment,
+                reminder = if (reminderDraft != null) reminderDraft.toReminder() else reminder,
+            ),
+            members,
+        )
+
     /** What the name field shows while it is typed, and after. */
     val shownTitle: String get() = titleDraft ?: title
 
@@ -173,18 +200,10 @@ data class ItemUiState(
      */
     val canDelete: Boolean
         get() = proposing || !isNew && currentUserId != null && (
-                createdBy == currentUserId || members.firstOrNull { it.userId == currentUserId }?.role?.managesSpace == true
+                createdBy == currentUserId || members.roleOf(currentUserId)?.managesSpace == true
                 )
 
-    val memberFaces: List<ItemFace>
-        get() = members.mapIndexed { index, member ->
-            ItemFace(
-                member.userId,
-                member.displayName,
-                index,
-                member.photoUrl
-            )
-        }
+    val memberFaces: List<ItemFace> get() = members.faces()
 
     /** Who has the item by name. */
     val assigneeIds: Set<String> get() = assignment?.assigneeIds.orEmpty()
@@ -194,6 +213,26 @@ data class ItemUiState(
         get() = if (isAnyones) memberFaces else memberFaces.filter { it.id in assigneeIds }
 
     val isAnyones: Boolean get() = assignment == Assignment.Anyone
+
+    /** Someone else gave the user the item and they have not answered: Accept and Decline show (ADR 0026). */
+    val mustReply: Boolean
+        get() = loaded && !isNew && currentUserId?.let { assignmentRecord.mustReply(assignment, it) } == true
+
+    /** The user may refuse the item: it came from someone else, or it is their turn in a rotation. */
+    val canDecline: Boolean
+        get() = loaded && !isNew && currentUserId?.let { assignmentRecord.canDecline(assignment, it) } == true
+
+    /** The card with Accept and Decline shows while there is something to answer and the item is still to do. */
+    val showsReply: Boolean get() = (mustReply || canDecline) && !isDone
+
+    /** Answering is one write at a time. */
+    val canReply: Boolean get() = !submitting && showsReply
+
+    /** Who gave the user the item, as the members' names say; null when nobody is known. */
+    val assignerName: String? get() = assignmentRecord.assignedBy?.let(memberNames::get)
+
+    /** Members who declined the item and were not given it again, as their names. */
+    val declinedNames: List<String> get() = assignmentRecord.declinedBy.mapNotNull(memberNames::get)
 
     /** The user gives items to anyone, takes turns and makes them anyone's; without planning for everyone, only to themselves. */
     val assignsOthers: Boolean get() = may.plan
@@ -205,13 +244,12 @@ data class ItemUiState(
     /** The members take turns (ADR 0015). */
     val rotation: Assignment.Rotation? get() = assignment as? Assignment.Rotation
 
-    private val checklist: Checklist? get() = modules.filterIsInstance<Checklist>().firstOrNull()
-    private val entries: List<ChecklistEntry> get() = checklist?.entries.orEmpty()
+    val entries: List<ChecklistEntry> get() = modules.checklist?.entries.orEmpty()
 
     val hasEntries: Boolean get() = entries.isNotEmpty()
 
     /** A ledger expense needs an existing checklist item to link back to. */
-    val canAddExpense: Boolean get() = !isNew && loaded && !submitting && checklist != null && may.expenses
+    val canAddExpense: Boolean get() = !isNew && loaded && !submitting && modules.checklist != null && may.expenses
 
     /** One list, what is left first. An entry just ticked keeps its place for a moment. */
     val shownEntries: List<ChecklistEntry> get() = checklistDraft.shown(entries)
@@ -219,5 +257,6 @@ data class ItemUiState(
     val checkedCount: Int get() = entries.count { it.checked }
     val entryCount: Int get() = entries.size
 
-    val canAddEntry: Boolean get() = loaded && does && checklistDraft.newEntry.isNotBlank()
+    /** Not while a write runs: the field is cleared on adding, and a refused entry would be lost. */
+    val canAddEntry: Boolean get() = loaded && does && !submitting && checklistDraft.newEntry.isNotBlank()
 }

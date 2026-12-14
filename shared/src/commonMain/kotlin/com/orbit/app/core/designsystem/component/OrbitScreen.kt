@@ -59,8 +59,6 @@ private val FloatingClearance = 104.dp
 /** The scaffold's margin under a floating button, plus a gap, added to the button's measured height. */
 private val FloatingMargin = OrbitSpacing.md + OrbitSpacing.lg
 
-// The one decoration: a soft planet past the top right corner, behind the header.
-
 /**
  * Base layout of every screen: the flat page, the scaffold, the screen
  * gutter, the gap between panels and the scrolling. The gutter belongs here, so nothing touches the edge of the screen

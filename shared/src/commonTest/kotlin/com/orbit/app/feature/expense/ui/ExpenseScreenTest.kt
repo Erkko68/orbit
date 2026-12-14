@@ -16,8 +16,12 @@ import com.orbit.app.core.formatMoney
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.receipt.ReceiptImage
 import com.orbit.app.core.receipt.ReceiptPick
+import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.Role
@@ -132,16 +136,16 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithText("Split").performScrollTo().performClick()
         onNodeWithText("Custom amounts").performClick()
         onNodeWithContentDescription("Automatic share for ana").performScrollTo().performClick()
-        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Automatic share for ana").performTextInput("16")
         onNodeWithContentDescription("Make ana automatic").assertExists()
         assertEquals(mapOf("ana" to 1600L, "bea" to 1200L, "marc" to 1200L), vm.uiState.value.split)
         onNodeWithContentDescription("Automatic share for bea").performScrollTo().performTextInput("10")
         onNodeWithContentDescription("Make ana automatic").performScrollTo().performClick()
-        assertEquals(setOf("ana", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "marc"), vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Share for bea").performScrollTo().performTextInput("0")
         // Typing again in the same row retains focus and text while automatic neighbours update.
-        assertTrue("bea" !in vm.uiState.value.automatic)
+        assertTrue("bea" !in vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Share for bea").assertIsFocused()
         onNodeWithContentDescription("Share for bea").performTextReplacement("10")
         // Save is in the fixed bottom action, outside the scrolling form.
@@ -273,6 +277,31 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithContentDescription("marc").performScrollTo().performClick()
         onAllNodesWithText(formatMoney(500, "EUR")).onFirst().performScrollTo().assertIsDisplayed()
         onNodeWithText(formatMoney(0, "EUR")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aMemberWithoutExpensesReadsTheEntryWithNothingToChange() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers(
+            "ana" to Role.OWNER, "bea" to Role.MEMBER, permissions = Permissions(expenses = false),
+        )
+        val ledger = InMemoryExpenseRepository(auth)
+        val id = runBlocking {
+            auth.register("bea", "secret", "Bea")
+            ledger.add("space-1", NewExpense("Dinner", "ana", mapOf("ana" to 500L, "bea" to 500L), LocalDate(2026, 11, 1)))
+        }
+        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
+        setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
+
+        onNodeWithText("Dinner").assertIsDisplayed()
+        onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        onNodeWithText("Save").assertDoesNotExist()
+        onNodeWithContentDescription("Amount").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Paid by").performScrollTo().assertIsDisplayed()
+        for (row in listOf("Paid by", "Date", "Split")) onNode(hasText(row) and hasClickAction()).assertDoesNotExist()
+        onNodeWithContentDescription("bea").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(setOf("ana", "bea"), vm.uiState.value.sharesDraft.selected)
     }
 
     @Test
@@ -509,5 +538,40 @@ class ExpenseScreenTest : ComposeTest() {
         setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
         onNode(hasSetTextAction() and hasContentDescription("Amount")).assertExists()
         onNodeWithText("Scan receipt").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSavedReceiptOffersTheListEntriesItBoughtAndConfirmingTicksThem() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
+        val items = InMemoryItemRepository(auth)
+        runBlocking {
+            auth.register("ana", "secret", "Ana")
+            val entries = listOf(ChecklistEntry("e1", "Leche"), ChecklistEntry("e2", "Queso"))
+            items.create("space-1", NewItem("Weekly shop", modules = ItemModules(checklist = Checklist(entries))))
+        }
+        var closed = false
+        val vm = ExpenseViewModel(
+            "space-1", "", "", "", InMemoryExpenseRepository(auth), spaces, auth, items,
+            FakeReceiptTextRecognizer(lines = listOf("BAR PEPE", "LECHE ENTERA 1,40", "TOTAL 1,40")),
+        )
+        setContent { OrbitTheme { ExpenseScreen("space-1", "", { closed = true }, viewModel = vm) } }
+        vm.scanReceipt()
+        vm.onReceiptPick(ReceiptPick.Picked(ReceiptImage("file:///receipt.jpg")))
+        waitForIdle()
+
+        onNodeWithText("Save").performClick()
+        waitForIdle()
+        onNodeWithText("Tick what you bought").assertIsDisplayed()
+        onNodeWithText("Leche").assertIsDisplayed()
+        onNodeWithText("Weekly shop").assertIsDisplayed()
+        onNodeWithText("Queso").assertDoesNotExist()
+        assertFalse(closed)
+
+        onNodeWithText("Mark as bought").performClick()
+        waitForIdle()
+        assertTrue(closed)
+        val entries = runBlocking { items.observeItems("space-1").first().single().modules.checklist?.entries }
+        assertEquals(listOf("Leche"), entries?.filter { it.checked }?.map { it.text })
     }
 }

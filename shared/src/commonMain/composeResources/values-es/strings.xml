@@ -160,8 +160,6 @@
     <string name="space_items_empty_body">Lo que añadas aparecerá aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Añadir a la lista</string>
-    <string name="space_expenses_empty_title">Todavía no hay gastos</string>
-    <string name="space_expenses_empty_body">Lo que comparta el espacio aparecerá aquí.</string>
     <string name="space_agenda_empty_title">No hay nada programado esta semana</string>
     <string name="space_assistant">Planificar con el asistente</string>
     <string name="space_agenda_empty_body">Los elementos con fecha aparecerán aquí, día a día.</string>
@@ -181,7 +179,6 @@
     <string name="role_owner">Propietario</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Miembro</string>
-    <string name="members_admins">Administradores</string>
     <string name="members_members">Miembros</string>
     <string name="spaces_empty">Todavía no hay espacios</string>
     <string name="spaces_loading">Cargando tus espacios…</string>
@@ -331,6 +328,7 @@
     <string name="notification_permission_not_now">Ahora no</string>
     <string name="notification_item_completed">%1$s ha completado %2$s</string>
     <string name="notification_item_assigned">%1$s te ha asignado %2$s</string>
+    <string name="notification_item_declined">%1$s ha rechazado %2$s</string>
     <string name="notification_item_turn">Es tu turno: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictar</string>
@@ -387,6 +385,16 @@
         <item quantity="one">Borrar %1$d elemento</item>
         <item quantity="other">Borrar %1$d elementos</item>
     </plurals>
+    <!-- Tidy up -->
+    <string name="tidy_up">Ordenar el espacio</string>
+    <string name="tidy_up_supporting">Encuentra lo que quizá el espacio ya no necesita</string>
+    <string name="tidy_up_body">Estos elementos parecen olvidados o repetidos. Desmarca los que quieras conservar.</string>
+    <string name="tidy_up_loading">Revisando el espacio…</string>
+    <string name="tidy_up_empty">Nada que ordenar: ninguno de los elementos que puedes borrar parece olvidado o repetido.</string>
+    <string name="tidy_up_load_failed">No se ha podido leer el espacio. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="tidy_up_overdue">Era para el %1$s</string>
+    <string name="tidy_up_duplicate">Igual que otro elemento</string>
+    <string name="tidy_up_unused">Sin usar en las últimas %1$d semanas</string>
     <!-- AI consent -->
     <string name="ai_consent_title">Antes de que empiece el asistente</string>
     <string name="ai_consent_body">Para sugerir un plan, Orbit envía tus respuestas, los títulos de los elementos del espacio y los nombres de sus miembros a un proveedor de IA (Google Gemini).</string>
@@ -401,12 +409,10 @@
     <string name="transfer_body">%1$s pasa a ser propietario: podrá eliminar el espacio y gestionar a todos. Tú pasas a ser administrador.</string>
     <string name="transfer_acknowledge">Entiendo que solo %1$s me lo puede devolver</string>
     <string name="transfer_confirm">Pasarlo</string>
-    <string name="transfer_cancel">Cancelar</string>
     <string name="member_remove">Quitar a %1$s</string>
     <string name="member_remove_title">&#191;Quitar a %1$s?</string>
     <string name="member_remove_body">%1$s perder&#225; el acceso a %2$s. Lo que haya a&#241;adido se queda en el espacio.</string>
     <string name="member_remove_confirm">Quitar</string>
-    <string name="member_remove_cancel">Cancelar</string>
     <string name="member_remove_failed">No se ha podido quitar. Vuelve a intentarlo.</string>
     <string name="member_empty_title">Aún no hay nada</string>
     <string name="member_empty_body">Aquí verás lo que tiene y lo que termina.</string>
@@ -468,6 +474,13 @@
     <string name="assignment_move_up">Subir a %1$s</string>
     <string name="assignment_move_down">Bajar a %1$s</string>
     <string name="item_who_rotation">Turno de %1$s</string>
+    <string name="item_who_declined">%1$s · rechazado por %2$s</string>
+    <string name="item_reply_given">%1$s te ha dado este elemento</string>
+    <string name="item_reply_given_unknown">Alguien te ha dado este elemento</string>
+    <string name="item_reply_turn">Es tu turno</string>
+    <string name="item_reply_accept">Aceptar</string>
+    <string name="item_reply_accepted">Has aceptado este elemento</string>
+    <string name="item_reply_decline">Rechazar</string>
     <string name="item_when">Cuándo</string>
     <string name="item_reminder">Recordatorio</string>
     <string name="item_checklist">Lista</string>
@@ -538,7 +551,6 @@
     <string name="expenses_filter_all_kinds">Todos los tipos</string>
     <string name="expenses_filter_member">Miembro</string>
     <string name="expenses_filters_empty">Ningún movimiento coincide con el mes y los filtros elegidos.</string>
-    <string name="expenses_filter_empty">Aún no hay nada de este tipo.</string>
     <string name="expenses_receives">Recupera</string>
     <string name="expenses_pays">Debe</string>
     <string name="expenses_even">Al día</string>
@@ -599,6 +611,11 @@
     <string name="expense_receipt_line_who">Quién lo tuvo</string>
     <string name="expense_receipt_line_remove">Quitar la línea</string>
     <string name="expense_receipt_line_done">Hecho</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Marca lo que compraste</string>
+    <string name="expense_bought_body">Estas entradas de tus listas parecen estar en el tique. Deja fuera lo que no se compró.</string>
+    <string name="expense_bought_confirm">Marcar como comprado</string>
+    <string name="expense_bought_failed">No se pudieron marcar algunas. Inténtalo de nuevo, o cierra para dejarlas.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->
@@ -666,8 +683,8 @@
     <string name="notifications_title">Notificaciones</string>
     <string name="notifications_changes">Elementos completados</string>
     <string name="notifications_changes_body">Cuando alguien completa un elemento que creaste o compartes</string>
-    <string name="notifications_assignments">Asignados a mí</string>
-    <string name="notifications_assignments_body">Cuando te asignan un elemento o es tu turno</string>
+    <string name="notifications_assignments">Asignaciones</string>
+    <string name="notifications_assignments_body">Cuando te asignan un elemento, es tu turno o alguien rechaza un elemento que le diste</string>
     <string name="notifications_note">Solo para este espacio. Tus propios recordatorios siempre siguen activos.</string>
     <string name="notifications_failed">No se ha podido guardar el cambio. Inténtalo de nuevo.</string>
     <string name="notifications_load_failed">No se han podido cargar tus ajustes de notificaciones.</string>
@@ -687,7 +704,6 @@
     <string name="export_shared">Se abrió la opción de compartir del sistema. Elige dónde guardar o enviar el archivo JSON.</string>
     <string name="items_filter_person">Persona</string>
     <string name="items_filter_kind">Tipo</string>
-    <string name="items_filter_choose_person">Elegir persona</string>
     <string name="items_filter_all_kinds">Todos los tipos</string>
     <string name="items_filter_member">Miembro</string>
     <string name="filter_chores">Tareas domésticas</string>
@@ -710,4 +726,11 @@
     <string name="tip_settlement_body">Paga a la otra persona fuera de Orbit. Si tienes una deuda, usa Marcar como pagado después de pagar para actualizar los saldos.</string>
     <string name="tip_dismiss">Entendido</string>
     <string name="tip_dismiss_failed">No se ha podido guardar esta preferencia. Inténtalo de nuevo.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Revisar: otro elemento tiene el mismo título y la misma planificación.</string>
+    <string name="sanity_reminder_after_date">Revisar: este aviso previo cae después de la fecha límite.</string>
+    <string name="sanity_nobody_available">Revisar: todos los miembros actuales de esta rotación están ausentes en la fecha límite.</string>
+    <string name="sanity_overloaded">Revisar: %1$s tiene mucho más esfuerzo previsto en la semana que empieza el %2$s.</string>
+    <string name="sanity_loading">Comprobando el plan con el espacio… Puedes confirmar igualmente.</string>
+    <string name="sanity_failed">Algunas comprobaciones del plan no están disponibles. Reintenta; puedes confirmar igualmente.</string>
 </resources>

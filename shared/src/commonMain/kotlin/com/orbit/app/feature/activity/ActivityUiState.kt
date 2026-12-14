@@ -1,7 +1,6 @@
 package com.orbit.app.feature.activity
 
 import com.orbit.app.domain.model.ActivityAction
-import com.orbit.app.domain.model.ActivityTarget
 import com.orbit.app.domain.usecase.Undo
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -37,7 +36,6 @@ enum class RelativeDay { TODAY, YESTERDAY, EARLIER }
 data class ActivityEntry(
     val id: String,
     val action: ActivityAction,
-    val target: ActivityTarget,
     val title: String,
     val actor: String?,
     val byYou: Boolean,

@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.currencyLabel
 import com.orbit.app.core.dateLabel
+import com.orbit.app.core.designsystem.component.OrbitAction
+import com.orbit.app.core.designsystem.component.OrbitActionGroup
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitAvatar
@@ -44,6 +46,7 @@ import com.orbit.app.feature.spacesettings.invite.InviteSheet
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
 import com.orbit.app.feature.spacesettings.notifications.NotificationsSection
 import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
+import com.orbit.app.feature.tidyup.TidyUpSheet
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_edit_name
 import orbit.shared.generated.resources.activity_settings_body
@@ -60,6 +63,7 @@ import orbit.shared.generated.resources.delete_space_failed
 import orbit.shared.generated.resources.delete_space_title
 import orbit.shared.generated.resources.fairness_period
 import orbit.shared.generated.resources.ic_arrow_back
+import orbit.shared.generated.resources.ic_broom
 import orbit.shared.generated.resources.ic_clock
 import orbit.shared.generated.resources.ic_delete
 import orbit.shared.generated.resources.ic_edit
@@ -90,7 +94,8 @@ import orbit.shared.generated.resources.space_settings_leave
 import orbit.shared.generated.resources.space_settings_leave_body
 import orbit.shared.generated.resources.space_settings_name
 import orbit.shared.generated.resources.space_settings_save
-import org.jetbrains.compose.resources.DrawableResource
+import orbit.shared.generated.resources.tidy_up
+import orbit.shared.generated.resources.tidy_up_supporting
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -99,7 +104,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * The settings of a space, a screen of its own: an owner or admin edits the name and colour, which Save writes, then
  * everyone sees the members, a tap on one opening their screen through [onOpenMember], and the space's activity
- * through [onOpenActivity]. An owner or admin invites people in a sheet. At the bottom the owner deletes the space and anyone else leaves it, after a dialog, and then
+ * through [onOpenActivity]. Tidy up proposes what could be deleted (#96). An owner or admin invites people in a sheet. At the bottom the owner deletes the space and anyone else leaves it, after a dialog, and then
  * [onGone] runs.
  */
 @Composable
@@ -135,37 +140,45 @@ fun SpaceSettingsScreen(
         scrollable = true,
     ) {
         // The space, then its people, then the way out: the same groups as the account (#293).
-        SpaceActions(
+        OrbitActionGroup(
             listOfNotNull(
-                SpaceAction(
+                OrbitAction(
                     title = stringResource(Res.string.account_edit_name),
                     supporting = state.spaceName,
                     icon = Res.drawable.ic_edit,
                     shape = OrbitShape.Cookie,
                     onClick = viewModel::openRename,
                 ).takeIf { state.canEdit },
-                SpaceAction(
+                OrbitAction(
                     title = stringResource(Res.string.space_currency),
                     supporting = currencyLabel(state.currency),
                     icon = Res.drawable.ic_wallet,
                     shape = OrbitShape.Cookie,
                     onClick = viewModel::openCurrency,
                 ).takeIf { state.canEdit },
-                SpaceAction(
+                OrbitAction(
                     title = stringResource(Res.string.invite_title),
                     supporting = stringResource(Res.string.space_settings_invite_body),
                     icon = Res.drawable.ic_person_add,
                     shape = OrbitShape.Clover,
                     onClick = inviteViewModel::open,
                 ).takeIf { invite.canInvite && !noOtherMembers },
-                SpaceAction(
+                OrbitAction(
                     title = stringResource(Res.string.activity_title),
                     supporting = stringResource(Res.string.activity_settings_body),
                     icon = Res.drawable.ic_clock,
                     shape = OrbitShape.Flower,
                     onClick = onOpenActivity,
                 ),
+                OrbitAction(
+                    title = stringResource(Res.string.tidy_up),
+                    supporting = stringResource(Res.string.tidy_up_supporting),
+                    icon = Res.drawable.ic_broom,
+                    shape = OrbitShape.Cookie,
+                    onClick = viewModel::openTidyUp,
+                ),
             ),
+            Modifier.fillMaxWidth(),
         )
         if (members.members.isNotEmpty()) {
             OrbitSectionHeader(
@@ -173,8 +186,8 @@ fun SpaceSettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 count = members.members.size.toString(),
             )
-            OrbitGroup(members.byRole.flatMap { it.members }, key = { it.id }, modifier = Modifier.fillMaxWidth()) {
-                MemberRow(it, onOpenMember, fairness.share(it.id)?.takeIf { fairness.hasPoints })
+            OrbitGroup(members.sortedByRole, key = { it.id }, modifier = Modifier.fillMaxWidth()) {
+                MemberRow(it, onOpenMember, fairness.share(it.id))
             }
         }
         if (noOtherMembers) {
@@ -195,22 +208,27 @@ fun SpaceSettingsScreen(
             fairnessViewModel.retry()
             membersViewModel.retry()
         }
-        if (state.role != null) MemberPermissions(state, viewModel)
-        if (state.role != null) NotificationsSection(notificationsViewModel)
-        SpaceActions(
-            listOfNotNull(
-                SpaceAction(
-                    title = stringResource(if (state.deletes) Res.string.space_settings_delete else Res.string.space_settings_leave),
-                    supporting = stringResource(
-                        if (state.deletes) Res.string.space_settings_delete_body else Res.string.space_settings_leave_body,
+        if (state.role != null) {
+            MemberPermissions(state, viewModel)
+            NotificationsSection(notificationsViewModel)
+            OrbitActionGroup(
+                listOf(
+                    OrbitAction(
+                        title = stringResource(
+                            if (state.deletes) Res.string.space_settings_delete else Res.string.space_settings_leave,
+                        ),
+                        supporting = stringResource(
+                            if (state.deletes) Res.string.space_settings_delete_body else Res.string.space_settings_leave_body,
+                        ),
+                        icon = if (state.deletes) Res.drawable.ic_delete else Res.drawable.ic_logout,
+                        shape = OrbitShape.Burst,
+                        onClick = viewModel::confirmExit,
+                        danger = true,
                     ),
-                    icon = if (state.deletes) Res.drawable.ic_delete else Res.drawable.ic_logout,
-                    shape = OrbitShape.Burst,
-                    onClick = viewModel::confirmExit,
-                    danger = true,
-                ).takeIf { state.role != null },
-            ),
-        )
+                ),
+                Modifier.fillMaxWidth(),
+            )
+        }
     }
     if (state.renaming) RenameSheet(state, viewModel)
     if (state.pickingCurrency) {
@@ -229,6 +247,7 @@ fun SpaceSettingsScreen(
             error = if (state.currencyFailed) stringResource(Res.string.currency_failed) else null,
         )
     }
+    if (state.tidyUpOpen) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
     if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit) ExitDialog(state, viewModel)
 }
@@ -249,33 +268,6 @@ private fun MemberPermissions(state: SpaceSettingsUiState, viewModel: SpaceSetti
     }
     Text(stringResource(Res.string.permissions_note), style = MaterialTheme.typography.bodySmall)
     if (state.permissionsFailed) OrbitErrorText(stringResource(Res.string.permissions_failed))
-}
-
-/** One thing the user can do with the space. */
-private class SpaceAction(
-    val title: String,
-    val supporting: String,
-    val icon: DrawableResource,
-    val shape: OrbitShape,
-    val onClick: () -> Unit,
-    val danger: Boolean = false,
-)
-
-/** A group of what the user can do with the space; nothing when none of it is theirs to do. */
-@Composable
-private fun SpaceActions(actions: List<SpaceAction>) {
-    if (actions.isEmpty()) return
-    OrbitGroup(actions, key = { it.title }, modifier = Modifier.fillMaxWidth()) { action ->
-        OrbitActionRow(
-            title = action.title,
-            supporting = action.supporting,
-            icon = action.icon,
-            shape = action.shape,
-            danger = action.danger,
-            onClick = action.onClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }
 
 /** Renames the space, as the account renames the user. A failure shows under the field. */

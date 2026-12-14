@@ -160,8 +160,6 @@
     <string name="space_items_empty_body">El que afegeixis apareixerà aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Afegeix a la llista</string>
-    <string name="space_expenses_empty_title">Encara no hi ha despeses</string>
-    <string name="space_expenses_empty_body">El que comparteixi l&apos;espai apareixerà aquí.</string>
     <string name="space_agenda_empty_title">No hi ha res programat aquesta setmana</string>
     <string name="space_assistant">Planifica amb l&apos;assistent</string>
     <string name="space_agenda_empty_body">Els elements amb data apareixeran aquí, dia a dia.</string>
@@ -181,7 +179,6 @@
     <string name="role_owner">Propietari</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Membre</string>
-    <string name="members_admins">Administradors</string>
     <string name="members_members">Membres</string>
     <string name="spaces_empty">Encara no hi ha espais</string>
     <string name="spaces_loading">S&apos;estan carregant els teus espais…</string>
@@ -331,6 +328,7 @@
     <string name="notification_permission_not_now">Ara no</string>
     <string name="notification_item_completed">%1$s ha completat %2$s</string>
     <string name="notification_item_assigned">%1$s t’ha assignat %2$s</string>
+    <string name="notification_item_declined">%1$s ha rebutjat %2$s</string>
     <string name="notification_item_turn">És el teu torn: %1$s</string>
     <!-- Dictation -->
     <string name="dictation_start">Dictar</string>
@@ -387,6 +385,16 @@
         <item quantity="one">Esborrar %1$d element</item>
         <item quantity="other">Esborrar %1$d elements</item>
     </plurals>
+    <!-- Tidy up -->
+    <string name="tidy_up">Endreçar l'espai</string>
+    <string name="tidy_up_supporting">Troba el que potser l'espai ja no necessita</string>
+    <string name="tidy_up_body">Aquests elements semblen oblidats o repetits. Desmarca els que vulguis conservar.</string>
+    <string name="tidy_up_loading">Revisant l'espai…</string>
+    <string name="tidy_up_empty">Res per endreçar: cap dels elements que pots esborrar sembla oblidat o repetit.</string>
+    <string name="tidy_up_load_failed">No s'ha pogut llegir l'espai. Comprova la connexió i torna-ho a provar.</string>
+    <string name="tidy_up_overdue">Era per al %1$s</string>
+    <string name="tidy_up_duplicate">Igual que un altre element</string>
+    <string name="tidy_up_unused">Sense fer servir les últimes %1$d setmanes</string>
     <!-- AI consent -->
     <string name="ai_consent_title">Abans que comenci l&apos;assistent</string>
     <string name="ai_consent_body">Per suggerir un pla, Orbit envia les teves respostes, els títols dels elements de l&apos;espai i els noms dels seus membres a un proveïdor d&apos;IA (Google Gemini).</string>
@@ -401,12 +409,10 @@
     <string name="transfer_body">%1$s passa a ser propietari: podrà eliminar l&apos;espai i gestionar tothom. Tu passes a ser administrador.</string>
     <string name="transfer_acknowledge">Entenc que només %1$s me l&apos;hi pot tornar</string>
     <string name="transfer_confirm">Passa-l&apos;hi</string>
-    <string name="transfer_cancel">Cancel·la</string>
     <string name="member_remove">Treu %1$s</string>
     <string name="member_remove_title">Vols treure %1$s?</string>
     <string name="member_remove_body">%1$s perdr&#224; l&apos;acc&#233;s a %2$s. El que hi ha afegit es queda a l&apos;espai.</string>
     <string name="member_remove_confirm">Treu-lo</string>
-    <string name="member_remove_cancel">Cancel&#183;la</string>
     <string name="member_remove_failed">No s&apos;ha pogut treure. Torna-ho a provar.</string>
     <string name="member_empty_title">Encara no hi ha res</string>
     <string name="member_empty_body">Aquí veuràs el que té i el que acaba.</string>
@@ -468,6 +474,13 @@
     <string name="assignment_move_up">Puja %1$s</string>
     <string name="assignment_move_down">Baixa %1$s</string>
     <string name="item_who_rotation">Torn de %1$s</string>
+    <string name="item_who_declined">%1$s · rebutjat per %2$s</string>
+    <string name="item_reply_given">%1$s t'ha donat aquest element</string>
+    <string name="item_reply_given_unknown">Algú t'ha donat aquest element</string>
+    <string name="item_reply_turn">És el teu torn</string>
+    <string name="item_reply_accept">Accepta</string>
+    <string name="item_reply_accepted">Has acceptat aquest element</string>
+    <string name="item_reply_decline">Rebutja</string>
     <string name="item_when">Quan</string>
     <string name="item_reminder">Recordatori</string>
     <string name="item_checklist">Llista</string>
@@ -538,7 +551,6 @@
     <string name="expenses_filter_all_kinds">Tots els tipus</string>
     <string name="expenses_filter_member">Membre</string>
     <string name="expenses_filters_empty">Cap moviment coincideix amb el mes i els filtres triats.</string>
-    <string name="expenses_filter_empty">Encara no hi ha res d&apos;aquest tipus.</string>
     <string name="expenses_receives">Recupera</string>
     <string name="expenses_pays">Deu</string>
     <string name="expenses_even">Al dia</string>
@@ -599,6 +611,11 @@
     <string name="expense_receipt_line_who">Qui ho va tenir</string>
     <string name="expense_receipt_line_remove">Treu la línia</string>
     <string name="expense_receipt_line_done">Fet</string>
+    <!-- Tick the list entries a receipt bought (#100) -->
+    <string name="expense_bought_title">Marca el que has comprat</string>
+    <string name="expense_bought_body">Aquestes entrades de les teves llistes semblen ser al tiquet. Deixa fora el que no s’ha comprat.</string>
+    <string name="expense_bought_confirm">Marca com a comprat</string>
+    <string name="expense_bought_failed">No s’han pogut marcar algunes. Torna-ho a provar, o tanca per deixar-les.</string>
     <!-- Checklist to expense (#60) -->
     <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->
@@ -666,8 +683,8 @@
     <string name="notifications_title">Notificacions</string>
     <string name="notifications_changes">Elements completats</string>
     <string name="notifications_changes_body">Quan algú completa un element que has creat o comparteixes</string>
-    <string name="notifications_assignments">Assignats a mi</string>
-    <string name="notifications_assignments_body">Quan t’assignen un element o és el teu torn</string>
+    <string name="notifications_assignments">Assignacions</string>
+    <string name="notifications_assignments_body">Quan t’assignen un element, és el teu torn o algú rebutja un element que li has donat</string>
     <string name="notifications_note">Només per a aquest espai. Els teus propis recordatoris sempre continuen actius.</string>
     <string name="notifications_failed">No s’ha pogut desar el canvi. Torna-ho a provar.</string>
     <string name="notifications_load_failed">No s’han pogut carregar els teus ajustos de notificacions.</string>
@@ -687,7 +704,6 @@
     <string name="export_shared">S’ha obert la compartició del sistema. Tria on vols desar o enviar el fitxer JSON.</string>
     <string name="items_filter_person">Persona</string>
     <string name="items_filter_kind">Tipus</string>
-    <string name="items_filter_choose_person">Tria una persona</string>
     <string name="items_filter_all_kinds">Tots els tipus</string>
     <string name="items_filter_member">Membre</string>
     <string name="filter_chores">Tasques de la llar</string>
@@ -710,4 +726,11 @@
     <string name="tip_settlement_body">Paga a l’altra persona fora d’Orbit. Si deus diners, fes servir Marca com a pagat després de pagar per actualitzar els saldos.</string>
     <string name="tip_dismiss">Entesos</string>
     <string name="tip_dismiss_failed">No s’ha pogut desar aquesta preferència. Torna-ho a provar.</string>
+    <!-- Advisory plan checks (#86). -->
+    <string name="sanity_duplicate">Cal revisar: un altre element té el mateix títol i la mateixa planificació.</string>
+    <string name="sanity_reminder_after_date">Cal revisar: aquest avís previ cau després de la data límit.</string>
+    <string name="sanity_nobody_available">Cal revisar: tots els membres actuals d’aquesta rotació són absents en la data límit.</string>
+    <string name="sanity_overloaded">Cal revisar: %1$s té molt més esforç previst la setmana que comença el %2$s.</string>
+    <string name="sanity_loading">Comprovant el pla amb l’espai… Pots confirmar igualment.</string>
+    <string name="sanity_failed">Algunes comprovacions del pla no estan disponibles. Torna-ho a provar; pots confirmar igualment.</string>
 </resources>

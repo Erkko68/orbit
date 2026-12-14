@@ -12,6 +12,7 @@ import com.orbit.app.data.mapper.ReminderDocument
 import com.orbit.app.data.mapper.STATUS_OPEN
 import com.orbit.app.data.mapper.ScheduleDocument
 import com.orbit.app.data.mapper.AssignmentDocument
+import com.orbit.app.data.mapper.asGivenBy
 import com.orbit.app.data.mapper.assignmentOf
 import com.orbit.app.data.mapper.moduleKey
 import com.orbit.app.domain.model.ActivityAction
@@ -116,7 +117,7 @@ internal fun recreatedItem(spaceId: String, userId: String, removed: Map<String,
     status = STATUS_OPEN,
     createdBy = userId,
     createdAt = Timestamp.ServerTimestamp,
-    modules = removed.read(MODULES, ModulesDocument.serializer()) ?: ModulesDocument(),
+    modules = (removed.read(MODULES, ModulesDocument.serializer()) ?: ModulesDocument()).asGivenBy(userId),
 )
 
 /** The expense a delete took away, made again by [userId], who becomes its creator as the rules require. */

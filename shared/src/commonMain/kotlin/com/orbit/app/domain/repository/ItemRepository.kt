@@ -30,8 +30,8 @@ interface ItemRepository {
     suspend fun delete(spaceId: String, itemId: String)
 
     /**
-     * Deletes [itemIds], the assistant's removal proposal as the user confirmed it (#89), in one batch: all of them or
-     * none. Each goes in the history as the assistant's, under one plan id.
+     * Deletes [itemIds], a removal proposal (the assistant's, #89, or Tidy up's, #96) as the user confirmed it, in one
+     * batch: all of them or none. Each goes in the history as the assistant's, under one plan id.
      */
     suspend fun deleteProposed(spaceId: String, itemIds: List<String>)
 
@@ -44,6 +44,15 @@ interface ItemRepository {
     suspend fun setModule(spaceId: String, itemId: String, module: Module)
 
     suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType)
+
+    /** The signed-in assignee accepts an item someone else gave them (ADR 0026). */
+    suspend fun acceptAssignment(spaceId: String, itemId: String)
+
+    /**
+     * The signed-in assignee refuses an item (ADR 0026). A `member` assignment loses them and records the refusal; a
+     * rotation passes its turn to the next member who is not away. Whoever assigned it is told.
+     */
+    suspend fun declineAssignment(spaceId: String, itemId: String)
 
     suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean)
 

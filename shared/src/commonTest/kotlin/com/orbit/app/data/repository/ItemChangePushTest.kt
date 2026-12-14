@@ -118,6 +118,26 @@ class ItemChangePushTest {
     }
 
     @Test
+    fun sendsWhoAssignedTheItemWhenItsAssigneeDeclines() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        push().send("space1", ItemPushChange("item1", declinedTo = "ben"))
+        val data =
+            Json.parseToJsonElement((requests.single().body as TextContent).text).jsonObject.getValue("data").jsonObject
+        assertEquals("changed", data.getValue("event").jsonPrimitive.content)
+        assertEquals("ben", data.getValue("declinedTo").jsonPrimitive.content)
+        assertNotNull(data["changeId"])
+    }
+
+    @Test
+    fun sendsNoDeclinedToUnlessSomeoneDeclined() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        push().send("space1", ItemPushChange("item1"))
+        val data =
+            Json.parseToJsonElement((requests.single().body as TextContent).text).jsonObject.getValue("data").jsonObject
+        assertEquals(null, data["declinedTo"])
+    }
+
+    @Test
     fun waitsForTheCommitThenPushesEachItemOnlyOnce() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val confirmed = CompletableDeferred<Unit>()

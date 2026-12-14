@@ -35,6 +35,7 @@ fun OrbitTaskRow(
     enabled: Boolean = true,
     overdue: Boolean = false,
     labelMaxLines: Int = 1,
+    warnings: List<String> = emptyList(),
 ) {
     val scheme = MaterialTheme.colorScheme
     OrbitGroupRow(modifier, onClick = onClick, done = checked) {
@@ -65,6 +66,7 @@ fun OrbitTaskRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            warnings.forEach { OrbitWarningText(it) }
         }
         if (faces.isNotEmpty()) OrbitFaceStack(faces)
     }

@@ -6,7 +6,7 @@ Orbit follows the look of Material 3 Expressive through its own tokens and wrapp
 
 | File | Defines |
 |---|---|
-| `theme/Color.kt` | The palette, the light and dark schemes, `OrbitTheme.colors` (success, warning, info, `spaceAccents`, `credit`, `debit`) and `OrbitTheme.accent`, what the accent paints. Three tonal palettes, a neutral, the brand blue and a coral, named by tone ([ADR 0012](../adr/0012-three-colours-and-a-flat-page.md)). The only file with color values. |
+| `theme/Color.kt` | The palette, the light and dark schemes, `OrbitTheme.colors` (`spaceAccents`, `credit`, `debit`) and `OrbitTheme.accent`, what the accent paints. Three tonal palettes, a neutral, the brand blue and a coral, named by tone ([ADR 0012](../adr/0012-three-colours-and-a-flat-page.md)). The only file with color values. |
 | `theme/Type.kt` | Type roles in Jost, headlines bold and titles and labels semibold, and `OrbitTheme.data` in Martian Mono for amounts, times and dates. |
 | `theme/Shape.kt` | Cards `large`, controls `medium`, what is loud `extraLarge`. |
 | `theme/OrbitShape.kt` | The expressive shapes (cookie, clover, squircle…) and the morph between them. |
@@ -54,7 +54,7 @@ All in `core/designsystem/component/`, each with a UI test in `commonTest`. Befo
 | `OrbitAmountField` | An amount typed at the end of a row, such as one person's share: right-aligned in Martian Mono |
 | `OrbitTransferRow` | A payment to settle: the two faces, the sentence ("You owe Ana") over its amount, and, when the user is the one who pays, a small teal pill with an icon ("Pay") that asks to record it |
 | `OrbitActionRow` | A row that does something: an icon on a shape, a title over its value, faces or another `trailing`, and an arrow |
-| `OrbitNoteField` | Text of several lines typed where it is read |
+| `OrbitActionGroup` | What the user can do with something, such as a space or their account: a group of `OrbitActionRow`s |
 | `OrbitDetailsField` | The long text of something, on a panel as tall as its text |
 | `OrbitDatePicker` | A calendar on a page of an `OrbitSheet`, with the button that confirms the day. The schedule of an item and the date of an expense use it |
 | `OrbitTimeWheel` | A length of time on two small wheels, 0 to 99 hours and minutes. Scroll one, or tap a number to type it. What is picked is `UiState`. It fits at the end of an `OrbitGroupRow` |
@@ -85,7 +85,7 @@ Buttons and text fields are 56 dp tall (`ControlHeight`) and take the full width
 | Component | Use it for |
 |---|---|
 | `OrbitButton` | The one primary action |
-| `OrbitTonalButton` | A secondary action on a blue container, a sign-in provider; shared rows can supply a shape and a compact label/padding variant while retaining the control height and theme colours |
+| `OrbitTonalButton` | A secondary action on a blue container, a sign-in provider |
 | `OrbitTextButton` | A tertiary text action |
 | `OrbitAddButton` | The one way to add something, floating in the same place on every screen: a pill that says what it adds, and optionally a small tonal button above it for a second way in (Quick add, a receipt). Never a menu |
 | `OrbitSegmentedButtons` | The views of one list in a switch, one selected: Month \| List, Mine \| All, Expenses \| Balances. Labels wrap at large text sizes rather than being cut |

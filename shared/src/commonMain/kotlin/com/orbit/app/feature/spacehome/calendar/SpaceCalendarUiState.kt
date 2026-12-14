@@ -1,5 +1,7 @@
 package com.orbit.app.feature.spacehome.calendar
 
+import com.orbit.app.core.firstOfMonth
+import com.orbit.app.core.today
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import com.orbit.app.feature.spacehome.items.SpaceItem
 import kotlinx.datetime.LocalDate
@@ -18,8 +20,8 @@ data class SpaceCalendarUiState(
     val loadFailed: Boolean = false,
     val today: LocalDate? = null,
     /** The first day of the month shown. */
-    val month: LocalDate? = null,
-    val selected: LocalDate? = null,
+    val month: LocalDate = today().firstOfMonth(),
+    val selected: LocalDate = today(),
     /** The days of [month] that have open items. */
     val marked: Set<LocalDate> = emptySet(),
     /** The open items on [selected]. */
@@ -34,8 +36,7 @@ data class SpaceCalendarUiState(
 
     /** The month and the day shown are not today's: the month offers the way back. */
     val showToday: Boolean
-        get() = today != null && month != null &&
-                (selected != today || month.year != today.year || month.month != today.month)
+        get() = today != null && (selected != today || month.year != today.year || month.month != today.month)
 }
 
 data class CalendarDay(val date: LocalDate, val items: List<CalendarOccurrence>)

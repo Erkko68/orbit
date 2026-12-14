@@ -176,6 +176,19 @@ class SpaceHomeViewModelTest {
     }
 
     @Test
+    fun tidyUpTakesThePlaceOfQuickAdd() = runTest {
+        val viewModel = collected(SpaceHomeViewModel("space-1", spaces, items, lastSpace, auth, connectivity, receipts))
+        viewModel.openQuickAdd()
+
+        viewModel.openTidyUp()
+        assertTrue(viewModel.uiState.value.tidyUpOpen)
+        assertFalse(viewModel.uiState.value.quickAddOpen)
+
+        viewModel.closeTidyUp()
+        assertFalse(viewModel.uiState.value.tidyUpOpen)
+    }
+
+    @Test
     fun quickAddOpensAndCloses() = runTest {
         val viewModel = collected(SpaceHomeViewModel("space-1", spaces, items, lastSpace, auth, connectivity, receipts))
         assertFalse(viewModel.uiState.value.quickAddOpen)

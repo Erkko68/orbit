@@ -26,6 +26,7 @@ import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
+import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.component.orbitGroup
 import com.orbit.app.core.designsystem.component.orbitItem
 import com.orbit.app.core.designsystem.theme.OrbitShape
@@ -75,6 +76,7 @@ import orbit.shared.generated.resources.item_reminder
 import orbit.shared.generated.resources.item_reopen
 import orbit.shared.generated.resources.item_when
 import orbit.shared.generated.resources.item_who
+import orbit.shared.generated.resources.item_who_declined
 import orbit.shared.generated.resources.item_who_empty
 import orbit.shared.generated.resources.item_who_rotation
 import orbit.shared.generated.resources.list_add_entry
@@ -254,49 +256,84 @@ private fun LazyListScope.itemBody(
             )
         }
 
-        else -> {
-            if (state.failed) {
-                item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
-            }
-            if (state.costInvalid) {
-                item(key = "cost-invalid") { OrbitErrorText(stringResource(Res.string.cost_invalid)) }
-            }
-            val rows = ItemRow.entries.filter {
-                (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
-            }
-            orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
-            if (state.costShown && state.cost != null && itemId.isNotEmpty()) {
-                item(key = "cost-tip") {
-                    ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
-                }
-            }
-            gap("description")
-            item(key = "description") {
-                OrbitDetailsField(
-                    value = state.shownDescription,
-                    onValueChange = viewModel::onDescriptionChange,
-                    placeholder = stringResource(Res.string.item_description),
-                    onDone = viewModel::saveDrafts,
-                    modifier = orbitItem(Modifier.fillMaxWidth()),
-                    enabled = state.canEdit,
-                )
-            }
-            checklist(state, viewModel)
-            if (state.canAddExpense) {
-                gap("add-expense")
-                item(key = "add-expense") {
-                    OrbitTonalButton(
-                        text = stringResource(Res.string.checklist_add_expense),
-                        onClick = onAddExpense,
-                        modifier = orbitItem(Modifier.fillMaxWidth()),
-                    )
-                }
-            }
-            if (itemId.isNotEmpty()) {
-                item(key = "history") { ItemHistory(spaceId, itemId, orbitItem(Modifier.fillMaxWidth())) }
-            }
+        else -> itemForm(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense)
+    }
+}
+
+/** The form of a written or new item, once there is one to show. */
+private fun LazyListScope.itemForm(
+    state: ItemUiState,
+    viewModel: ItemViewModel,
+    spaceId: String,
+    itemId: String,
+    onOpenCost: (String) -> Unit,
+    onAddExpense: () -> Unit,
+) {
+    if (state.failed) {
+        item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
+    }
+    if (state.costInvalid) {
+        item(key = "cost-invalid") { OrbitErrorText(stringResource(Res.string.cost_invalid)) }
+    }
+    if (state.showsReply) {
+        item(key = "reply") { ItemReplyCard(state, viewModel, orbitItem(Modifier.fillMaxWidth())) }
+    }
+    val rows = ItemRow.entries.filter {
+        (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
+    }
+    orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
+    state.planningWarnings.forEachIndexed { index, warning ->
+        item(key = "planning-warning-$index") {
+            OrbitWarningText(warning.label(state.memberNames), orbitItem(Modifier.fillMaxWidth()))
         }
     }
+    if (state.costShown && state.cost != null && !state.isNew) {
+        item(key = "cost-tip") {
+            ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
+        }
+    }
+    gap("description")
+    item(key = "description") {
+        OrbitDetailsField(
+            value = state.shownDescription,
+            onValueChange = viewModel::onDescriptionChange,
+            placeholder = stringResource(Res.string.item_description),
+            onDone = viewModel::saveDrafts,
+            modifier = orbitItem(Modifier.fillMaxWidth()),
+            enabled = state.canEdit,
+        )
+    }
+    checklist(state, viewModel)
+    if (state.canAddExpense) {
+        gap("add-expense")
+        item(key = "add-expense") {
+            OrbitTonalButton(
+                text = stringResource(Res.string.checklist_add_expense),
+                onClick = onAddExpense,
+                modifier = orbitItem(Modifier.fillMaxWidth()),
+            )
+        }
+    }
+    if (!state.isNew) {
+        item(key = "history") { ItemHistory(spaceId, itemId, orbitItem(Modifier.fillMaxWidth())) }
+    }
+}
+
+/** Who has the item, and who declined it while it has no one by name (ADR 0026). */
+@Composable
+private fun whoSupporting(state: ItemUiState): String {
+    val who = when {
+        state.isAnyones -> stringResource(Res.string.module_assignment_anyone)
+        state.rotation != null -> stringResource(
+            Res.string.item_who_rotation,
+            state.assigneeFaces.joinToString { it.name },
+        )
+
+        state.assigneeFaces.isEmpty() -> stringResource(Res.string.item_who_empty)
+        else -> state.assigneeFaces.joinToString { it.name }
+    }
+    val declined = state.declinedNames
+    return if (declined.isEmpty()) who else stringResource(Res.string.item_who_declined, who, declined.joinToString())
 }
 
 /** The gap between the sections of the form, which a lazy list does not space by itself. */
@@ -309,16 +346,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
     when (row) {
         ItemRow.WHO -> OrbitActionRow(
             title = stringResource(Res.string.item_who),
-            supporting = when {
-                state.isAnyones -> stringResource(Res.string.module_assignment_anyone)
-                state.rotation != null -> stringResource(
-                    Res.string.item_who_rotation,
-                    state.assigneeFaces.joinToString { it.name },
-                )
-
-                state.assigneeFaces.isEmpty() -> stringResource(Res.string.item_who_empty)
-                else -> state.assigneeFaces.joinToString { it.name }
-            },
+            supporting = whoSupporting(state),
             icon = Res.drawable.ic_group,
             onClick = if (state.canEdit) viewModel::openMemberPicker else null,
             modifier = modifier,
@@ -348,7 +376,8 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
         // Planned on the expense screen (#300). A new item's goes there and back with it, written on Create.
         ItemRow.COST -> OrbitActionRow(
             title = stringResource(Res.string.item_cost),
-            supporting = state.cost?.let { formatMoney(it.total, state.currency) } ?: stringResource(Res.string.item_add_cost),
+            supporting = state.cost?.let { formatMoney(it.total, state.currency) }
+                ?: stringResource(Res.string.item_add_cost),
             icon = Res.drawable.ic_wallet,
             onClick = if (state.canPlanCost) ({ onOpenCost(state.draftCost) }) else null,
             modifier = modifier,

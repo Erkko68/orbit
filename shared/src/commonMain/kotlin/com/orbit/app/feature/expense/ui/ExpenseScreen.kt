@@ -114,10 +114,11 @@ fun ExpenseScreen(
             else -> ExpenseFields(state, viewModel, onOpenItem)
         }
     }
-    if (state.choosingReceipt) ReceiptSheet(picker(), viewModel)
+    if (state.receiptDraft.choosing) ReceiptSheet(picker(), viewModel)
     ReceiptLineSheet(state, viewModel)
+    BoughtSheet(state, viewModel)
     if (state.pickingPayer) PayerSheet(state, viewModel)
-    if (state.pickingSplit) SplitSheet(state, viewModel)
+    if (state.sharesDraft.picking) SplitSheet(state, viewModel)
     if (state.pickingDate) {
         OrbitSheet(
             title = stringResource(Res.string.schedule_pick_date),
@@ -173,7 +174,7 @@ private fun ExpenseHeader(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             null
         },
         detail = if (state.planning) stringResource(Res.string.cost_hint) else null,
-        onTitleChange = viewModel::onTitleChange.takeUnless { state.planning },
+        onTitleChange = viewModel::onTitleChange.takeUnless { state.planning || !state.canWrite },
         titleDescription = stringResource(Res.string.expense_title),
         titlePlaceholder = stringResource(Res.string.expense_title_placeholder),
         focusTitle = !state.editing && !state.planning && !state.focusAmount,
@@ -203,7 +204,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         label = stringResource(Res.string.expense_amount),
         placeholder = state.amountPlaceholder,
         modifier = Modifier.fillMaxWidth(),
-        enabled = !state.submitting,
+        enabled = state.editable,
         isError = state.amountInvalid,
         errorText = stringResource(Res.string.expense_amount_invalid),
         prefix = state.currencyPrefix,
@@ -218,7 +219,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
                 title = stringResource(Res.string.expense_paid_by),
                 supporting = state.payer?.name,
                 icon = Res.drawable.ic_wallet,
-                onClick = viewModel::openPayerPicker,
+                onClick = viewModel::openPayerPicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 trailing = state.payer?.let { payer -> { OrbitFaceStack(listOf(payer.face())) } },
             )
@@ -227,22 +228,22 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
                 title = stringResource(Res.string.expense_date),
                 supporting = state.date?.let { formatDate(it, Locale.current.toLanguageTag()) },
                 icon = Res.drawable.ic_event,
-                onClick = viewModel::openDatePicker,
+                onClick = viewModel::openDatePicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Sunny,
             )
 
             ExpenseRow.SPLIT -> OrbitActionRow(
                 title = stringResource(Res.string.expense_split_mode),
-                supporting = stringResource(state.mode.label),
+                supporting = stringResource(state.sharesDraft.mode.label),
                 icon = Res.drawable.ic_tune,
-                onClick = viewModel::openSplitPicker,
+                onClick = viewModel::openSplitPicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Clover,
             )
         }
     }
-    if (state.splitsByPerson) SplitSection(state, viewModel)
+    if (state.sharesDraft.byPerson) SplitSection(state, viewModel)
     if (state.failed && !state.deleteOpen) OrbitErrorText(stringResource(Res.string.expense_write_failed))
 }
 
@@ -261,7 +262,7 @@ private fun SplitSection(state: ExpenseUiState, viewModel: ExpenseViewModel) {
         modifier = Modifier.fillMaxWidth(),
         titleStyle = MaterialTheme.typography.titleLarge,
     )
-    if (state.conversionFailed) OrbitErrorText(stringResource(Res.string.expense_conversion_failed))
+    if (state.sharesDraft.conversionFailed) OrbitErrorText(stringResource(Res.string.expense_conversion_failed))
     SplitErrors(state)
     OrbitGroup(state.people, key = { it.id }, Modifier.fillMaxWidth()) { person ->
         SplitRow(person, state, viewModel)
@@ -293,10 +294,11 @@ private val ExpenseSplit.hint
  */
 @Composable
 private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: ExpenseViewModel) {
-    val selected = person.id in state.selected
-    val typed = selected && state.sharesTyped
+    val shares = state.sharesDraft
+    val selected = person.id in shares.selected
+    val typed = selected && shares.typed
     val toggle = { viewModel.toggleMember(person.id) }
-    OrbitGroupRow(Modifier.fillMaxWidth(), onClick = if (state.submitting) null else toggle) {
+    OrbitGroupRow(Modifier.fillMaxWidth(), onClick = if (state.editable) toggle else null) {
         val face = person.face()
         OrbitAvatar(
             face.initials,
@@ -313,7 +315,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (typed && state.mode != ExpenseSplit.EXACT) {
+            if (typed && shares.mode != ExpenseSplit.EXACT) {
                 Text(
                     text = if (state.split == null) {
                         stringResource(Res.string.expense_share_unavailable)
@@ -326,10 +328,10 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
             }
         }
         if (typed) {
-            val weight = state.mode == ExpenseSplit.WEIGHTS
-            val automatic = state.custom && person.id in state.automatic
+            val weight = shares.mode == ExpenseSplit.WEIGHTS
+            val automatic = shares.custom && person.id in shares.automatic
             OrbitAmountField(
-                value = state.shareInputs[person.id].orEmpty(),
+                value = shares.inputs[person.id].orEmpty(),
                 onValueChange = { viewModel.onShareChange(person.id, it) },
                 description = stringResource(
                     when {
@@ -346,15 +348,15 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                     weight -> "0"
                     else -> moneyInput(0, state.locale)
                 },
-                enabled = !state.submitting,
+                enabled = state.editable,
                 isError = person.id in state.invalidShareIds,
-                prefix = state.currencyPrefix.takeIf { state.mode == ExpenseSplit.EXACT },
-                suffix = when (state.mode) {
+                prefix = state.currencyPrefix.takeIf { shares.mode == ExpenseSplit.EXACT },
+                suffix = when (shares.mode) {
                     ExpenseSplit.EXACT -> state.currencySuffix
                     ExpenseSplit.PERCENTAGES -> stringResource(Res.string.expense_percent_sign)
                     else -> null
                 },
-                onReset = if (state.custom && !automatic) ({ viewModel.makeAutomatic(person.id) }) else null,
+                onReset = if (shares.custom && !automatic && state.editable) ({ viewModel.makeAutomatic(person.id) }) else null,
                 resetDescription = stringResource(Res.string.expense_make_automatic_person, person.name),
             )
         } else {
@@ -365,21 +367,22 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                 softWrap = false,
             )
         }
-        OrbitCheck(selected, { toggle() }, person.name, enabled = !state.submitting, compact = true)
+        OrbitCheck(selected, { toggle() }, person.name, enabled = state.editable, compact = true)
     }
 }
 
 /** What is wrong with typed shares: one missing or invalid, or how far they are from the total or from 100 %. */
 @Composable
 private fun SplitErrors(state: ExpenseUiState) {
-    if (state.mode == ExpenseSplit.EQUAL || state.selected.isEmpty()) return
+    val shares = state.sharesDraft
+    if (shares.mode == ExpenseSplit.EQUAL || shares.selected.isEmpty()) return
     val progress = state.splitProgress
-    if (state.cents == null || state.invalidShareIds.isNotEmpty() || progress == null && state.mode != ExpenseSplit.WEIGHTS) {
+    if (state.cents == null || state.invalidShareIds.isNotEmpty() || progress == null && shares.mode != ExpenseSplit.WEIGHTS) {
         OrbitErrorText(stringResource(Res.string.expense_exact_help))
         return
     }
     if (progress == null) return
-    val format: @Composable (Long) -> String = if (state.mode == ExpenseSplit.PERCENTAGES) {
+    val format: @Composable (Long) -> String = if (shares.mode == ExpenseSplit.PERCENTAGES) {
         { stringResource(Res.string.expense_percent, moneyInput(it, state.locale)) }
     } else {
         { formatMoney(it, state.currency) }
@@ -400,7 +403,7 @@ private fun SplitSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectSplit(mode) }) {
                 OrbitHeading(stringResource(mode.label), stringResource(mode.hint), Modifier.weight(1f))
                 OrbitCheck(
-                    mode == state.mode,
+                    mode == state.sharesDraft.mode,
                     { viewModel.selectSplit(mode) },
                     stringResource(mode.label),
                     compact = true

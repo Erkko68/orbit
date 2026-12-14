@@ -54,6 +54,9 @@ data class ItemModules(
         is Effort -> copy(effort = module)
     }
 
+    /** With [module], or without a module of [type] when it is null. */
+    fun set(type: ModuleType, module: Module?): ItemModules = if (module == null) without(type) else with(module)
+
     fun without(type: ModuleType): ItemModules = when (type) {
         ModuleType.SCHEDULE -> copy(schedule = null)
         ModuleType.RECURRENCE -> copy(recurrence = null)
