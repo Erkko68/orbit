@@ -107,7 +107,7 @@ fun OrbitNavHost(
                     onOpenAccount = { navController.navigate(AccountRoute) },
                     onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId = spaceId, itemId = itemId)) },
                     onNewItem = { day -> navController.navigate(ItemRoute(spaceId = spaceId, date = day?.toString().orEmpty())) },
-                    onOpenAssistant = { navController.navigate(InterviewRoute(spaceId)) },
+                    onOpenAssistant = { navController.navigate(InterviewRoute(spaceId)) { launchSingleTop = true } },
                     onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
                     onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
                     onNewExpense = { navController.navigate(ExpenseRoute(spaceId)) },
@@ -116,7 +116,8 @@ fun OrbitNavHost(
                         when (result) {
                             is QuickAddResult.One ->
                                 navController.navigate(ItemRoute(spaceId, proposalId = result.proposalId, quickAdd = true))
-                            QuickAddResult.Several -> navController.navigate(PlanReviewRoute(spaceId))
+                            QuickAddResult.Several ->
+                                navController.navigate(PlanReviewRoute(spaceId)) { launchSingleTop = true }
                         }
                     },
                 )

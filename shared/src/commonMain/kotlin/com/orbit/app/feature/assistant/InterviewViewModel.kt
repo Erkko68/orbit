@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PlanDraft
 import com.orbit.app.core.attempt
-import com.orbit.app.domain.model.AssistantError
-import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
@@ -17,8 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * The assistant's interview, as a chat: once the user consents, one question at a time, each answered with chips,
@@ -187,6 +183,7 @@ class InterviewViewModel(
         viewModelScope.launch {
             attempt("Asking the assistant") { assistant.nextStep(spaceId, answers) }.fold(
                 onSuccess = { step ->
+                    if (step is InterviewStep.PlanReady) plan.propose(step.plan)
                     state.update {
                         when (step) {
                             is InterviewStep.Ask -> it.copy(
@@ -194,10 +191,7 @@ class InterviewViewModel(
                                 question = step.question,
                                 loading = false,
                             )
-                            is InterviewStep.PlanReady -> {
-                                plan.propose(step.plan)
-                                it.copy(loading = false, planReady = true)
-                            }
+                            is InterviewStep.PlanReady -> it.copy(loading = false, planReady = true)
                             is InterviewStep.RemovalReady -> it.copy(
                                 loading = false,
                                 removal = step.removals.map { removal ->
@@ -208,11 +202,8 @@ class InterviewViewModel(
                     }
                 },
                 onFailure = { failure ->
-                    val refusal = failure as? AssistantException
-                    val resetsOn = refusal?.resetsAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.date
-                    state.update {
-                        it.copy(loading = false, error = refusal?.error ?: AssistantError.UNKNOWN, quotaResetsOn = resetsOn)
-                    }
+                    val (error, resetsOn) = failure.asAssistantFailure()
+                    state.update { it.copy(loading = false, error = error, quotaResetsOn = resetsOn) }
                 },
             )
         }
