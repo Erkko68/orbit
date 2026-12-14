@@ -1,34 +1,30 @@
 package com.orbit.app.feature.planreview.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.PlanDraft
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.domain.model.AdjustedProposal
-import com.orbit.app.domain.model.AssistantError
-import com.orbit.app.domain.model.AssistantException
-import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Member
-import com.orbit.app.domain.model.Reminder
-import com.orbit.app.domain.model.Schedule
-import com.orbit.app.domain.model.Space
+import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.PlanReview
+import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Schedule
+import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.SpaceProposal
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.feature.planreview.PlanReviewViewModel
@@ -37,17 +33,12 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
-import com.orbit.app.testing.ScriptedAssistantRepository
-import com.orbit.app.testing.startTestKoin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
-import kotlin.time.Duration.Companion.minutes
-import org.koin.core.context.stopKoin
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class PlanReviewScreenTest : ComposeTest() {
@@ -63,7 +54,7 @@ class PlanReviewScreenTest : ComposeTest() {
             )
         )
         val viewModel =
-            PlanReviewViewModel("space-1", draft(items = listOf(task)), plans, assistant, context, auth, items)
+            PlanReviewViewModel("space-1", draft(items = listOf(task)), plans, context, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
         onNodeWithText("To check: this reminder advance falls after the due date.").performScrollTo()
             .assertIsDisplayed()
@@ -76,7 +67,7 @@ class PlanReviewScreenTest : ComposeTest() {
     fun advisoryWarningsRemainOnTheirProposalsAndDoNotBlockContinue() = runComposeUiTest {
         val viewModel = PlanReviewViewModel(
             "space-1", draft(items = listOf(NewItem("Bins"), NewItem("Bins"))), plans,
-            assistant, spaces, auth, items
+            spaces, auth, items
         )
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
         onAllNodesWithText("To check: another item has the same title and schedule.").assertCountEquals(2)
@@ -89,27 +80,6 @@ class PlanReviewScreenTest : ComposeTest() {
     private val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
     private val items = InMemoryItemRepository(auth)
     private val plans = InMemoryPlanRepository(InMemorySpaceRepository(auth), items)
-    private val assistant = ScriptedAssistantRepository(
-        emptyList(),
-        adjustments = listOf(
-            listOf(
-                AdjustedProposal("proposal-0", NewItem("Bins")),
-                AdjustedProposal(null, NewItem("Dinner"))
-            )
-        ),
-        adjustFailures = mapOf(1 to AssistantException(AssistantError.QUOTA_EXCEEDED)),
-    )
-
-    // The request's microphone resolves its ViewModel.
-    @BeforeTest
-    fun setUp() {
-        startTestKoin(auth = auth, spaces = spaces, assistant = assistant)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        stopKoin()
-    }
 
     private fun draft(
         space: SpaceProposal? = null,
@@ -119,7 +89,7 @@ class PlanReviewScreenTest : ComposeTest() {
 
     @Test
     fun showsTheProposalsUnderTheSpaceWithTheCount() = runComposeUiTest {
-        val viewModel = PlanReviewViewModel("space-1", draft(), plans, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", draft(), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
 
         onNodeWithText("Flat 4B").assertIsDisplayed()
@@ -132,7 +102,7 @@ class PlanReviewScreenTest : ComposeTest() {
     @Test
     fun theCheckAcceptsAndAcceptAllAcceptsTheRest() = runComposeUiTest {
         val plan = draft()
-        val viewModel = PlanReviewViewModel("space-1", plan, plans, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", plan, plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
 
         onNodeWithContentDescription("Accept Bins").performClick()
@@ -147,7 +117,7 @@ class PlanReviewScreenTest : ComposeTest() {
     @Test
     fun aTapOpensTheProposal() = runComposeUiTest {
         var opened: String? = null
-        val viewModel = PlanReviewViewModel("space-1", draft(), plans, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", draft(), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, { opened = it }, {}, viewModel) } }
 
         onNodeWithText("Groceries").performClick()
@@ -158,7 +128,7 @@ class PlanReviewScreenTest : ComposeTest() {
     @Test
     fun aNewSpaceShowsItsProposedName() = runComposeUiTest {
         val viewModel =
-            PlanReviewViewModel("", draft(SpaceProposal("New flat", accent = 0)), plans, assistant, spaces, auth, items)
+            PlanReviewViewModel("", draft(SpaceProposal("New flat", accent = 0)), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("", {}, {}, {}, viewModel) } }
 
         onNodeWithText("New flat").assertIsDisplayed()
@@ -167,7 +137,7 @@ class PlanReviewScreenTest : ComposeTest() {
     @Test
     fun anEmptyPlanSaysThereIsNothingToReview() = runComposeUiTest {
         var backs = 0
-        val viewModel = PlanReviewViewModel("space-1", PlanDraft(), plans, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", PlanDraft(), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", { backs++ }, {}, {}, viewModel) } }
 
         onNodeWithText("Nothing to review").assertIsDisplayed()
@@ -181,7 +151,7 @@ class PlanReviewScreenTest : ComposeTest() {
     fun continueSumsUpAndConfirmSavesAndOpensTheSpace() = runComposeUiTest {
         var saved: String? = null
         runBlocking { auth.signIn("ana@orbit.app", "secret") }
-        val viewModel = PlanReviewViewModel("space-1", draft(), plans, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", draft(), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, { saved = it }, viewModel) } }
 
         onNodeWithText("Continue").assertIsNotEnabled()
@@ -198,7 +168,7 @@ class PlanReviewScreenTest : ComposeTest() {
     @Test
     fun aNewSpaceSaysItWillBeCreated() = runComposeUiTest {
         val viewModel =
-            PlanReviewViewModel("", draft(SpaceProposal("New flat", accent = 0)), plans, assistant, spaces, auth, items)
+            PlanReviewViewModel("", draft(SpaceProposal("New flat", accent = 0)), plans, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("", {}, {}, {}, viewModel) } }
 
         onNodeWithText("Accept all").performScrollTo().performClick()
@@ -213,7 +183,7 @@ class PlanReviewScreenTest : ComposeTest() {
         val failing = object : PlanRepository {
             override suspend fun confirm(spaceId: String, plan: PlanReview): String = error("Refused")
         }
-        val viewModel = PlanReviewViewModel("space-1", draft(), failing, assistant, spaces, auth, items)
+        val viewModel = PlanReviewViewModel("space-1", draft(), failing, spaces, auth, items)
         setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
 
         onNodeWithText("Accept all").performScrollTo().performClick()
@@ -221,27 +191,5 @@ class PlanReviewScreenTest : ComposeTest() {
         onNodeWithText("Confirm").performScrollTo().performClick()
 
         onNodeWithText("The plan could not be saved, so nothing was added. Try again.").assertIsDisplayed()
-    }
-
-    @Test
-    fun aRequestedChangeMarksTheProposalsAndARefusalLeavesEditingThem() = runComposeUiTest {
-        val viewModel = PlanReviewViewModel("space-1", draft(), plans, assistant, spaces, auth, items)
-        setContent { OrbitTheme { PlanReviewScreen("space-1", {}, {}, {}, viewModel) } }
-
-        onNodeWithText("Ask for a change").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Change the plan").performScrollTo().assertIsNotEnabled()
-        onNodeWithText("Ben does the bins, move the cleaning to Sunday…").performScrollTo()
-            .performTextInput("Add dinner")
-        onNodeWithText("Change the plan").performScrollTo().assertIsEnabled().performClick()
-
-        onNodeWithText("NEW").performScrollTo().assertIsDisplayed()
-        onNodeWithText("REMOVED").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Keep Groceries").performScrollTo().assertIsDisplayed()
-
-        onNodeWithText("Ben does the bins, move the cleaning to Sunday…").performScrollTo()
-            .performTextInput("And lunch")
-        onNodeWithText("Change the plan").performScrollTo().performClick()
-        onNodeWithText("You can still change the proposals one by one.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Change the plan").performScrollTo().assertIsNotEnabled()
     }
 }

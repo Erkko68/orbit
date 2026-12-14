@@ -1,13 +1,39 @@
 package com.orbit.app.feature.spacehome
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.domain.model.*
+import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Schedule
 import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
-import com.orbit.app.testing.*
+import com.orbit.app.testing.InMemoryAuthRepository
+import com.orbit.app.testing.InMemoryItemRepository
+import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.startTestKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.time.Clock
@@ -21,8 +47,14 @@ class ItemFiltersTabTest : ComposeTest() {
     @AfterTest
     fun stopDi() = stopKoin()
 
+    /** The list only composes what is on screen. */
+    private fun ComposeUiTest.scrollTo(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        return onNode(matcher)
+    }
+
     @Test
-    fun bothTabsFilterByMemberAndKindAndKeepIndependentSelections() = runComposeUiTest {
+    fun theListAndTheCalendarShareTheFilters() = runComposeUiTest {
         val auth = InMemoryAuthRepository()
         val spaces = InMemorySpaceRepository(auth)
         val items = InMemoryItemRepository(auth)
@@ -55,42 +87,28 @@ class ItemFiltersTabTest : ComposeTest() {
         }
         startTestKoin(auth, spaces, items)
         setContent { OrbitTheme { SpaceHomeScreen("space-1", {}, {}, {}, {}, {}, {}) } }
-        fun tab(name: String) = onNode(
-            hasText(name) and SemanticsMatcher.expectValue(
-                SemanticsProperties.Role,
-                androidx.compose.ui.semantics.Role.Tab
-            )
-        )
-        onNodeWithContentDescription("Filters").performScrollTo().performClick()
+        onNodeWithContentDescription("Filters").performClick()
         onNode(hasText("Bea") and hasAnyAncestor(isDialog())).performScrollTo().performClick()
         onNodeWithText("Chores").performScrollTo().performClick().assertIsSelected()
         onNodeWithText("Done").performScrollTo().performClick()
-        onNodeWithText("Bins").performScrollTo().assertIsDisplayed()
-        onAllNodesWithText("Shopping").assertCountEquals(0)
-        tab("Tasks").performClick()
-        onNode(hasText("All") and isSelectable()).performScrollTo().assertIsSelected()
-        onNodeWithText("Mine").performScrollTo().performClick().assertIsSelected()
-        onNodeWithContentDescription("Filters").performScrollTo().performClick()
-        onNodeWithText("Lists").performScrollTo().performClick()
-        onNodeWithText("Done").performScrollTo().performClick()
-        onNodeWithText("Shopping").performScrollTo().assertIsDisplayed()
-        onAllNodesWithText("Bins").assertCountEquals(0)
-        tab("Calendar").performClick()
-        onNodeWithContentDescription("Filters · 2").performScrollTo().performClick()
+        scrollTo(hasText("Bins")).assertIsDisplayed()
+        onNodeWithText("Shopping").assertDoesNotExist()
+
+        onNodeWithContentDescription("Show the calendar").performClick()
+        scrollTo(hasText("Bins")).assertIsDisplayed()
+        onNodeWithText("Shopping").assertDoesNotExist()
+        scrollTo(hasContentDescription("Filters · 2")).performClick()
         onNode(hasContentDescription("Bea") and isToggleable()).assertIsOn()
-        onNodeWithText("Chores").performScrollTo().assertIsSelected()
         onNodeWithText("Bills").performScrollTo().performClick()
         onNodeWithText("Done").performScrollTo().performClick()
-        onNodeWithText("Nothing on this day").performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Filters · 2").performScrollTo().performClick()
-        onNodeWithText("All").performScrollTo().performClick()
-        onNodeWithText("All kinds").performScrollTo().performClick()
+        scrollTo(hasText("Nothing on this day")).assertIsDisplayed()
+
+        scrollTo(hasContentDescription("Show the list")).performClick()
+        onNodeWithContentDescription("Filters · 2").performClick()
+        onNodeWithText("Mine").performScrollTo().performClick().assertIsSelected()
+        onNodeWithText("Lists").performScrollTo().performClick()
         onNodeWithText("Done").performScrollTo().performClick()
-        onNodeWithContentDescription("Filters").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Shopping").performScrollTo().assertIsDisplayed()
-        // Each tab keeps its own: Tasks still shows the user's lists.
-        tab("Tasks").performClick()
-        onNodeWithText("Mine").performScrollTo().assertIsSelected()
-        onNodeWithContentDescription("Filters · 1").performScrollTo().assertIsDisplayed()
+        scrollTo(hasText("Shopping")).assertIsDisplayed()
+        onNodeWithText("Bins").assertDoesNotExist()
     }
 }

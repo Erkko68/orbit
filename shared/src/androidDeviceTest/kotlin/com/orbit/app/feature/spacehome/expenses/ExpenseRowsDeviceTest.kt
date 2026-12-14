@@ -1,24 +1,20 @@
 package com.orbit.app.feature.spacehome.expenses
 
-import android.graphics.Bitmap
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
-import com.orbit.app.core.designsystem.component.*
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.ic_wallet
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -53,7 +49,6 @@ class ExpenseRowsDeviceTest {
                             "123,45 €",
                             Modifier.fillMaxWidth(),
                             action = "Paga",
-                            actionIcon = Res.drawable.ic_wallet,
                             actionDescription = "Segna come pagato",
                         )
                         OrbitSectionHeader("Registro", Modifier.fillMaxWidth())

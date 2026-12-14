@@ -2,23 +2,24 @@
 
 The [architecture overview](overview.md) says where code lives; this page says what each feature does and the rules behind it. The stored shape is in the [Firestore schema](../data/firestore-schema.md), who may do what in [Security rules and roles](../data/security-rules.md), and why in the [ADRs](../adr/README.md).
 
-## Tasks and Calendar
+## Tasks
 
-**Filters (#107).** Calendar and Tasks share a person filter and a kind filter. Filtering changes no stored data or permission.
+Tasks (`spacehome/items/`) is one destination with two views of the same open items: the list by day and the month ([ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)). `SpaceItemsViewModel` holds both, so one listener and one set of filters serve them. A row opens in place, one at a time, and completing from it offers an undo that reopens the item. A repeating item offers none: completing it already moved it to its next date.
+
+**Filters (#107).** A person filter and a kind filter, for both views. Filtering changes no stored data or permission.
 
 | Filter | Choices | Matches |
 |---|---|---|
 | Person | All, Mine, or a member picked in a sheet | Mine and a member match explicit assignees. Anyone's and unassigned items appear under All. A rotation matches its current assignee, projections included; filters never predict turns |
 | Type | All kinds, Lists, Chores, Bills | Lists have a non-empty checklist, Chores a rotation, Bills a cost module. Kinds may overlap |
 
-- Calendar filters the month's markers, the picked day's open and completed rows and the agenda, and keeps its selected day. The filter button beside Month | List counts the active filters; its sheet holds both groups and stays open until Done.
-- Tasks filters To do, Done and the candidates for the user's turn card. Mine | All is a switch on the page; the filter button opens the same sheet for a member or a kind and counts only what the switch does not show. Completed rows use the item's current fields.
+- They filter the list, its counts, the month's markers and the picked day's open and completed rows. The filter button counts the active filters; its sheet holds both groups and stays open until Done.
 - Expenses filters the ledger only, never the balances or the payments, through the same kind of button and sheet: whose entries, which kind, or one member's.
-- Each keyed tab ViewModel keeps its choices in its `UiState` when the user switches tabs. They are not stored. Names fall back to ids if the decorative member read fails.
+- Each keyed tab ViewModel keeps its choices and its view in its `UiState` when the user switches tabs. They are not stored. Names fall back to ids if the decorative member read fails.
 
-**Recurring history.** While a recurring item is open, Done shows one checked, read-only row per completion, labelled with its completion date in the device's time zone. The next occurrence stays in To do (or the turn card). Tapping a row opens the item and its History. Once the item is done, Done shows only the item with its latest completion date; the events remain in History. The grouping is visual only, rows use the current title, and a completion date is not the scheduled date. Reopening a final item keeps its history. Undoing one roll-forward is done from the activity history (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)): it puts the schedule and the turn back, and the completion record stays.
+**Completed (`completed/`, `CompletedRoute`).** Everything done, by the day it was completed in the device's time zone, with who did it and when. While a recurring item is open, each completion is its own row, which cannot be reopened. Once the item is done, only the item shows, with its latest completion; the events remain in its History. Rows use the item's current title. Reopening a final item keeps its history. Undoing one roll-forward is done from the activity history (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)): it puts the schedule and the turn back, and the completion record stays.
 
-**Projections (#270).** Calendar projects recurring windows into the displayed month and the agenda through the end of the current week. They exist only in memory: there is still one stored item ([ADR 0011](../adr/0011-a-recurring-item-rolls-forward.md)). Overdue stored occurrences appear once each; completed ones are not rebuilt as history. Rows are keyed by item id and occurrence start date, so overlapping windows stay apart. A calendar row only opens the item, stored occurrence or projection alike: it is completed from the item. Projections show current fields and predict no rotation or checklist state.
+**Projections (#270).** The month projects recurring windows into the days it shows. The list does not: it has each item once, on its next date. They exist only in memory: there is still one stored item ([ADR 0011](../adr/0011-a-recurring-item-rolls-forward.md)). Completed occurrences are not rebuilt as history. Rows are keyed by item id and occurrence start date, so overlapping windows stay apart. Opening a projection opens the stored item, and completing it completes the current occurrence. Projections show current fields and predict no rotation or checklist state.
 
 **Fairness (#50, [ADR 0016](../adr/0016-effort-per-occurrence.md)).** `CalculateFairness` derives each current member's exact share of effort from the last 30 days of credited completions. `member/fairness/FairnessViewModel` supplies it to the settings and the member page, with loading, a retry on a failed read and a one-minute refresh. Effort is an optional row on the item form, edited in its own sheet with an explicit Save.
 
@@ -35,23 +36,21 @@ An item is one form ([ADR 0010](../adr/0010-standard-navigation-and-one-item-for
 
 ## Expenses
 
-The Expenses destination (`spacehome/expenses/`) is laid out as Tricount is. From the top:
+The Expenses destination (`spacehome/expenses/`) opens with the signed-in user's balance, over one of two views:
 
-1. Every member's balance, the signed-in user's first and the only vivid one, under a line that says what a balance is.
-2. The payments that settle up the ones the user is in (`myPayments`; only who pays can record one, as the rules require).
-3. The ledger, latest date first.
+- **The ledger**, one long list by day, latest first.
+- **The balances**: the payments that settle the group up, the user's first (only who pays can record one, as the rules require), then every member's balance.
 
 The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens the same form with its id.
 
 **Balances.** `SpaceExpensesViewModel` derives balances and suggested payments with `calculateBalances(ledger, memberIds)` ([ADR 0003](../adr/0003-balances-on-device.md), #56). Current members stay visible at zero; former members with a balance use the names in `Space.formerMembers`. Text says whether each person pays, receives or is settled up, so colour never carries the meaning. Nothing is persisted. `OrbitAmountRow` and `OrbitTransferRow` take plain values and callbacks.
 
-**Ledger filters.** A month (the device-local current month first), a person (all, the user, or a member picked in a sheet) and a type (`EXPENSES` or `REIMBURSEMENTS`).
+**Ledger filters.** A person (all, the user, or a member picked in a sheet) and a type (`EXPENSES` or `REIMBURSEMENTS`).
 
-- The month is an `OrbitMonthSelector`, the same head as Calendar's `OrbitMonth`.
 - A person matches the payer, saved debt participants and selected zero shares in `customAllocation`, so a reimbursement belongs to both payer and recipient. Former members stay available by their saved names.
-- `filterExpenses` uses the expense's `LocalDate`, not its creation time, and keeps the ledger's order.
+- `filterExpenses` keeps the ledger's order, which goes by the expense's `LocalDate`, not its creation time.
 - The choices live in `SpaceExpensesUiState`, so switching tabs keeps them. Empty results keep the controls. Balances and Settle up always use the complete ledger; a filter writes nothing.
-- A ledger row (`OrbitAmountRow`) shows the title over who paid and the date, and the amount. A reimbursement reads "Bea paid Ana" with both faces on a tinted row.
+- A ledger row (`OrbitAmountRow`) shows the title over who paid, and the amount. The day is its label. A reimbursement reads "Bea paid Ana" with both faces on a tinted row.
 
 **The form.** It has the item's colour header, with the title typed in place and Delete at its end. Then the amount, Paid by and Date (rows that open a sheet), and Split between with how much is assigned. Everyone is one vertical list with their share at the end, or an `OrbitAmountField` with custom amounts; tapping a member includes or excludes them. Save stays at the bottom. It defaults to the signed-in payer, today and all current members. Editing starts from the saved exact shares, former participants included, so opening it never redistributes money. Inputs live in `ExpenseUiState` and nothing is written before Save. Reads offer retry; writes expose failure and an in-flight flag. `core/Money.kt` parses regional amounts into `Long` minor units of the space's currency ([ADR 0020](../adr/0020-one-currency-per-space.md)).
 
@@ -95,26 +94,25 @@ Tests cover reactive balances, confirmation and cancellation, failed writes, ret
 
 ## Assistant
 
-The assistant interviews the user and proposes a plan; nothing is saved until the user confirms, and every flow has a manual path ([ADR 0007](../adr/0007-assistant-on-our-own-server.md), [server](../backend/assistant-server.md)).
+The assistant is one chat that proposes a plan; nothing is saved until the user saves it, and every flow has a manual path ([ADR 0007](../adr/0007-assistant-on-our-own-server.md), [ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md), [server](../backend/assistant-server.md)). `AssistantViewModel` holds the conversation, in memory only. Opening it sends nothing: the first message asks for consent.
 
 | Flow | Where | What happens |
 |---|---|---|
-| Interview (#44, #77) | `InterviewRoute(spaceId)` | One question per `POST /interview` call, typed or dictated ([ADR 0006](../adr/0006-dictation-through-the-platform-recognisers.md)), then a plan. Without a space id it sets up a new space |
-| Review (#75, #76) | `PlanReviewRoute(spaceId)` | A board of the proposals; only what the user confirms is saved |
-| Ask for a change (#88) | `planreview/` | A typed or dictated request under the proposals, through `POST /adjust-plan`. The board marks each proposal new, changed or removed; a removed one stays until the next change, and its check keeps it |
-| Quick add (#93) | `spacehome/quickadd/` | One typed line through `POST /quick-add`. One item opens in the item form, filled in; several go to the review board |
-| Tidy up (#96) | `tidyup/`, from quick add and the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
-| Templates (#105) | `TemplatesRoute` | The templates a new space can start from |
+| Add a line (#93) | `assistant/`, a space's Assistant | One message through `POST /quick-add`, typed or dictated ([ADR 0006](../adr/0006-dictation-through-the-platform-recognisers.md)), becomes a plan in the chat |
+| Plan something (#44, #77) | the same chat, and `NewSpacePlanRoute` for a new space | One question per `POST /interview` call, then a plan. The first question is the app's own, so nothing is asked of the server before the user answers it |
+| The plan | the newest plan's message | Its rows can be left out and put back. Save writes the rest through `PlanRepository`, all at once, with the new space if there is one |
+| Change it (#88) | writing on, while the plan is not saved | `POST /adjust-plan` with the proposals that are in and the conversation so far. The new plan marks what is new or changed, and the older one folds to a line. After saving, the next message adds more |
+| Tidy up (#96) | `tidyup/`, from the assistant and the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
+| Templates (#105) | `TemplatesRoute`, then `PlanReviewRoute` | The templates a new space can start from. `planreview/` is the board where the user accepts, edits or removes each proposal and confirms (#75, #76) |
 | Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |
 
-`ServerAssistantRepository` calls the server with the user's ID token. `ProposalMapper` checks each item again with `validateItem` before it reaches the board.
+`ServerAssistantRepository` calls the server with the user's ID token. `ProposalMapper` checks each item again with `validateItem` before it reaches the chat.
 
 **Plan sanity checks (#86).** `checkPlan` in the domain compares the current proposals with the space's open items.
 Each proposal row shows its own advisory warnings: a duplicate title and schedule, unusually high weekly planned
 effort, a reminder advance after the deadline, or a rotation whose remaining participants are all away at the
-deadline. They never disable acceptance or confirmation. Checks recalculate after edits, removals, adjustments,
-accepting a removed proposal again, and live changes in the space. A failed items/members read says the checks
-are unavailable and offers retry; it never silently treats missing context as an empty space. Confirmation remains
+deadline. They never disable saving. Checks recalculate after every change to the plan and live changes in the space. They
+show in the chat and on the review board. A failed items/members read says the checks are unavailable; it never silently treats missing context as an empty space. Confirmation remains
 available during loading or failure. A new space uses its prospective owner and reads no nonexistent items collection.
 
 The manual item's form and Who/When/Reminder drafts use `scheduleWarnings` too, showing scheduling problems before
@@ -136,7 +134,7 @@ space's history has no change to it since. Everything starts ticked, and nothing
 ## Space and members
 
 - **Spaces** (`space/`, `newspace/`): the list, one `card/` ViewModel per space, and the new-space screen, which also joins with a code or link.
-- **A space** (`spacehome/`): the bottom bar ([ADR 0005](../adr/0005-bottom-bar-inside-a-space.md)) with Calendar (`calendar/`), Tasks (`items/`) and Expenses (`expenses/`).
+- **A space** (`spacehome/`): the bottom bar ([ADR 0005](../adr/0005-bottom-bar-inside-a-space.md)) with the Assistant (`assistant/`), Tasks (`items/`, its month in `calendar/`) and Expenses (`expenses/`).
 - **Settings** (`spacesettings/`): name, colour, currency ([ADR 0020](../adr/0020-one-currency-per-space.md)), the "Members can" switches, invitations (`invite/`), leaving, handing over and deleting ([ADR 0004](../adr/0004-leaving-and-handing-over-a-space.md)).
 - **Permissions (#80, [ADR 0022](../adr/0022-what-members-may-do.md)).** The owner and admins decide what members may do (`plan`, `expenses`, `invite`). `Permissions.forRole` answers in the app, `Item.editableBy` and `Item.doableBy` for one item, and `firestore.rules` enforces the same table. Screens read `can…` properties of their `UiState`.
 - **Members** (`member/`): a member's page with their role, fairness, away status and activity.
@@ -155,4 +153,4 @@ space's history has no change to it since. Everything starts ticked, and nothing
 
 ## Tips and empty states
 
-Empty Calendar days and the Tasks and Expenses destinations offer the existing create flow when it is available. The member list uses the invitation flow for someone allowed to invite, and space activity explains what Orbit records automatically. Contextual tips for rotations, item costs and settling up can be dismissed independently: `SettingsContextualTipRepository` stores each dismissal in local `Settings` by account and tip, so it holds for the account's spaces on that device.
+An empty day, Tasks or Expenses says so, over the add button. The member list uses the invitation flow for someone allowed to invite, and space activity explains what Orbit records automatically. Contextual tips for rotations, item costs and settling up can be dismissed independently: `SettingsContextualTipRepository` stores each dismissal in local `Settings` by account and tip, so it holds for the account's spaces on that device.

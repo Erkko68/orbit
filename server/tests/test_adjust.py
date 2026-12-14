@@ -3,8 +3,8 @@ import json
 import pytest
 from jsonschema import Draft202012Validator
 
-from assistant.adjust import ADJUSTMENT_SCHEMA, adjust_plan, checked_adjustment, parse_adjustment
-from assistant.interview import MAX_ITEMS, MAX_TEXT, AssistantError
+from assistant.adjust import ADJUSTMENT_SCHEMA, MAX_REPLY, adjust_plan, checked_adjustment, parse_adjustment
+from assistant.interview import MAX_ITEMS, MAX_MESSAGES, MAX_TEXT, AssistantError
 from assistant.proposals import item_errors, with_handles
 
 SIGNED_IN = "ana"
@@ -108,6 +108,26 @@ def test_every_example_in_the_prompt_is_a_valid_answer():
     assert all(item_errors(item, {"m1", "m2"}) == [] for item in items)
 
 
+def test_the_model_sees_the_conversation_and_its_reply_goes_back():
+    model = Model({"from": "p1"}, {"from": "p2"})
+    model.answer["reply"] = "  Nothing to change.  "
+    said = [{"mine": True, "text": "The cleaning"}, {"mine": False, "text": "Which rooms?"}]
+
+    result = adjust_plan(SIGNED_IN, request(conversation=said), model)
+
+    assert "User: The cleaning\nYou: Which rooms?" in model.prompts[0][0]
+    assert result["reply"] == "Nothing to change."
+
+
+def test_an_older_app_sends_no_conversation_and_a_reply_is_optional_and_never_too_long():
+    silent, long = Model({"from": "p1"}), Model({"from": "p1"})
+    long.answer["reply"] = "x" * (MAX_REPLY + 1)
+
+    assert "reply" not in adjust_plan(SIGNED_IN, request(), silent)
+    assert "(nothing before this)" in silent.prompts[0][0]
+    assert len(adjust_plan(SIGNED_IN, request(), long)["reply"]) == MAX_REPLY
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -117,6 +137,10 @@ def test_every_example_in_the_prompt_is_a_valid_answer():
         request(proposals=[]),
         request(proposals=[BINS] * (MAX_ITEMS + 1)),
         request(proposals=["not an item"]),
+        request(conversation="hello"),
+        request(conversation=["hello"]),
+        request(conversation=[{"mine": True, "text": " "}]),
+        request(conversation=[{"mine": True, "text": "hello"}] * (MAX_MESSAGES + 1)),
     ],
 )
 def test_rejects_what_is_not_an_adjustment_before_the_model(data):

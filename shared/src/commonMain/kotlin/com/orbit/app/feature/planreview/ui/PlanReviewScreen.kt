@@ -12,19 +12,14 @@ import com.orbit.app.core.designsystem.component.OrbitButton
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitGroup
-import com.orbit.app.core.designsystem.component.OrbitHeading
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTaskRow
-import com.orbit.app.core.designsystem.component.OrbitTextField
-import com.orbit.app.core.designsystem.component.OrbitTonalButton
+import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.core.designsystem.component.OrbitWarningText
-import com.orbit.app.core.designsystem.component.OrbitTextButton
-import com.orbit.app.domain.model.ProposalChange
-import com.orbit.app.feature.assistant.dictation.DictationButton
 import com.orbit.app.feature.assistant.title
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.label
@@ -32,23 +27,11 @@ import com.orbit.app.feature.planreview.PlanReviewUiState
 import com.orbit.app.feature.planreview.PlanReviewViewModel
 import com.orbit.app.feature.spacehome.items.spaceItemLabel
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.sanity_loading
-import orbit.shared.generated.resources.sanity_failed
-import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.back
 import orbit.shared.generated.resources.ic_arrow_back
 import orbit.shared.generated.resources.plan_accept_all
 import orbit.shared.generated.resources.plan_accept_named
 import orbit.shared.generated.resources.plan_accepted_count
-import orbit.shared.generated.resources.plan_adjust
-import orbit.shared.generated.resources.plan_adjust_action
-import orbit.shared.generated.resources.plan_adjust_by_hand
-import orbit.shared.generated.resources.plan_adjust_placeholder
-import orbit.shared.generated.resources.plan_adjust_retry
-import orbit.shared.generated.resources.plan_adjusting
-import orbit.shared.generated.resources.plan_change_added
-import orbit.shared.generated.resources.plan_change_changed
-import orbit.shared.generated.resources.plan_change_removed
 import orbit.shared.generated.resources.plan_confirm
 import orbit.shared.generated.resources.plan_confirm_items
 import orbit.shared.generated.resources.plan_confirm_new_space
@@ -56,19 +39,20 @@ import orbit.shared.generated.resources.plan_confirm_title
 import orbit.shared.generated.resources.plan_continue
 import orbit.shared.generated.resources.plan_empty
 import orbit.shared.generated.resources.plan_empty_body
-import orbit.shared.generated.resources.plan_keep_named
 import orbit.shared.generated.resources.plan_proposed
 import orbit.shared.generated.resources.plan_save_failed
 import orbit.shared.generated.resources.plan_title
 import orbit.shared.generated.resources.plan_unaccept_named
-import org.jetbrains.compose.resources.StringResource
+import orbit.shared.generated.resources.retry
+import orbit.shared.generated.resources.sanity_failed
+import orbit.shared.generated.resources.sanity_loading
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The assistant's plan, the way the space will show it once saved (#75): under the space's name, each proposal as the
+ * A template's plan, the way the space will show it once saved (#75): under the space's name, each proposal as the
  * row its item gets in Tasks. Its check accepts it, a tap opens it in the item form to edit or remove it, and Accept
  * all accepts the rest. Continue sums up what confirming creates (#76), and once it is saved [onSaved] opens the space.
  */
@@ -139,24 +123,18 @@ fun PlanReviewScreen(
                 checked = row.accepted,
                 onCheckedChange = { viewModel.toggleAccepted(item.id) },
                 checkDescription = stringResource(
-                    when {
-                        row.accepted -> Res.string.plan_unaccept_named
-                        row.removed -> Res.string.plan_keep_named
-                        else -> Res.string.plan_accept_named
-                    },
+                    if (row.accepted) Res.string.plan_unaccept_named else Res.string.plan_accept_named,
                     item.title,
                 ),
                 onClick = { onOpenProposal(item.id) },
                 modifier = Modifier.fillMaxWidth(),
-                summary = item.summary,
-                label = listOfNotNull(row.change?.let { stringResource(it.label()) }, spaceItemLabel(item, state.today))
-                    .joinToString(" · ").ifEmpty { null }?.uppercase(),
+                summary = item.description,
+                label = spaceItemLabel(item, state.today)?.uppercase(),
                 faces = item.faces.map { it.face() },
                 overdue = item.isOverdue(state.today),
                 warnings = row.warnings.map { it.label(state.memberNames) },
             )
         }
-        AdjustSection(state, viewModel)
     }
     if (state.confirming) {
         OrbitSheet(
@@ -171,43 +149,6 @@ fun PlanReviewScreen(
             if (state.saveFailed) OrbitErrorText(stringResource(Res.string.plan_save_failed))
         }
     }
-}
-
-/** The request for a change in the user's own words (#88), typed or dictated. Editing the rows is the manual path. */
-@Composable
-private fun AdjustSection(state: PlanReviewUiState, viewModel: PlanReviewViewModel) {
-    OrbitSectionHeader(title = stringResource(Res.string.plan_adjust), modifier = Modifier.fillMaxWidth())
-    OrbitTextField(
-        value = state.request,
-        onValueChange = viewModel::onRequestChange,
-        placeholder = stringResource(Res.string.plan_adjust_placeholder),
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.adjusting,
-        trailingIcon = if (state.adjusting) {
-            null
-        } else {
-            { DictationButton(onStart = viewModel::onDictationStart, onTranscript = viewModel::onDictation) }
-        },
-    )
-    state.adjustError?.let { error ->
-        OrbitHeading(
-            title = stringResource(error.title()),
-            subtitle = stringResource(if (error.retryable) Res.string.plan_adjust_retry else Res.string.plan_adjust_by_hand),
-            titleColor = MaterialTheme.colorScheme.error,
-        )
-    }
-    OrbitTonalButton(
-        stringResource(if (state.adjusting) Res.string.plan_adjusting else Res.string.plan_adjust_action),
-        viewModel::adjust,
-        Modifier.fillMaxWidth(),
-        enabled = state.canAdjust,
-    )
-}
-
-private fun ProposalChange.label(): StringResource = when (this) {
-    ProposalChange.ADDED -> Res.string.plan_change_added
-    ProposalChange.CHANGED -> Res.string.plan_change_changed
-    ProposalChange.REMOVED -> Res.string.plan_change_removed
 }
 
 @Composable

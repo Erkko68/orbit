@@ -2,6 +2,7 @@ package com.orbit.app.feature.item.ui
 
 import androidx.compose.runtime.Composable
 import com.orbit.app.core.dateLabel
+import com.orbit.app.core.shortDateLabel
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.ReminderRepeat
@@ -132,13 +133,13 @@ internal fun itemReminderSummary(reminder: Reminder?): String? {
     }
 }
 
-/** When something is due, in words for the days around [today] and as a date for the rest. */
+/** When something is due, in words for the days around [today] and as a short date for the rest. */
 @Composable
 internal fun itemDueLabel(date: LocalDate, today: LocalDate?): String = when (today?.let { date.toEpochDays() - it.toEpochDays() }) {
     -1L -> stringResource(Res.string.item_due_yesterday)
     0L -> stringResource(Res.string.item_due_today)
     1L -> stringResource(Res.string.item_due_tomorrow)
-    else -> dateLabel(date)
+    else -> shortDateLabel(date, today)
 }
 
 /** A duration in whole days, or in hours and minutes ("1 h 30 min"), worded by the resources like the dates. */

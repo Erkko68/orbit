@@ -27,9 +27,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.expenses_settlement_title
 import org.jetbrains.compose.resources.getString
@@ -79,10 +76,9 @@ class SpaceExpensesViewModel(
             submitting = form.submitting,
             failed = form.failed,
             filter = form.filter,
-            month = form.month,
             memberFilter = form.memberFilter,
             filtering = form.filtering,
-            tab = form.tab,
+            onBalances = form.onBalances,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceExpensesUiState())
 
@@ -96,8 +92,9 @@ class SpaceExpensesViewModel(
         form.update { it.copy(memberFilter = filter) }
     }
 
-    fun selectTab(tab: ExpensesTab) {
-        form.update { it.copy(tab = tab) }
+    /** From the ledger to the balances, or back. */
+    fun switchView() {
+        form.update { it.copy(onBalances = !it.onBalances) }
     }
 
     fun openFilters() {
@@ -106,14 +103,6 @@ class SpaceExpensesViewModel(
 
     fun dismissFilters() {
         form.update { it.copy(filtering = false) }
-    }
-
-    fun previousMonth() {
-        form.update { it.copy(month = it.month.minus(1, DateTimeUnit.MONTH)) }
-    }
-
-    fun nextMonth() {
-        form.update { it.copy(month = it.month.plus(1, DateTimeUnit.MONTH)) }
     }
 
     fun retry() {

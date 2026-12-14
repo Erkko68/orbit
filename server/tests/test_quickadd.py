@@ -76,6 +76,15 @@ def test_the_prompt_carries_the_line_the_space_and_the_language():
     assert "Today is Monday 2026-11-16." in prompt
     assert "- Ana (the user, who is talking to you)\n- Ben\n" in prompt
     assert '"Piso"' in prompt
+    assert "(nothing before this)" in prompt
+
+
+def test_the_prompt_carries_what_was_said_before():
+    model = Model(GROCERIES)
+
+    quick_add(SIGNED_IN, request(conversation=[{"mine": True, "text": "Plan the cleaning"}]), model)
+
+    assert "User: Plan the cleaning" in model.prompts[0][0]
 
 
 @pytest.mark.parametrize(

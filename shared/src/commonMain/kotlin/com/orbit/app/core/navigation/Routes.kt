@@ -17,7 +17,7 @@ data object NewSpaceRoute
 @Serializable
 data object AccountRoute
 
-/** One space, with its bottom bar: calendar, tasks and expenses (ADR 0005). */
+/** One space, with its bottom bar: the assistant, its tasks and its expenses (ADR 0027). */
 @Serializable
 data class SpaceHomeRoute(val spaceId: String)
 
@@ -33,26 +33,26 @@ data class ActivityRoute(val spaceId: String)
 @Serializable
 data class MemberRoute(val spaceId: String, val userId: String)
 
-/**
- * The assistant's interview, over the bar. #44 opens it from a space, [spaceId], and #77 without one, to set up a new
- * space.
- */
+/** What was completed in a space, from its tasks. */
 @Serializable
-data class InterviewRoute(val spaceId: String = "")
+data class CompletedRoute(val spaceId: String)
+
+/** The assistant planning a new space (#77). In a space it is one of its destinations. */
+@Serializable
+data object NewSpacePlanRoute
 
 /** The templates a new space can start from (#105). */
 @Serializable
 data object TemplatesRoute
 
-/** The review board of the plan the interview proposed (#75), for [spaceId] or, when it is empty, a new space. */
+/** The review board of a template's plan (#75, #105), which makes a new space. */
 @Serializable
-data class PlanReviewRoute(val spaceId: String)
+data object PlanReviewRoute
 
 /**
  * One item of a space. Without [itemId] it is a new one, not written until the user creates it. With [proposalId] it
  * is a proposal of the plan under review, which Done hands back to the board (#75); its space may not exist yet. A new
- * item made from a day of Calendar starts on [date], an ISO day (#332). With [quickAdd], the proposal is the one item a
- * quick add proposed (#93): a new item filled in from it, which Create writes to the space.
+ * item made from a day of Calendar starts on [date], an ISO day (#332).
  */
 @Serializable
 data class ItemRoute(
@@ -60,7 +60,6 @@ data class ItemRoute(
     val itemId: String = "",
     val proposalId: String = "",
     val date: String = "",
-    val quickAdd: Boolean = false,
 )
 
 /**

@@ -80,6 +80,7 @@
     <string name="spaces_setup_assistant">Configura amb l’assistent</string>
     <string name="assistant_offline">L&apos;assistent necessita connexió. Tot i així pots afegir tasques a mà.</string>
     <string name="assistant_off">L&apos;assistent està apagat al teu compte. Tot i així pots afegir tasques a mà.</string>
+    <string name="assistant_not_allowed">Aquí només fan servir l&apos;assistent els qui poden planificar per a tothom. Pots continuar afegint les teves tasques a mà.</string>
     <string name="spaces_setup_template">Comença amb una plantilla</string>
     <!-- Space templates -->
     <string name="templates_title">Plantilles</string>
@@ -134,20 +135,15 @@
         <item quantity="one">%1$d per a tu avui</item>
         <item quantity="other">%1$d per a tu avui</item>
     </plurals>
-    <string name="space_headline_clear">Tot fet per avui</string>
-    <string name="space_headline_empty">Encara no hi ha res en òrbita</string>
-    <string name="turn_label">Et toca</string>
-    <string name="turn_label_due">Et toca · %1$s</string>
-    <string name="turn_action_done">Fet</string>
     <string name="filter_all">Tots</string>
     <string name="filter_mine">Meus</string>
     <string name="filter_everyone">Tothom</string>
     <string name="filter_lists">Llistes</string>
     <string name="filter_expenses">Despeses</string>
     <string name="filter_reimbursements">Reemborsaments</string>
-    <string name="space_tab_calendar">Calendari</string>
     <string name="space_tab_tasks">Tasques</string>
     <string name="space_tab_expenses">Despeses</string>
+    <string name="space_tab_assistant">Assistent</string>
     <plurals name="space_items_open">
         <item quantity="one">%1$d pendent</item>
         <item quantity="other">%1$d pendents</item>
@@ -160,22 +156,18 @@
     <string name="space_items_empty_body">El que afegeixis apareixerà aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Afegeix a la llista</string>
-    <string name="space_agenda_empty_title">No hi ha res programat aquesta setmana</string>
-    <string name="space_assistant">Planifica amb l&apos;assistent</string>
-    <string name="space_agenda_empty_body">Els elements amb data apareixeran aquí, dia a dia.</string>
     <string name="space_new_task">Nova tasca</string>
     <string name="space_add_on_day">Afegeix el %1$s</string>
-    <string name="space_ask_assistant">Afegir ràpid o planifica amb l&apos;assistent</string>
-    <string name="calendar_view_month">Mes</string>
-    <string name="calendar_view_list">Llista</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes següent</string>
     <string name="calendar_marked">Té elements</string>
-    <string name="calendar_overdue">Endarrerides</string>
-    <string name="calendar_all_day">Tot el dia</string>
     <string name="calendar_day_empty_title">Res aquest dia</string>
     <string name="calendar_day_empty_body">Aquí apareixen les tasques i els esdeveniments programats per a aquest dia.</string>
-    <string name="calendar_completed">Completades</string>
+    <string name="tasks_show_calendar">Mostra el calendari</string>
+    <string name="tasks_show_list">Mostra la llista</string>
+    <string name="completed_title">Completades</string>
+    <string name="completed_empty_title">Encara no hi ha res completat</string>
+    <string name="completed_empty_body">El que es marqui com a fet apareixerà aquí.</string>
     <string name="role_owner">Propietari</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Membre</string>
@@ -214,9 +206,11 @@
     <string name="item_action_failed">L&apos;acció ha fallat. Torna-ho a provar.</string>
     <string name="item_complete">Marca com a fet</string>
     <string name="item_reopen">Torna a obrir</string>
-    <string name="item_completed_on">Completada el %1$s</string>
-    <string name="item_complete_named">Completa %1$s</string>
-    <string name="item_reopen_named">Torna a obrir %1$s</string>
+    <string name="item_details">Detalls</string>
+    <string name="item_open_list">Obre la llista</string>
+    <string name="item_next_up">Després li toca a %1$s</string>
+    <string name="item_marked_done">Marcada com a feta</string>
+    <string name="undo">Desfés</string>
     <string name="module_schedule_title">Planificació</string>
     <string name="schedule_due">Data de venciment</string>
     <string name="schedule_window">Interval flexible</string>
@@ -340,8 +334,32 @@
     <string name="dictation_error">El dictat s&apos;ha aturat. Torna-ho a provar o escriu la resposta.</string>
     <!-- Assistant interview -->
     <string name="interview_title">Configura amb l&apos;assistent</string>
+    <string name="assistant_title">Què cal fer?</string>
+    <string name="assistant_body">Escriu-ho a la teva manera. Ho revises tot abans de desar-ho.</string>
+    <string name="assistant_plan">Planifica alguna cosa</string>
+    <string name="assistant_plan_supporting">Un viatge, les tasques de casa, una festa</string>
+    <string name="assistant_planning">Planificant</string>
+    <string name="assistant_planning_title">Què vols planificar?</string>
+    <string name="assistant_planning_body">Et faig unes preguntes i després revises el pla.</string>
+    <string name="assistant_stop">Acaba</string>
+    <string name="assistant_write_task">Afegeix una tasca, com pagar el lloguer</string>
+    <string name="assistant_write_plan">Un viatge de cap de setmana, la neteja…</string>
+    <string name="assistant_write">Escriu un missatge</string>
+    <string name="assistant_plan_ready">Això és el que afegiria.</string>
+    <string name="assistant_nothing">No hi he trobat res per afegir. Digues-ho d&apos;una altra manera o afegeix-ho a mà des de Tasques.</string>
+    <string name="assistant_leave_out">Treu del pla</string>
+    <string name="assistant_save">Desa a %1$s</string>
+    <string name="assistant_saved">Desat a %1$s</string>
+    <string name="assistant_see_tasks">Mostra les tasques</string>
+    <plurals name="assistant_earlier_plan">
+        <item quantity="one">Pla anterior · %1$d tasca</item>
+        <item quantity="other">Pla anterior · %1$d tasques</item>
+    </plurals>
+    <plurals name="assistant_left_out">
+        <item quantity="one">%1$d tasca treta</item>
+        <item quantity="other">%1$d tasques tretes</item>
+    </plurals>
     <string name="interview_loading">Pensant…</string>
-    <string name="interview_answer_placeholder">Respon amb les teves paraules</string>
     <string name="interview_send">Envia</string>
     <string name="interview_back">Enrere</string>
     <string name="interview_skip">Omet</string>
@@ -349,30 +367,17 @@
     <string name="interview_skipped">Omesa</string>
     <string name="interview_decided">%1$s (ho ha triat l&apos;assistent)</string>
     <string name="interview_error_network_title">No hi ha connexió</string>
-    <string name="interview_error_network">Revisa internet i torna-ho a provar. Les teves respostes es guarden.</string>
+    <string name="interview_error_network">Revisa la connexió a internet i torna-ho a provar.</string>
     <string name="interview_error_quota_title">Per ara ja està</string>
-    <string name="interview_error_quota">Has fet servir l&apos;assistent tot el que es pot per ara. Tanca el xat per afegir coses a mà.</string>
-    <string name="interview_error_quota_until">Podràs tornar a fer servir l&apos;assistent el %1$s. Fins aleshores, tanca el xat per afegir coses a mà.</string>
+    <string name="interview_error_quota">Has fet servir l&apos;assistent tot el que pots de moment. Encara pots afegir-ho a mà.</string>
+    <string name="interview_error_quota_until">Podràs tornar a fer servir l&apos;assistent el %1$s. Fins llavors, afegeix-ho a mà.</string>
     <string name="interview_error_disabled_title">L&apos;assistent està desactivat</string>
-    <string name="interview_error_disabled">Està desactivat per a tothom per ara. Tanca el xat per afegir coses a mà.</string>
+    <string name="interview_error_disabled">Està apagat per a tothom de moment. Encara pots afegir-ho a mà.</string>
     <string name="interview_error_unavailable_title">L&apos;assistent no està disponible</string>
-    <string name="interview_error_unavailable">No respon ara mateix. Torna-ho a provar d&apos;aquí a una estona o tanca el xat i afegeix coses a mà.</string>
+    <string name="interview_error_unavailable">Ara mateix no respon. Torna-ho a provar d&apos;aquí a una estona o afegeix-ho a mà.</string>
     <string name="interview_error_unknown_title">Alguna cosa ha fallat</string>
-    <string name="interview_error_unknown">Torna-ho a provar o tanca el xat i afegeix coses a mà.</string>
+    <string name="interview_error_unknown">Torna-ho a provar o afegeix-ho a mà.</string>
     <!-- Quick add (#93) -->
-    <string name="quick_add">Afegir ràpid</string>
-    <string name="quick_add_body">Escriu en una línia què vols afegir. L&apos;assistent n&apos;omple els detalls i els revises abans de desar res.</string>
-    <string name="quick_add_placeholder">Pagar el lloguer el dia 1 de cada mes, 650 €</string>
-    <string name="quick_add_action">Afegir</string>
-    <string name="quick_add_sending">Llegint…</string>
-    <string name="quick_add_nothing">L&apos;assistent no ha trobat res per afegir. Digues-ho d&apos;una altra manera o afegeix-ho a mà.</string>
-    <string name="quick_add_by_hand">Afegir a mà</string>
-    <string name="quick_add_error_network">Revisa la connexió a internet i torna-ho a provar.</string>
-    <string name="quick_add_error_quota">Has fet servir l&apos;assistent tot el que pots de moment. Encara pots afegir-ho a mà.</string>
-    <string name="quick_add_error_quota_until">Podràs tornar a fer servir l&apos;assistent el %1$s. Fins llavors, afegeix-ho a mà.</string>
-    <string name="quick_add_error_disabled">Està apagat per a tothom de moment. Encara pots afegir-ho a mà.</string>
-    <string name="quick_add_error_unavailable">Ara mateix no respon. Torna-ho a provar d&apos;aquí a una estona o afegeix-ho a mà.</string>
-    <string name="quick_add_error_unknown">Torna-ho a provar o afegeix-ho a mà.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Vols treure aquests?</string>
     <string name="removal_body">L&apos;assistent proposa esborrar aquests elements. Desmarca els que vulguis conservar.</string>
@@ -485,7 +490,6 @@
     <string name="item_reminder">Recordatori</string>
     <string name="item_checklist">Llista</string>
     <string name="item_create">Crea</string>
-    <string name="space_items_done">Fet</string>
     <string name="member_role">Rol</string>
     <string name="member_loading">Carregant el membre…</string>
     <string name="member_load_failed">No s’ha pogut carregar el membre</string>
@@ -550,7 +554,7 @@
     <string name="expenses_filter_kind">Tipus</string>
     <string name="expenses_filter_all_kinds">Tots els tipus</string>
     <string name="expenses_filter_member">Membre</string>
-    <string name="expenses_filters_empty">Cap moviment coincideix amb el mes i els filtres triats.</string>
+    <string name="expenses_filters_empty">Cap moviment coincideix amb els filtres triats.</string>
     <string name="expenses_receives">Recupera</string>
     <string name="expenses_pays">Deu</string>
     <string name="expenses_even">Al dia</string>
@@ -560,7 +564,6 @@
     <string name="expenses_payment">%1$s paga %2$s a %3$s</string>
     <string name="expenses_no_payments">Tothom està al dia.</string>
     <string name="expenses_mark_paid">Marca com a pagat</string>
-    <string name="expenses_pay">Pagar</string>
     <string name="expenses_mark_paid_of">Marca com a pagat: %1$s</string>
     <string name="expenses_confirm_title">Vols registrar aquest pagament?</string>
     <string name="expenses_confirm_body">Confirma només si el pagament ja s’ha fet. Orbit l’anota al registre; no transfereix diners.</string>
@@ -646,14 +649,6 @@
     <string name="plan_save_failed">No s'ha pogut desar el pla, així que no s'ha afegit res. Torna-ho a provar.</string>
     <string name="plan_change_added">Nova</string>
     <string name="plan_change_changed">Canviada</string>
-    <string name="plan_change_removed">Treta</string>
-    <string name="plan_keep_named">Mantenir %1$s</string>
-    <string name="plan_adjust">Demana un canvi</string>
-    <string name="plan_adjust_placeholder">En Ben treu les escombraries, passa la neteja a diumenge…</string>
-    <string name="plan_adjust_action">Canviar el pla</string>
-    <string name="plan_adjusting">Canviant el pla…</string>
-    <string name="plan_adjust_retry">Torna-ho a provar o canvia les propostes una a una.</string>
-    <string name="plan_adjust_by_hand">Encara pots canviar les propostes una a una.</string>
     <string name="effort_title">Esforç</string>
     <string name="effort_add">Afegeix esforç</string>
     <string name="effort_points">Punts: %1$d</string>
@@ -711,10 +706,16 @@
     <string name="items_filters">Filtres</string>
     <string name="items_filters_active">Filtres · %1$d</string>
     <string name="items_filters_done">Fet</string>
-    <string name="items_due_this_week">Aquesta setmana</string>
-    <string name="items_due_later">Més endavant</string>
-    <string name="items_due_no_date">Sense data</string>
-    <string name="space_add_task_row">Afegeix una tasca</string>
+    <string name="items_due_anytime">Quan sigui</string>
+    <string name="items_day_late">%1$s · amb retard</string>
+    <plurals name="items_to_do">
+        <item quantity="one">%1$d per fer</item>
+        <item quantity="other">%1$d per fer</item>
+    </plurals>
+    <plurals name="items_late">
+        <item quantity="one">%1$d amb retard</item>
+        <item quantity="other">%1$d amb retard</item>
+    </plurals>
     <string name="items_filtered_empty">Cap element coincideix amb aquests filtres. Canvia’ls per veure més resultats.</string>
     <string name="members_empty_title">Encara no hi ha altres membres</string>
     <string name="members_empty_body">Aquí veuràs les persones que s’uneixin a aquest espai.</string>

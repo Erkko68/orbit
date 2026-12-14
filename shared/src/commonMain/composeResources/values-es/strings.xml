@@ -80,6 +80,7 @@
     <string name="spaces_setup_assistant">Configurar con el asistente</string>
     <string name="assistant_offline">El asistente necesita conexión. Aun así puedes añadir tareas a mano.</string>
     <string name="assistant_off">El asistente está apagado en tu cuenta. Aun así puedes añadir tareas a mano.</string>
+    <string name="assistant_not_allowed">Aquí solo usan el asistente quienes pueden planificar para todos. Puedes seguir añadiendo tus tareas a mano.</string>
     <string name="spaces_setup_template">Empezar con una plantilla</string>
     <!-- Space templates -->
     <string name="templates_title">Plantillas</string>
@@ -134,20 +135,15 @@
         <item quantity="one">%1$d para ti hoy</item>
         <item quantity="other">%1$d para ti hoy</item>
     </plurals>
-    <string name="space_headline_clear">Todo listo por hoy</string>
-    <string name="space_headline_empty">Aún no hay nada en órbita</string>
-    <string name="turn_label">Te toca</string>
-    <string name="turn_label_due">Te toca · %1$s</string>
-    <string name="turn_action_done">Hecho</string>
     <string name="filter_all">Todos</string>
     <string name="filter_mine">Míos</string>
     <string name="filter_everyone">Todos</string>
     <string name="filter_lists">Listas</string>
     <string name="filter_expenses">Gastos</string>
     <string name="filter_reimbursements">Reembolsos</string>
-    <string name="space_tab_calendar">Calendario</string>
     <string name="space_tab_tasks">Tareas</string>
     <string name="space_tab_expenses">Gastos</string>
+    <string name="space_tab_assistant">Asistente</string>
     <plurals name="space_items_open">
         <item quantity="one">%1$d pendiente</item>
         <item quantity="other">%1$d pendientes</item>
@@ -160,22 +156,18 @@
     <string name="space_items_empty_body">Lo que añadas aparecerá aquí.</string>
     <string name="space_item_entry_count">%1$d de %2$d</string>
     <string name="list_add_entry">Añadir a la lista</string>
-    <string name="space_agenda_empty_title">No hay nada programado esta semana</string>
-    <string name="space_assistant">Planificar con el asistente</string>
-    <string name="space_agenda_empty_body">Los elementos con fecha aparecerán aquí, día a día.</string>
     <string name="space_new_task">Nueva tarea</string>
     <string name="space_add_on_day">Añadir el %1$s</string>
-    <string name="space_ask_assistant">Añadir rápido o planificar con el asistente</string>
-    <string name="calendar_view_month">Mes</string>
-    <string name="calendar_view_list">Lista</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes siguiente</string>
     <string name="calendar_marked">Tiene elementos</string>
-    <string name="calendar_overdue">Vencidas</string>
-    <string name="calendar_all_day">Todo el día</string>
     <string name="calendar_day_empty_title">Nada este día</string>
     <string name="calendar_day_empty_body">Aquí aparecen las tareas y los eventos programados para este día.</string>
-    <string name="calendar_completed">Completadas</string>
+    <string name="tasks_show_calendar">Ver el calendario</string>
+    <string name="tasks_show_list">Ver la lista</string>
+    <string name="completed_title">Completadas</string>
+    <string name="completed_empty_title">Aún no hay nada completado</string>
+    <string name="completed_empty_body">Lo que se marque como hecho aparecerá aquí.</string>
     <string name="role_owner">Propietario</string>
     <string name="role_admin">Administrador</string>
     <string name="role_member">Miembro</string>
@@ -214,9 +206,11 @@
     <string name="item_action_failed">La acción ha fallado. Vuelve a intentarlo.</string>
     <string name="item_complete">Marcar como hecho</string>
     <string name="item_reopen">Reabrir</string>
-    <string name="item_completed_on">Completada el %1$s</string>
-    <string name="item_complete_named">Completar %1$s</string>
-    <string name="item_reopen_named">Reabrir %1$s</string>
+    <string name="item_details">Detalles</string>
+    <string name="item_open_list">Abrir la lista</string>
+    <string name="item_next_up">Después le toca a %1$s</string>
+    <string name="item_marked_done">Marcada como hecha</string>
+    <string name="undo">Deshacer</string>
     <string name="module_schedule_title">Planificación</string>
     <string name="schedule_due">Fecha de vencimiento</string>
     <string name="schedule_window">Intervalo flexible</string>
@@ -340,8 +334,32 @@
     <string name="dictation_error">El dictado se ha detenido. Inténtalo de nuevo o escribe tu respuesta.</string>
     <!-- Assistant interview -->
     <string name="interview_title">Configurar con el asistente</string>
+    <string name="assistant_title">¿Qué hay que hacer?</string>
+    <string name="assistant_body">Escríbelo a tu manera. Lo revisas todo antes de guardarlo.</string>
+    <string name="assistant_plan">Planificar algo</string>
+    <string name="assistant_plan_supporting">Un viaje, las tareas de casa, una fiesta</string>
+    <string name="assistant_planning">Planificando</string>
+    <string name="assistant_planning_title">¿Qué quieres planificar?</string>
+    <string name="assistant_planning_body">Te hago unas preguntas y luego revisas el plan.</string>
+    <string name="assistant_stop">Terminar</string>
+    <string name="assistant_write_task">Añade una tarea, como pagar el alquiler</string>
+    <string name="assistant_write_plan">Un viaje de fin de semana, la limpieza…</string>
+    <string name="assistant_write">Escribe un mensaje</string>
+    <string name="assistant_plan_ready">Esto es lo que añadiría.</string>
+    <string name="assistant_nothing">No encontré nada que añadir. Dilo de otra forma o añádelo a mano desde Tareas.</string>
+    <string name="assistant_leave_out">Quitar del plan</string>
+    <string name="assistant_save">Guardar en %1$s</string>
+    <string name="assistant_saved">Guardado en %1$s</string>
+    <string name="assistant_see_tasks">Ver tareas</string>
+    <plurals name="assistant_earlier_plan">
+        <item quantity="one">Plan anterior · %1$d tarea</item>
+        <item quantity="other">Plan anterior · %1$d tareas</item>
+    </plurals>
+    <plurals name="assistant_left_out">
+        <item quantity="one">%1$d tarea quitada</item>
+        <item quantity="other">%1$d tareas quitadas</item>
+    </plurals>
     <string name="interview_loading">Pensando…</string>
-    <string name="interview_answer_placeholder">Responde con tus palabras</string>
     <string name="interview_send">Enviar</string>
     <string name="interview_back">Atrás</string>
     <string name="interview_skip">Saltar</string>
@@ -349,30 +367,17 @@
     <string name="interview_skipped">Saltada</string>
     <string name="interview_decided">%1$s (lo eligió el asistente)</string>
     <string name="interview_error_network_title">No hay conexión</string>
-    <string name="interview_error_network">Revisa tu internet y vuelve a intentarlo. Tus respuestas se guardan.</string>
+    <string name="interview_error_network">Revisa tu internet y vuelve a intentarlo.</string>
     <string name="interview_error_quota_title">Por ahora es todo</string>
-    <string name="interview_error_quota">Has usado el asistente todo lo posible por ahora. Cierra el chat para añadir cosas a mano.</string>
-    <string name="interview_error_quota_until">Podrás volver a usar el asistente el %1$s. Hasta entonces, cierra el chat para añadir cosas a mano.</string>
+    <string name="interview_error_quota">Has usado el asistente todo lo que puedes por ahora. Aun así puedes añadirlo a mano.</string>
+    <string name="interview_error_quota_until">Podrás volver a usar el asistente el %1$s. Hasta entonces, añádelo a mano.</string>
     <string name="interview_error_disabled_title">El asistente está desactivado</string>
-    <string name="interview_error_disabled">Está desactivado para todos por ahora. Cierra el chat para añadir cosas a mano.</string>
+    <string name="interview_error_disabled">Está apagado para todos por ahora. Aun así puedes añadirlo a mano.</string>
     <string name="interview_error_unavailable_title">El asistente no está disponible</string>
-    <string name="interview_error_unavailable">No responde ahora mismo. Vuelve a intentarlo en un momento o cierra el chat y añade cosas a mano.</string>
+    <string name="interview_error_unavailable">No responde ahora mismo. Vuelve a intentarlo en un momento o añádelo a mano.</string>
     <string name="interview_error_unknown_title">Algo ha fallado</string>
-    <string name="interview_error_unknown">Vuelve a intentarlo o cierra el chat y añade cosas a mano.</string>
+    <string name="interview_error_unknown">Vuelve a intentarlo o añádelo a mano.</string>
     <!-- Quick add (#93) -->
-    <string name="quick_add">Añadir rápido</string>
-    <string name="quick_add_body">Escribe en una línea lo que quieres añadir. El asistente rellena los detalles y los revisas antes de guardar nada.</string>
-    <string name="quick_add_placeholder">Pagar el alquiler el día 1 de cada mes, 650 €</string>
-    <string name="quick_add_action">Añadir</string>
-    <string name="quick_add_sending">Leyendo…</string>
-    <string name="quick_add_nothing">El asistente no ha encontrado nada que añadir. Dilo de otra forma o añádelo a mano.</string>
-    <string name="quick_add_by_hand">Añadir a mano</string>
-    <string name="quick_add_error_network">Revisa tu internet y vuelve a intentarlo.</string>
-    <string name="quick_add_error_quota">Has usado el asistente todo lo que puedes por ahora. Aun así puedes añadirlo a mano.</string>
-    <string name="quick_add_error_quota_until">Podrás volver a usar el asistente el %1$s. Hasta entonces, añádelo a mano.</string>
-    <string name="quick_add_error_disabled">Está apagado para todos por ahora. Aun así puedes añadirlo a mano.</string>
-    <string name="quick_add_error_unavailable">No responde ahora mismo. Vuelve a intentarlo en un momento o añádelo a mano.</string>
-    <string name="quick_add_error_unknown">Vuelve a intentarlo o añádelo a mano.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">¿Quitar estos?</string>
     <string name="removal_body">El asistente propone borrar estos elementos. Desmarca los que quieras conservar.</string>
@@ -485,7 +490,6 @@
     <string name="item_reminder">Recordatorio</string>
     <string name="item_checklist">Lista</string>
     <string name="item_create">Crear</string>
-    <string name="space_items_done">Hecho</string>
     <string name="member_role">Rol</string>
     <string name="member_loading">Cargando el miembro…</string>
     <string name="member_load_failed">No se pudo cargar el miembro</string>
@@ -550,7 +554,7 @@
     <string name="expenses_filter_kind">Tipo</string>
     <string name="expenses_filter_all_kinds">Todos los tipos</string>
     <string name="expenses_filter_member">Miembro</string>
-    <string name="expenses_filters_empty">Ningún movimiento coincide con el mes y los filtros elegidos.</string>
+    <string name="expenses_filters_empty">Ningún movimiento coincide con los filtros elegidos.</string>
     <string name="expenses_receives">Recupera</string>
     <string name="expenses_pays">Debe</string>
     <string name="expenses_even">Al día</string>
@@ -560,7 +564,6 @@
     <string name="expenses_payment">%1$s paga %2$s a %3$s</string>
     <string name="expenses_no_payments">Todo el mundo está al día.</string>
     <string name="expenses_mark_paid">Marcar como pagado</string>
-    <string name="expenses_pay">Pagar</string>
     <string name="expenses_mark_paid_of">Marcar como pagado: %1$s</string>
     <string name="expenses_confirm_title">¿Registrar este pago?</string>
     <string name="expenses_confirm_body">Confirma solo si el pago ya se ha realizado. Orbit lo anota en el registro; no transfiere dinero.</string>
@@ -646,14 +649,6 @@
     <string name="plan_save_failed">No se ha podido guardar el plan, así que no se ha añadido nada. Inténtalo de nuevo.</string>
     <string name="plan_change_added">Nueva</string>
     <string name="plan_change_changed">Cambiada</string>
-    <string name="plan_change_removed">Quitada</string>
-    <string name="plan_keep_named">Mantener %1$s</string>
-    <string name="plan_adjust">Pide un cambio</string>
-    <string name="plan_adjust_placeholder">Ben saca la basura, pasa la limpieza al domingo…</string>
-    <string name="plan_adjust_action">Cambiar el plan</string>
-    <string name="plan_adjusting">Cambiando el plan…</string>
-    <string name="plan_adjust_retry">Vuelve a intentarlo o cambia las propuestas una a una.</string>
-    <string name="plan_adjust_by_hand">Aún puedes cambiar las propuestas una a una.</string>
     <string name="effort_title">Esfuerzo</string>
     <string name="effort_add">Añadir esfuerzo</string>
     <string name="effort_points">Puntos: %1$d</string>
@@ -711,10 +706,16 @@
     <string name="items_filters">Filtros</string>
     <string name="items_filters_active">Filtros · %1$d</string>
     <string name="items_filters_done">Listo</string>
-    <string name="items_due_this_week">Esta semana</string>
-    <string name="items_due_later">Más adelante</string>
-    <string name="items_due_no_date">Sin fecha</string>
-    <string name="space_add_task_row">Añadir una tarea</string>
+    <string name="items_due_anytime">Cuando sea</string>
+    <string name="items_day_late">%1$s · con retraso</string>
+    <plurals name="items_to_do">
+        <item quantity="one">%1$d por hacer</item>
+        <item quantity="other">%1$d por hacer</item>
+    </plurals>
+    <plurals name="items_late">
+        <item quantity="one">%1$d con retraso</item>
+        <item quantity="other">%1$d con retraso</item>
+    </plurals>
     <string name="items_filtered_empty">Ningún elemento coincide con estos filtros. Cámbialos para ver más resultados.</string>
     <string name="members_empty_title">Aún no hay otros miembros</string>
     <string name="members_empty_body">Aquí verás a las personas que se unan a este espacio.</string>

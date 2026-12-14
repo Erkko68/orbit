@@ -7,7 +7,6 @@ import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Schedule
 import kotlinx.coroutines.flow.Flow
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /**
@@ -19,9 +18,6 @@ import kotlin.time.Instant
 interface ItemRepository {
     /** Items of a space, oldest first. */
     fun observeItems(spaceId: String): Flow<List<Item>>
-
-    /** Open items of a space dated up to [until], overdue ones included, unsorted: `agendaOf` sorts them. */
-    fun observeAgenda(spaceId: String, until: LocalDate): Flow<List<Item>>
 
     /** Returns the new item's id. */
     suspend fun create(spaceId: String, item: NewItem): String

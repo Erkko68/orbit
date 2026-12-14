@@ -91,7 +91,7 @@ class QuickAddMapperTest {
             itemTitles = listOf("Bins"),
         )
 
-        val data = Json.parseToJsonElement(quickAddRequest("leche", context)).jsonObject.getValue("data").jsonObject
+        val data = Json.parseToJsonElement(quickAddRequest("leche", context, emptyList())).jsonObject.getValue("data").jsonObject
 
         assertEquals("leche", data.getValue("text").jsonPrimitive.content)
         assertEquals("2026-11-16", data.getValue("today").jsonPrimitive.content)

@@ -1,29 +1,30 @@
 package com.orbit.app.feature.spacehome.items
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.feature.item.ItemFace
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceItemRowTest : ComposeTest() {
     private val today = LocalDate(2026, 11, 2)
+    private var opens = 0
+    private var actions = 0
 
     @Test
     fun onlyAnOpenItemPastItsDayIsOverdue() {
@@ -35,97 +36,56 @@ class SpaceItemRowTest : ComposeTest() {
         assertFalse(yesterday.copy(dueDate = null).isOverdue(today))
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.showRow(
-        item: SpaceItem,
-        darkTheme: Boolean = false,
-        submitting: Boolean = false,
-        onClick: () -> Unit = {},
-        onDoneChange: (Boolean) -> Unit = {},
-    ) = setContent {
-        OrbitTheme(darkTheme = darkTheme) {
-            OrbitScreen(scrollable = true) {
-                SpaceItemRow(item, today, onClick, onDoneChange, submitting, Modifier.fillMaxWidth())
+    private fun ComposeUiTest.showRow(item: SpaceItem, expanded: Boolean = false, action: String? = "Mark as done", enabled: Boolean = true) =
+        setContent {
+            OrbitTheme {
+                OrbitScreen(scrollable = true) {
+                    SpaceItemRow(item, spaceItemLabel(item, today), expanded, {}, { opens++ }, action, { actions++ }, enabled)
+                }
             }
         }
-    }
 
     @Test
-    fun aDoneItemOffersToReopenAndWaitsWhileSubmitting() = runComposeUiTest {
-        showRow(SpaceItem("done", "Completed task", done = true), submitting = true)
-
-        onNodeWithText("Completed task").assertIsDisplayed()
-        onNodeWithContentDescription("Reopen Completed task").assertIsOn().assertIsNotEnabled()
-        onNodeWithContentDescription("Complete Completed task").assertDoesNotExist()
-    }
-
-    @Test
-    fun showsWhoAndWhenAndOpensTheItem() = runComposeUiTest {
-        var opens = 0
-        val item = SpaceItem(
-            id = "plumber",
-            title = "Book the plumber",
-            summary = "Sink leaking",
-            faces = listOf(ItemFace("ana", "Ana López", 1, null)),
-            dueDate = today,
-            dueTime = LocalTime(18, 0),
+    fun closedItSaysWhoAndWhenAndKeepsTheRestForWhenItOpens() = runComposeUiTest {
+        showRow(
+            SpaceItem(
+                id = "plumber", title = "Book the plumber", description = "Sink leaking",
+                faces = listOf(ItemFace("ana", "Ana López", 1, null)), dueDate = today, dueTime = LocalTime(18, 0),
+            ),
         )
-        showRow(item, onClick = { opens++ })
 
-        // The list stays one line per task: the description is in the item, not under its title.
-        onNodeWithText("Sink leaking").assertDoesNotExist()
-        onNodeWithText("TODAY · 18:00").assertIsDisplayed()
+        onNodeWithText("Today · 18:00").assertIsDisplayed()
         onNodeWithContentDescription("Ana López", useUnmergedTree = true).assertExists()
-        onNodeWithText("Book the plumber").performClick()
+        onNodeWithText("Sink leaking").assertDoesNotExist()
+        onNodeWithText("Mark as done").assertDoesNotExist()
+    }
+
+    @Test
+    fun openItSaysTheRestAndHasBothActions() = runComposeUiTest {
+        showRow(SpaceItem("plumber", "Book the plumber", description = "Sink leaking"), expanded = true)
+
+        onNodeWithText("Sink leaking").assertExists()
+        onNodeWithText("Mark as done").performScrollTo().performClick()
+        onNodeWithText("Details").performScrollTo().performClick()
+        assertEquals(1, actions)
         assertEquals(1, opens)
     }
 
     @Test
-    fun theCheckCompletesTheItem() = runComposeUiTest {
-        val changes = mutableListOf<Boolean>()
-        showRow(SpaceItem("task", "Water the plants"), onDoneChange = { changes += it })
+    fun theActionWaitsForTheWriteAndIsLeftOutWhenThereIsNone() = runComposeUiTest {
+        showRow(SpaceItem("task", "Plants"), expanded = true, enabled = false)
 
-        onNodeWithContentDescription("Complete Water the plants").performClick()
-
-        assertEquals(listOf(true), changes)
+        onNodeWithText("Mark as done").assertIsNotEnabled()
     }
 
     @Test
-    fun saysTheDaysAroundTodayInWords() = runComposeUiTest {
-        showRow(SpaceItem("event", "Dinner", dueDate = LocalDate(2026, 11, 3)))
+    fun aListSaysWhatIsLeftAndOnlyOpens() = runComposeUiTest {
+        showRow(SpaceItem("list", "Pack", checklist = SpaceItemChecklist(listOf("Socks", "Tent"), total = 3)), expanded = true)
 
-        onNodeWithText("TOMORROW").assertIsDisplayed()
-    }
-
-    @Test
-    fun aDateFurtherAwayIsADate() = runComposeUiTest {
-        showRow(SpaceItem("event", "Dinner", dueDate = LocalDate(2026, 12, 26)))
-
-        onNodeWithText("DEC 26, 2026").assertIsDisplayed()
-    }
-
-    @Test
-    fun aRowWithoutDetailsIsItsTitleInDarkTheme() = runComposeUiTest {
-        showRow(SpaceItem("plain", "Plain item"), darkTheme = true)
-
-        onNodeWithText("Plain item").assertIsDisplayed()
-    }
-
-    @Test
-    fun aChecklistSaysHowFarItIs() = runComposeUiTest {
-        showRow(SpaceItem("task", "Pack", checklist = SpaceItemChecklist(1, 3)))
-
-        onNodeWithText("1 OF 3").assertIsDisplayed()
-    }
-
-    @Test
-    fun theCheckOfAListOpensIt() = runComposeUiTest {
-        var opens = 0
-        val changes = mutableListOf<Boolean>()
-        showRow(SpaceItem("list", "Pack", checklist = SpaceItemChecklist(1, 3)), onClick = { opens++ }, onDoneChange = { changes += it })
-
-        onNodeWithContentDescription("Complete Pack").performClick()
-
+        onNodeWithText("1 of 3").assertExists()
+        onNodeWithText("Socks, Tent").assertExists()
+        onNodeWithText("Mark as done").assertDoesNotExist()
+        onNodeWithText("Open the list").performScrollTo().performClick()
         assertEquals(1, opens)
-        assertTrue(changes.isEmpty())
     }
 }

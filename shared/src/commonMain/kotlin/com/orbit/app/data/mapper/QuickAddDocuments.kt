@@ -23,7 +23,12 @@ internal data class QuickAddRequestData(
     val space: String,
     val members: List<InterviewMemberDocument>,
     val items: List<String>,
+    val conversation: List<ChatLineDocument>,
 )
+
+/** A message of the conversation a follow-up comes after (#385), oldest first. */
+@Serializable
+internal data class ChatLineDocument(val mine: Boolean, val text: String)
 
 /** One entry of `quickadd.v1.json`: an `item.v1.json` proposal, read like a plan's, and what it costs. */
 @Serializable

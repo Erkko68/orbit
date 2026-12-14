@@ -1,32 +1,25 @@
 package com.orbit.app.data.repository
 
-import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.AssistantError
+import com.orbit.app.domain.model.AssistantException
+import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.InterviewAnswer
+import com.orbit.app.domain.model.InterviewStep
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Proposal
-import com.orbit.app.domain.model.Checklist
-import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Removal
 import com.orbit.app.domain.model.Role
-import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
-import com.orbit.app.testing.FakeSpaceRepository
-import com.orbit.app.testing.InMemoryItemRepository
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import com.orbit.app.domain.model.AssistantException
-import com.orbit.app.domain.model.InterviewAnswer
-import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.testing.FailingAuthRepository
+import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
+import com.orbit.app.testing.InMemoryItemRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -35,12 +28,17 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.io.IOException
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class ServerAssistantRepositoryTest {
     private val requests = mutableListOf<HttpRequestData>()
@@ -203,7 +201,7 @@ class ServerAssistantRepositoryTest {
         val auth = signedIn()
         val items = InMemoryItemRepository(auth).apply { create("space-1", NewItem("Bins")) }
 
-        val proposed = repository(client, auth, items).quickAdd("space-1", "rent on the 1st, 650 €")
+        val proposed = repository(client, auth, items).quickAdd("space-1", "rent on the 1st, 650 €", emptyList())
 
         val request = requests.single()
         assertEquals("https://assistant.test/quick-add", request.url.toString())
@@ -226,7 +224,7 @@ class ServerAssistantRepositoryTest {
         val auth = signedIn()
         val repository = ServerAssistantRepository(answering(HttpStatusCode.OK, "{}"), auth, failing, InMemoryItemRepository(auth))
 
-        val failure = assertFailsWith<AssistantException> { repository.quickAdd("space-1", "milk") }
+        val failure = assertFailsWith<AssistantException> { repository.quickAdd("space-1", "milk", emptyList()) }
 
         assertEquals(AssistantError.NETWORK, failure.error)
         assertEquals(0, requests.size)
@@ -237,9 +235,9 @@ class ServerAssistantRepositoryTest {
         val refused = answering(HttpStatusCode.PreconditionFailed, """{"error":{"status":"FAILED_PRECONDITION"}}""")
         val auth = signedIn()
 
-        val refusal = assertFailsWith<AssistantException> { repository(refused, auth).quickAdd("space-1", "milk") }
+        val refusal = assertFailsWith<AssistantException> { repository(refused, auth).quickAdd("space-1", "milk", emptyList()) }
         val offline = assertFailsWith<AssistantException> {
-            repository(HttpClient(MockEngine { throw IOException("unreachable") }), auth).quickAdd("space-1", "milk")
+            repository(HttpClient(MockEngine { throw IOException("unreachable") }), auth).quickAdd("space-1", "milk", emptyList())
         }
 
         assertEquals(AssistantError.DISABLED, refusal.error)
@@ -252,7 +250,7 @@ class ServerAssistantRepositoryTest {
         val client = answering(HttpStatusCode.OK, """{"result":{"version":1,"items":[$changed]}}""")
         val proposals = listOf(Proposal("proposal-0", NewItem("Bins")), Proposal("proposal-1", NewItem("Groceries")))
 
-        val adjusted = repository(client, signedIn()).adjustPlan("space-1", proposals, "Ben does the bins")
+        val adjusted = repository(client, signedIn()).adjustPlan("space-1", proposals, "Ben does the bins", emptyList()).proposals
 
         assertEquals("https://assistant.test/adjust-plan", requests.single().url.toString())
         val data = sent().getValue("data").jsonObject
@@ -267,7 +265,7 @@ class ServerAssistantRepositoryTest {
     fun adjustingANewSpacesPlanSendsOnlyTheUser() = runTest {
         val client = answering(HttpStatusCode.OK, """{"result":{"version":1,"items":[]}}""")
 
-        repository(client, signedIn()).adjustPlan("", listOf(Proposal("proposal-0", NewItem("Bins"))), "forget it")
+        repository(client, signedIn()).adjustPlan("", listOf(Proposal("proposal-0", NewItem("Bins"))), "forget it", emptyList())
 
         val data = sent().getValue("data").jsonObject
         assertEquals("""[{"name":"Ana López"}]""", data["members"].toString())

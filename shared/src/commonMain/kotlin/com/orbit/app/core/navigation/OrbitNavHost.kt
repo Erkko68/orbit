@@ -4,32 +4,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.orbit.app.core.PendingInvitation
+import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitStartup
+import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.feature.account.ui.AccountScreen
 import com.orbit.app.feature.activity.ui.ActivityScreen
-import com.orbit.app.feature.assistant.ui.InterviewScreen
-import com.orbit.app.feature.planreview.ui.PlanReviewScreen
-import com.orbit.app.feature.spacetemplate.ui.SpaceTemplateScreen
+import com.orbit.app.feature.assistant.ui.AssistantScreen
 import com.orbit.app.feature.auth.SessionStart
 import com.orbit.app.feature.auth.SessionViewModel
 import com.orbit.app.feature.auth.ui.CreateAccountScreen
 import com.orbit.app.feature.auth.ui.SignInScreen
+import com.orbit.app.feature.completed.ui.CompletedScreen
 import com.orbit.app.feature.expense.ui.ExpenseScreen
 import com.orbit.app.feature.item.ui.ItemScreen
 import com.orbit.app.feature.member.ui.MemberScreen
 import com.orbit.app.feature.newspace.ui.NewSpaceScreen
+import com.orbit.app.feature.planreview.ui.PlanReviewScreen
 import com.orbit.app.feature.space.ui.SpaceScreen
-import com.orbit.app.feature.spacehome.quickadd.QuickAddResult
 import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
 import com.orbit.app.feature.spacesettings.ui.SpaceSettingsScreen
+import com.orbit.app.feature.spacetemplate.ui.SpaceTemplateScreen
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.ic_close
+import orbit.shared.generated.resources.interview_title
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -72,7 +79,7 @@ fun OrbitNavHost(
                     onOpenSpace = { spaceId -> navController.navigate(SpaceHomeRoute(spaceId)) },
                     onOpenAccount = { navController.navigate(AccountRoute) },
                     onNewSpace = { navController.navigate(NewSpaceRoute) { launchSingleTop = true } },
-                    onOpenAssistant = { navController.navigate(InterviewRoute()) { launchSingleTop = true } },
+                    onOpenAssistant = { navController.navigate(NewSpacePlanRoute) { launchSingleTop = true } },
                     onOpenTemplates = { navController.navigate(TemplatesRoute) { launchSingleTop = true } },
                 )
             }
@@ -81,14 +88,14 @@ fun OrbitNavHost(
                     onBack = { navController.popBackStack() },
                     // The board takes the template's place, as it does the assistant's chat.
                     onPlanReady = {
-                        navController.navigate(PlanReviewRoute("")) { popUpTo<TemplatesRoute> { inclusive = true } }
+                        navController.navigate(PlanReviewRoute) { popUpTo<TemplatesRoute> { inclusive = true } }
                     },
                 )
             }
             composable<NewSpaceRoute> {
                 NewSpaceScreen(
                     onClose = { navController.popBackStack() },
-                    onOpenAssistant = { navController.navigate(InterviewRoute()) { launchSingleTop = true } },
+                    onOpenAssistant = { navController.navigate(NewSpacePlanRoute) { launchSingleTop = true } },
                     onOpenSpace = { spaceId ->
                         navController.navigate(SpaceHomeRoute(spaceId)) {
                             popUpTo<NewSpaceRoute> { inclusive = true }
@@ -107,19 +114,19 @@ fun OrbitNavHost(
                     onOpenAccount = { navController.navigate(AccountRoute) },
                     onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId = spaceId, itemId = itemId)) },
                     onNewItem = { day -> navController.navigate(ItemRoute(spaceId = spaceId, date = day?.toString().orEmpty())) },
-                    onOpenAssistant = { navController.navigate(InterviewRoute(spaceId)) { launchSingleTop = true } },
+                    onOpenCompleted = { navController.navigate(CompletedRoute(spaceId)) },
                     onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
                     onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
                     onNewExpense = { navController.navigate(ExpenseRoute(spaceId)) },
                     onScanReceipt = { navController.navigate(ExpenseRoute(spaceId, scan = true)) },
-                    onQuickAdded = { result ->
-                        when (result) {
-                            is QuickAddResult.One ->
-                                navController.navigate(ItemRoute(spaceId, proposalId = result.proposalId, quickAdd = true))
-                            QuickAddResult.Several ->
-                                navController.navigate(PlanReviewRoute(spaceId)) { launchSingleTop = true }
-                        }
-                    },
+                )
+            }
+            composable<CompletedRoute> { entry ->
+                val spaceId = entry.toRoute<CompletedRoute>().spaceId
+                CompletedScreen(
+                    spaceId = spaceId,
+                    onBack = { navController.popBackStack() },
+                    onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId, itemId)) },
                 )
             }
             composable<SpaceSettingsRoute> { entry ->
@@ -157,7 +164,6 @@ fun OrbitNavHost(
                     onBack = { navController.popBackStack() },
                     proposalId = route.proposalId,
                     date = route.date,
-                    quickAdd = route.quickAdd,
                     onOpenCost = { draft ->
                         navController.navigate(ExpenseRoute(route.spaceId, itemId = route.itemId, draftCost = draft))
                     },
@@ -180,32 +186,27 @@ fun OrbitNavHost(
                     onCostPlanned = { navController.previousBackStackEntry?.savedStateHandle?.set(PLANNED_COST, it) },
                 )
             }
-            composable<InterviewRoute> { entry ->
-                val spaceId = entry.toRoute<InterviewRoute>().spaceId
-                // Closing goes back to where the assistant was opened from, which has the manual way. A plan replaces
-                // the chat with its review board (#75), so going back from the board leaves the assistant.
-                InterviewScreen(
-                    spaceId = spaceId,
-                    onClose = { navController.popBackStack() },
-                    onPlanReady = {
-                        navController.navigate(PlanReviewRoute(spaceId)) { popUpTo<InterviewRoute> { inclusive = true } }
+            composable<NewSpacePlanRoute> {
+                // Closing goes back to where it was opened from, which has the manual way.
+                AssistantScreen(
+                    spaceId = "",
+                    topBar = {
+                        OrbitTopBar(
+                            title = stringResource(Res.string.interview_title),
+                            navigationIcon = {
+                                OrbitIconButton(Res.drawable.ic_close, stringResource(Res.string.close), { navController.popBackStack() })
+                            },
+                        )
                     },
+                    onOpenSaved = navController::openNewSpace,
                 )
             }
-            composable<PlanReviewRoute> { entry ->
-                val spaceId = entry.toRoute<PlanReviewRoute>().spaceId
+            composable<PlanReviewRoute> {
                 PlanReviewScreen(
-                    spaceId = spaceId,
+                    spaceId = "",
                     onBack = { navController.popBackStack() },
-                    onOpenProposal = { id -> navController.navigate(ItemRoute(spaceId, proposalId = id)) },
-                    // A plan for a space goes back to it; a new space opens over the list, as one created by hand.
-                    onSaved = { savedId ->
-                        if (spaceId.isNotEmpty()) {
-                            navController.popBackStack()
-                        } else {
-                            navController.navigate(SpaceHomeRoute(savedId)) { popUpTo<SpacesRoute> { inclusive = false } }
-                        }
-                    },
+                    onOpenProposal = { id -> navController.navigate(ItemRoute("", proposalId = id)) },
+                    onSaved = navController::openNewSpace,
                 )
             }
         }
@@ -220,4 +221,9 @@ private fun NavController.showSpaces() {
             popUpTo<SpaceHomeRoute> { inclusive = true }
         }
     }
+}
+
+/** Opens a space a plan just made over the list, as one created by hand. */
+private fun NavController.openNewSpace(spaceId: String) {
+    navigate(SpaceHomeRoute(spaceId)) { popUpTo<SpacesRoute> { inclusive = false } }
 }

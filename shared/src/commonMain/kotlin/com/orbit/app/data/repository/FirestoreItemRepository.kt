@@ -12,10 +12,10 @@ import com.orbit.app.data.mapper.EntryDocument
 import com.orbit.app.data.mapper.RecurrenceDocument
 import com.orbit.app.data.mapper.ReminderDocument
 import com.orbit.app.data.mapper.STATUS_DONE
-import com.orbit.app.data.mapper.activityDocument
 import com.orbit.app.data.mapper.STATUS_OPEN
 import com.orbit.app.data.mapper.ScheduleDocument
 import com.orbit.app.data.mapper.StoredItem
+import com.orbit.app.data.mapper.activityDocument
 import com.orbit.app.data.mapper.assignmentDocument
 import com.orbit.app.data.mapper.checklistDocument
 import com.orbit.app.data.mapper.costDocument
@@ -57,12 +57,11 @@ import dev.gitlive.firebase.firestore.FieldsAndValuesUpdateDSL
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.Timestamp
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 
 /**
  * Items in Firestore (ADR 0002), read through a live listener that Firestore's offline cache answers
@@ -78,17 +77,6 @@ class FirestoreItemRepository(
     /** Refused while a space made a moment ago is not on the server yet, so asked again for a few seconds. */
     override fun observeItems(spaceId: String): Flow<List<Item>> =
         items(spaceId).orderBy(CREATED_AT).snapshots.map { snapshot ->
-            snapshot.documents.mapNotNull(::toItem)
-        }.flowOn(Dispatchers.Default).retryWhileRefused()
-
-    /** ISO dates sort as text, so "up to [until]" is a range on the stored string (ADR 0002). */
-    override fun observeAgenda(spaceId: String, until: LocalDate): Flow<List<Item>> =
-        items(spaceId).where {
-            all(
-                FieldPath(STATUS) equalTo STATUS_OPEN,
-                FieldPath(MODULES, moduleKey(ModuleType.SCHEDULE), "date") lessThanOrEqualTo until.toString(),
-            )
-        }.snapshots.map { snapshot ->
             snapshot.documents.mapNotNull(::toItem)
         }.flowOn(Dispatchers.Default).retryWhileRefused()
 

@@ -1,30 +1,46 @@
 package com.orbit.app.feature.spacehome.expenses
 
-import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.MemberBalance
+import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.SuggestedPayment
 import com.orbit.app.domain.usecase.MemberFilter
-import com.orbit.app.testing.*
+import com.orbit.app.testing.ControlledExpenseRepository
+import com.orbit.app.testing.FakeSpaceRepository
+import com.orbit.app.testing.FlakySpaceRepository
+import com.orbit.app.testing.InMemoryAuthRepository
+import com.orbit.app.testing.InMemoryExpenseRepository
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.*
-import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlin.time.Clock
-import kotlin.test.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SpaceExpensesViewModelTest : ComposeTest() {
@@ -88,15 +104,15 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        val month = vm.uiState.value.month
-        val food = ledger.add("space-1", NewExpense("Food", "ana", mapOf("bea" to 500L), month))
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val food = ledger.add("space-1", NewExpense("Food", "ana", mapOf("bea" to 500L), today))
         val paid = ledger.add(
             "space-1",
             NewExpense(
                 "Reimbursement",
                 "bea",
                 mapOf("ana" to 500L),
-                month.plus(1, DateTimeUnit.DAY),
+                today.plus(1, DateTimeUnit.DAY),
                 ExpenseKind.SETTLEMENT
             ),
         )
@@ -110,27 +126,24 @@ class SpaceExpensesViewModelTest : ComposeTest() {
     }
 
     @Test
-    fun combinesPersonMonthAndKindWithoutChangingBalancesAndFollowsLedgerEdits() = runTest {
+    fun combinesPersonAndKindWithoutChangingBalancesAndFollowsLedgerEdits() = runTest {
         auth.register("ana", "secret", "Ana")
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER, "cam" to Role.MEMBER)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        val month = vm.uiState.value.month
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val older =
-            ledger.add("space-1", NewExpense("Old", "bea", mapOf("ana" to 50L), month.minus(1, DateTimeUnit.DAY)))
-        val mine = ledger.add("space-1", NewExpense("Mine", "ana", mapOf("bea" to 100L), month))
-        val shared = ledger.add("space-1", NewExpense("Shared", "bea", mapOf("ana" to 80L), month))
-        val other = ledger.add("space-1", NewExpense("Other", "bea", mapOf("cam" to 20L), month))
-        val paid = ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 10L), month, ExpenseKind.SETTLEMENT))
+            ledger.add("space-1", NewExpense("Old", "bea", mapOf("ana" to 50L), today.minus(2, DateTimeUnit.MONTH)))
+        val mine = ledger.add("space-1", NewExpense("Mine", "ana", mapOf("bea" to 100L), today))
+        val shared = ledger.add("space-1", NewExpense("Shared", "bea", mapOf("ana" to 80L), today))
+        val other = ledger.add("space-1", NewExpense("Other", "bea", mapOf("cam" to 20L), today))
+        val paid = ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 10L), today, ExpenseKind.SETTLEMENT))
         val balances = vm.uiState.value.balances
         val payments = vm.uiState.value.payments
         vm.selectMemberFilter(MemberFilter.Mine)
-        assertEquals(setOf(mine, shared, paid), vm.uiState.value.shownEntries.map { it.id }.toSet())
+        assertEquals(setOf(older, mine, shared, paid), vm.uiState.value.shownEntries.map { it.id }.toSet())
         vm.selectFilter(ExpenseFilter.EXPENSES)
-        assertEquals(setOf(mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
-        vm.previousMonth()
-        assertEquals(listOf(older), vm.uiState.value.shownEntries.map { it.id })
-        vm.nextMonth()
+        assertEquals(setOf(older, mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
         vm.openFilters()
         assertTrue(vm.uiState.value.filtering)
         vm.selectMemberFilter(MemberFilter.Member("cam"))
@@ -139,39 +152,39 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertEquals(listOf(other), vm.uiState.value.shownEntries.map { it.id })
         assertEquals(balances, vm.uiState.value.balances)
         assertEquals(payments, vm.uiState.value.payments)
-        ledger.edit("space-1", other, "Changed", "bea", mapOf("ana" to 20L), month, null)
+        ledger.edit("space-1", other, "Changed", "bea", mapOf("ana" to 20L), today, null)
         assertTrue(vm.uiState.value.shownEntries.isEmpty())
         vm.selectMemberFilter(MemberFilter.All)
-        assertEquals(setOf(mine, shared, other), vm.uiState.value.shownEntries.map { it.id }.toSet())
+        assertEquals(setOf(older, mine, shared, other), vm.uiState.value.shownEntries.map { it.id }.toSet())
         ledger.delete("space-1", other)
-        assertEquals(setOf(mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
+        assertEquals(setOf(older, mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
     }
 
     @Test
-    fun theLedgerGoesByDayUnderTheUsersOwnBalanceAndTheTabsSwitch() = runTest {
+    fun theLedgerGoesByDayUnderTheUsersOwnBalanceAndTheViewSwitches() = runTest {
         auth.register("ana", "secret", "Ana")
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        val month = vm.uiState.value.month
-        val later = month.plus(1, DateTimeUnit.DAY)
-        ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 300L, "bea" to 300L), month))
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val later = today.plus(1, DateTimeUnit.DAY)
+        ledger.add("space-1", NewExpense("Food", "ana", mapOf("ana" to 300L, "bea" to 300L), today))
         ledger.add("space-1", NewExpense("Taxi", "bea", mapOf("ana" to 100L), later))
         ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 50L), later, ExpenseKind.SETTLEMENT))
 
         val days = vm.uiState.value.days
-        assertEquals(listOf(later, month), days.map { it.date })
-        // Reimbursements are money moving, not spending.
-        assertEquals(listOf(100L, 600L), days.map { it.spent })
+        assertEquals(listOf(later, today), days.map { it.first })
+        assertEquals(listOf(2, 1), days.map { it.second.size })
         assertEquals(150L, vm.uiState.value.myBalance?.cents)
         assertEquals(0, vm.uiState.value.filterCount)
         vm.selectMemberFilter(MemberFilter.Mine)
         vm.selectFilter(ExpenseFilter.EXPENSES)
         assertEquals(2, vm.uiState.value.filterCount)
 
-        assertEquals(ExpensesTab.EXPENSES, vm.uiState.value.tab)
-        vm.selectTab(ExpensesTab.BALANCES)
-        assertEquals(ExpensesTab.BALANCES, vm.uiState.value.tab)
+        vm.switchView()
+        assertTrue(vm.uiState.value.onBalances)
+        vm.switchView()
+        assertFalse(vm.uiState.value.onBalances)
     }
 
     @Test
@@ -181,8 +194,6 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
         var collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        val month = vm.uiState.value.month
-        vm.previousMonth()
         vm.selectMemberFilter(MemberFilter.Mine)
         vm.selectFilter(ExpenseFilter.REIMBURSEMENTS)
         vm.openFilters()
@@ -193,7 +204,6 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertTrue(vm.uiState.value.loadFailed)
         vm.retry()
         assertFalse(vm.uiState.value.loadFailed)
-        assertEquals(month.minus(1, DateTimeUnit.MONTH), vm.uiState.value.month)
         assertEquals(MemberFilter.Mine, vm.uiState.value.memberFilter)
         assertEquals(ExpenseFilter.REIMBURSEMENTS, vm.uiState.value.filter)
         assertTrue(vm.uiState.value.filtering)
@@ -211,7 +221,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         ledger.add(
             "space-1", NewExpense(
-                "Zero", "ana", mapOf("ana" to 100L), vm.uiState.value.month,
+                "Zero", "ana", mapOf("ana" to 100L), LocalDate(2026, 12, 1),
                 customAllocation = mapOf("ana" to false, "bea" to true)
             )
         )
@@ -231,18 +241,6 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertEquals("Zero", vm.uiState.value.shownEntries.single().title)
         auth.signOut()
         assertTrue(vm.uiState.value.shownEntries.isEmpty())
-    }
-
-    @Test
-    fun monthNavigationKeepsTheFirstDayAcrossYearBoundaries() = runTest {
-        val vm = SpaceExpensesViewModel("space-1", ledger, FakeSpaceRepository.withMembers("ana" to Role.OWNER), auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        assertEquals(LocalDate(today.year, today.month, 1), vm.uiState.value.month)
-        repeat(12 - today.month.ordinal) { vm.nextMonth() }
-        assertEquals(LocalDate(today.year + 1, 1, 1), vm.uiState.value.month)
-        vm.previousMonth()
-        assertEquals(LocalDate(today.year, 12, 1), vm.uiState.value.month)
     }
 
     @Test

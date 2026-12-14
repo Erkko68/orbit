@@ -13,13 +13,13 @@ server/
 │   ├── auth.py          the check of the caller's Firebase ID token
 │   ├── interview.py     the interview and the check of what the model answers, testable without the server
 │   ├── quickadd.py      quick add: one line of text turned into checked item proposals (#93)
-│   ├── adjust.py        plan adjustments: the review board's plan changed as the user asks (#88)
+│   ├── adjust.py        plan adjustments: the chat's plan changed as the user asks (#88)
 │   ├── providers.py     the model it asks: Gemma 4 on Ollama, its size by configuration
 │   ├── quota.py         each user's calls a day and a month, counted in SQLite
 │   ├── net.py           JSON over HTTP
 │   ├── push.py          item changes sent to a space's FCM topic, and the OAuth token that sends them
 │   └── proposals.py     the catalogue's schemas, loaded whole for the model
-├── prompts/             the prompts, as versioned files: question.v4.md, plan.v4.md, removal.v1.md, quickadd.v2.md, adjust.v1.md
+├── prompts/             the prompts, as versioned files: question.v4.md, plan.v4.md, removal.v1.md, quickadd.v3.md, adjust.v2.md
 ├── schemas/             what the assistant may propose, as JSON Schemas, and samples/ of each (the app reads them too)
 ├── tests/               pytest, one file per module, with a fake model and a fake token check
 ├── Dockerfile           the server's image (port 8080); installs requirements.txt, hashes required
@@ -114,7 +114,7 @@ The refusals use these statuses, which the app reads (`InterviewMapper`):
 
 ### The kill switch
 
-`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview`, `POST /quick-add` and `POST /adjust-plan` then answer `FAILED_PRECONDITION` before the model is asked, and the app's interview says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
+`ASSISTANT_ENABLED=false` in the server's `.env` (or the Portainer stack's variables) turns the assistant off for everyone (#68). `POST /interview`, `POST /quick-add` and `POST /adjust-plan` then answer `FAILED_PRECONDITION` before the model is asked, and the app's assistant says it is switched off and leaves the manual path, which is `AssistantError.DISABLED` (not retryable: asking again changes nothing). `GET /health` still answers, so the server is seen to be up. Unset, or anything but `false`, `0`, `no` or `off`, leaves it on.
 
 The server reads the environment when it starts, so after changing it recreate the container (`docker compose up -d`, or redeploy the stack); a restart alone keeps the old value. It logs a warning at start while it is off.
 
@@ -137,14 +137,16 @@ The count is checked after the token and before the model. A caller over either 
   "text": "paga el alquiler el día 1 cada mes, 650 €",
   "language": "es", "today": "2026-11-16", "space": "Piso",
   "members": [{"name": "Ana"}, {"name": "Ben"}],
-  "items": ["Groceries"]
+  "items": ["Groceries"],
+  "conversation": [{"mine": true, "text": "añade la luz"}]
 }}
 ```
 
-- **One call, one answer.** The model is asked once, with `prompts/quickadd.v2.md` and `schemas/quickadd.v1.json`, and the line is at most 300 characters. Members are names for the model and handles in the answer, as in the interview, the user `m1`: `paidBy` too.
+- **The conversation** is what was said before, oldest first: at most 30 messages of 300 characters, so a line can lean on an earlier one ("and the same for the water"). It is optional, and the server keeps none of it ([ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)).
+- **One call, one answer.** The model is asked once, with `prompts/quickadd.v3.md` and `schemas/quickadd.v1.json`, and the line is at most 300 characters. Members are names for the model and handles in the answer, as in the interview, the user `m1`: `paidBy` too.
 - **The answer** is `{"version": 1, "items": [{"item": …, "cost"?: {"amountCents", "paidBy"?}}]}`. Each `item` is an [item proposal](#the-catalogue), checked by `item_errors` like a plan's; a proposal that breaks a rule is dropped and logged, the rest go back. `cost` comes only when the line gives an amount, in cents, and `paidBy` only when it says who pays: the app splits the amount equally between the members, and without `paidBy` the user pays. A cost is quick add's alone: the interview's plans have none.
-- **Nothing to add** is an empty `items`, not an error: the app says it did not understand and offers the item form.
-- **The app** shows one item in the item form, filled in, and several on the review board. Nothing is saved until the user confirms.
+- **Nothing to add** is an empty `items`, not an error: the app says it found nothing to add.
+- **The app** shows them as a plan in the chat. Nothing is saved until the user saves it.
 
 | Call | HTTP | Body |
 |---|---|---|
@@ -156,7 +158,7 @@ The count is checked after the token and before the model. A caller over either 
 
 ## Plan adjustments
 
-`POST /adjust-plan` changes the plan on the review board as the user asks, in their own words (#88): "Ana is away on Fridays, and make dinner a rotation". It speaks the same callable shape, and its call brings the request, the board's proposals and the interview's context:
+`POST /adjust-plan` changes the plan in the chat as the user asks, in their own words (#88): "Ana is away on Fridays, and make dinner a rotation". It speaks the same callable shape, and its call brings the request, the plan's proposals, the conversation (as a quick add's) and the interview's context:
 
 ```json
 {"data": {
@@ -168,10 +170,10 @@ The count is checked after the token and before the model. A caller over either 
 }}
 ```
 
-- **The proposals** are what the board holds now, as `item.v1.json` with members as handles, and a removed one only if the user kept it. The server gives each a handle by its place (`p1`, `p2`) and shows them to the model with members by name. What the schema has no field for (a cost, a repeating reminder) stays on the phone.
-- **The model** is asked once, with `prompts/adjust.v1.md` and `schemas/adjustment.v1.json`, whose `from` may only be a handle that was sent. It lists the plan after the change: a proposal it keeps is `{"from": "p1"}` alone, one it changes `{"from": "p2", "item": …}`, a new one `{"item": …}`, and one it leaves out is removed.
-- **The answer** is `{"version": 1, "items": [{"from"?, "item"}]}`, every entry with its item. `checked_adjustment` fills in the item of a kept proposal as it was sent, counts a handle named twice once, and checks each new item like a plan's (`item_errors`). A change that breaks a rule keeps the proposal as it was, because a change that cannot be made is not a removal; a new item that breaks one is dropped.
-- **The app** (`adjustedOf` in `ProposalMapper.kt`) reads each item with `validateItem`, and a proposal whose item comes back as it was sent keeps its own (its checklist ids, its cost). `PlanReview.adjust` then marks each proposal: added, changed (waiting to be accepted again) or removed (left on the board, unaccepted, until the next change: accepting it keeps it). Nothing is saved until the user confirms (#76), and the manual path is editing the proposals one by one.
+- **The proposals** are what the plan holds now, without what the user left out, as `item.v1.json` with members as handles. The server gives each a handle by its place (`p1`, `p2`) and shows them to the model with members by name. What the schema has no field for (a cost, a repeating reminder) stays on the phone.
+- **The model** is asked once, with `prompts/adjust.v2.md` and `schemas/adjustment.v1.json`, whose `from` may only be a handle that was sent. It lists the plan after the change: a proposal it keeps is `{"from": "p1"}` alone, one it changes `{"from": "p2", "item": …}`, a new one `{"item": …}`, and one it leaves out is removed. `reply` is one sentence for the user, in their language.
+- **The answer** is `{"version": 1, "items": [{"from"?, "item"}], "reply"?}`, every entry with its item. `checked_adjustment` fills in the item of a kept proposal as it was sent, counts a handle named twice once, and checks each new item like a plan's (`item_errors`). A change that breaks a rule keeps the proposal as it was, because a change that cannot be made is not a removal; a new item that breaks one is dropped.
+- **The app** (`adjustedOf` in `ProposalMapper.kt`) reads each item with `validateItem`, and a proposal whose item comes back as it was sent keeps its own (its checklist ids, its cost). `PlanReview.adjust` then marks each proposal that is new or changed, and the new plan replaces the older one in the chat. Nothing is saved until the user saves it, and the manual path is adding by hand in Tasks.
 
 | Call | HTTP | Body |
 |---|---|---|
@@ -213,9 +215,9 @@ What the assistant may propose, and nothing else (#64). Each proposal is a JSON 
 |---|---|---|
 | A new space | `space.v1.json`: `name`, `accent` (0 to 5, which of the six space colours) | `SpaceRepository.createSpace(name, accent)` |
 | An item | `item.v1.json`: `title`, `description`, `modules` | `ItemRepository.create(spaceId, item)` with a `NewItem`, checked by `validateItem` |
-| The plan | `plan.v1.json`: `version`, `space` (only for a new space), `items` | The review board (#75) shows each proposal, and only what the user confirms is saved (#76) |
-| A quick add | `quickadd.v1.json`: `version`, `items`, each an `item` (`item.v1.json`) and an optional `cost` (`amountCents`, `paidBy`) | One item opens in the item form, several on the review board (#93); the cost is split equally between the members |
-| A plan adjustment | `adjustment.v1.json`: `version`, `items`, each the proposal it keeps or changes (`from`, `p1`) and its `item` (`item.v1.json`) | The review board marks each proposal added, changed or removed (#88) |
+| The plan | `plan.v1.json`: `version`, `space` (only for a new space), `items` | The chat shows each proposal, and only what the user saves is written (#76) |
+| A quick add | `quickadd.v1.json`: `version`, `items`, each an `item` (`item.v1.json`) and an optional `cost` (`amountCents`, `paidBy`) | A plan in the chat (#93); the cost is split equally between the members |
+| A plan adjustment | `adjustment.v1.json`: `version`, `reply`, `items`, each the proposal it keeps or changes (`from`, `p1`) and its `item` (`item.v1.json`) | The new plan in the chat, with what is new or changed marked (#88) |
 
 An item's modules are the ones the app has today, each at most once, in the shape the item stores them ([schema](../data/firestore-schema.md#spacesspaceiditemsitemid)) except for two things the app fills in when it saves:
 

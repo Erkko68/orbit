@@ -402,7 +402,6 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | Method | Path | Operation |
 |---|---|---|
 | `observeItems` | `spaces/{id}/items` ordered by `createdAt` | Listener, retried for a few seconds while refused |
-| `observeAgenda` | `spaces/{id}/items` where `status == open` and `modules.schedule.date <=` a date | Listener, retried the same way. `agendaOf` sorts the result into overdue and each day to the end of the week. Calendar asks up to the later of the end of the week and the end of the month shown, so one listener serves both the list and the month |
 | `create` | `spaces/{id}/items/{itemId}` | `set` of the whole new item |
 | `delete` | same | `delete`. The rules allow its creator, an admin or the owner. Reads the item from the cache for its entry in the history |
 | `deleteProposed` | same, for each item | One batch: `delete` of every item of a confirmed removal (#89) or tidy-up (#96), each with its history entry marked `source: assistant` under one `planId`. The app offers only items the rules let the user delete |
@@ -416,7 +415,7 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | `removeEntry` | same | `update`: delete `modules.checklist.entries.<id>` |
 | `observeCompletions` | `spaces/{id}/completions` where `itemId ==` id, ordered by `completedAt` desc, the latest 10 | Listener, retried the same way. Completions and reopenings |
 | `observeMemberCompletions` | `spaces/{id}/completions` where `completedBy ==` uid, ordered by `completedAt` desc, the latest 10 | Listener, retried the same way. Completions and reopenings: "Lately" skips the reopenings |
-| `observeRecentCompletions` | `spaces/{id}/completions` where `completedAt >=` the window start | Unlimited listener for fairness, retried the same way. The use case filters the current time window and credited snapshots. |
+| `observeRecentCompletions` | `spaces/{id}/completions` where `completedAt >=` the window start | Unlimited listener for fairness, for a past day of the month and for what is completed, retried the same way. The use case filters the current time window and credited snapshots. |
 | `complete` | same item, a new `spaces/{id}/completions/{completionId}` and, with a cost not yet charged, a new `spaces/{id}/expenses/{expenseId}` | Reads the item and `memberIds` from the cache. One batch: `update` of `status: done`, `completedBy`, `completedAt`, `effortRecorded: true` and `costExpenseId`, `set` of the completion (with effort snapshot/credit) and of the expense. A recurring item with a next occurrence gets an `update` of `modules.schedule` instead, deletes `costExpenseId` and `effortRecorded`, and stays open (ADR 0011, ADR 0014, ADR 0016) |
 | `reopen` | same item, and a new `spaces/{id}/completions/{completionId}` with `action: reopen` | One batch: `update` of `status: open` and `effortRecorded: true`, delete `completedBy` and `completedAt`, and `set` of the reopening without points |
 
@@ -481,4 +480,4 @@ Each write also adds an entry to `spaces/{id}/activity` in the same batch. An ed
 | Item history | `spaces/{id}/completions` where `itemId ==` id ordered by `completedAt` desc | composite: `itemId` asc, `completedAt` desc, in `firebase/firestore.indexes.json` |
 | Activity | `spaces/{id}/activity` where `at >=` the window start ordered by `at` desc | automatic single-field timestamp index |
 | Undo (from the cache) | `spaces/{id}/activity` where `at >` an entry's time, and where `planId ==` id | automatic single-field indexes |
-| Agenda | `spaces/{id}/items` where `status == open` and `modules.schedule.date <=` end of week or of the month shown | composite: `status` asc, `modules.schedule.date` asc, in `firebase/firestore.indexes.json` |
+| Agenda, only in builds from before [ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md) | `spaces/{id}/items` where `status == open` and `modules.schedule.date <=` a date | composite: `status` asc, `modules.schedule.date` asc, in `firebase/firestore.indexes.json` |

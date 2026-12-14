@@ -1,102 +1,85 @@
 package com.orbit.app.feature.spacehome.items
 
+import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.spacehome.ItemFiltersUiState
+import com.orbit.app.feature.spacehome.calendar.CalendarMonth
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import kotlin.time.Instant
-import com.orbit.app.domain.model.endOfWeek
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.calendar_overdue
-import orbit.shared.generated.resources.item_due_today
-import orbit.shared.generated.resources.items_due_later
-import orbit.shared.generated.resources.items_due_no_date
-import orbit.shared.generated.resources.items_due_this_week
-import org.jetbrains.compose.resources.StringResource
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
+/** The Tasks destination: what is to do, as a list or on a calendar, under the same filters. */
 data class SpaceItemsUiState(
+    /** The items are on a calendar instead of in a list. */
+    val onCalendar: Boolean = false,
     val filters: ItemFiltersUiState = ItemFiltersUiState(),
     /** The items have not arrived yet. */
     val loading: Boolean = false,
     /** Loading the items failed. Cleared by a retry. */
     val loadFailed: Boolean = false,
-    /** The space's items that pass [filters], without the one in [turn]. */
+    /** The space's open items that pass [filters]. What is done is in its own screen. */
     val items: List<SpaceItem> = emptyList(),
-    /** What is the user's to do next. Stays here, done, right after they finish it, so they can undo it. */
-    val turn: SpaceItem? = null,
-    /** The signed-in user, for the turn card. */
-    val userInitials: String = "",
-    val userPhotoUrl: String? = null,
+    /** The space has items at all, done ones included, whatever the [filters]. */
+    val hasAny: Boolean = false,
+    /** An item whose turns rotate is the user's now, which the tip explains. */
+    val rotationTurn: Boolean = false,
+    val calendar: CalendarMonth = CalendarMonth(),
+    /** The key of the row that is open, one at a time. */
+    val openRow: String? = null,
     val today: LocalDate? = null,
-    /** Completing or reopening an item failed. Cleared by the next attempt. */
+    /** Completing an item, or undoing it, failed. Cleared by the next attempt. */
     val failed: Boolean = false,
-    /** A complete or reopen write is currently in progress. */
+    /** A write is currently in progress. */
     val submitting: Boolean = false,
-    /** The Done section is unfolded. */
-    val showingDone: Boolean = false,
+    /** What was just marked as done, until its notice goes. */
+    val justDone: JustDone? = null,
 ) {
-    val todo: List<SpaceItem> get() = items.filterNot { it.done }
+    /** What is to do by the day it is due, what is late first and what has no day last. */
+    val days: List<Pair<LocalDate?, List<SpaceItem>>>
+        get() = items.sortedWith(compareBy<SpaceItem, LocalDate?>(nullsLast()) { it.dueDate }.thenBy(nullsFirst()) { it.dueTime })
+            .groupBy { it.dueDate }.toList()
 
-    /** What is to do, by when it is due, soonest first; a group with nothing in it is left out. */
-    val todoGroups: List<TodoGroup>
-        get() {
-            val byWhen = todo.sortedWith(compareBy<SpaceItem, LocalDate?>(nullsLast()) { it.dueDate }.thenBy(nullsFirst()) { it.dueTime })
-                .groupBy { it.dueWhen(today) }
-            return DueWhen.entries.mapNotNull { due -> byWhen[due]?.let { TodoGroup(due, it) } }
-        }
-    /** What was finished, the most recent first. */
-    val done: List<SpaceItem> get() = items.filter { it.done }.sortedByDescending { it.doneAt }
+    val lateCount: Int get() = items.count { it.isOverdue(today) }
 
-    val showNothingToDo: Boolean
-        get() = !loading && !loadFailed && filters.activeCount == 0 && !isEmpty &&
-            todo.isEmpty() && turn?.done != false
-
-    val isEmpty: Boolean get() = items.isEmpty() && turn == null
+    /** The day a new item starts on: the one picked in the calendar, none from the list. */
+    val pickedDay: LocalDate? get() = calendar.selected.takeIf { onCalendar }
 }
+
+/** An item just marked as done. One that repeats moved to its next date, which cannot be taken back (ADR 0021). */
+data class JustDone(val itemId: String, val canUndo: Boolean)
 
 data class SpaceItem(
     val id: String,
     val title: String,
     val done: Boolean = false,
-    /** The first line of its description, which plan review shows. */
-    val summary: String? = null,
+    val description: String? = null,
     /** Who has it: its assignees, or everyone when it is anyone's. */
     val faces: List<ItemFace> = emptyList(),
     val dueDate: LocalDate? = null,
     val dueTime: LocalTime? = null,
+    val recurrence: Recurrence? = null,
+    /** Who has it after this time, when its turns rotate. */
+    val nextUp: String? = null,
     val checklist: SpaceItemChecklist? = null,
+    /** An earlier occurrence of a recurring item, which is open again on its next date: its row only opens it. */
     val completionId: String? = null,
-    /** When it was finished: what orders Done, newest first. */
+    /** When it was finished: what orders the completed ones, newest first. */
     val doneAt: Instant? = null,
-    val completedOn: LocalDate? = null,
+    /** Who finished it. Null when they are no longer a member. */
+    val doneBy: String? = null,
     /** The user may complete or reopen it: it is theirs or no one's, or they plan it (ADR 0022). */
     val canDo: Boolean = true,
-    val rotating: Boolean = false,
 ) {
+    val doneTime: LocalTime?
+        get() = doneAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.let { LocalTime(it.hour, it.minute) }
+
     val rowKey: String get() = completionId?.let { "completion-$it" } ?: id
 
-    /** Still to do and its day has passed: its row says so in its own tone (#293). */
+    /** Still to do and its day has passed. */
     fun isOverdue(today: LocalDate?): Boolean = !done && today != null && dueDate != null && dueDate < today
 }
 
-/** How far along a list is. */
-data class SpaceItemChecklist(val done: Int, val total: Int)
-
-/** When something to do is due, as Tasks groups it. */
-enum class DueWhen(val label: StringResource) {
-    OVERDUE(Res.string.calendar_overdue),
-    TODAY(Res.string.item_due_today),
-    THIS_WEEK(Res.string.items_due_this_week),
-    LATER(Res.string.items_due_later),
-    NO_DATE(Res.string.items_due_no_date),
-}
-
-data class TodoGroup(val due: DueWhen, val items: List<SpaceItem>)
-
-private fun SpaceItem.dueWhen(today: LocalDate?): DueWhen = when {
-    dueDate == null || today == null -> DueWhen.NO_DATE
-    dueDate < today -> DueWhen.OVERDUE
-    dueDate == today -> DueWhen.TODAY
-    dueDate <= endOfWeek(today) -> DueWhen.THIS_WEEK
-    else -> DueWhen.LATER
-}
+/** How far along a list is: the entries [left] to tick, out of [total]. */
+data class SpaceItemChecklist(val left: List<String>, val total: Int)

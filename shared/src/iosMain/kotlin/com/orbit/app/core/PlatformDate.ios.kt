@@ -13,6 +13,9 @@ import platform.Foundation.NSLocale
 internal actual fun formatDate(date: LocalDate, languageTag: String): String =
     formatter(languageTag).apply { dateStyle = NSDateFormatterMediumStyle }.format(date)
 
+internal actual fun formatShortDate(date: LocalDate, withMonth: Boolean, languageTag: String): String =
+    formatter(languageTag).apply { setLocalizedDateFormatFromTemplate(if (withMonth) "EEEdMMM" else "EEEd") }.format(date)
+
 internal actual fun formatMonth(date: LocalDate, languageTag: String): String =
     formatter(languageTag).apply { setLocalizedDateFormatFromTemplate("LLLLyyyy") }.format(date)
 

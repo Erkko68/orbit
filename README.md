@@ -12,9 +12,9 @@ Orbit organises a group that shares responsibilities (flatmates, a family, a tri
 
 - **Spaces and members.** Create a space or join one with an 8-character code or a link. Owners and admins invite, rename and remove; the owner changes roles and hands the space over.
 - **Items.** One form for every task, chore or list: who has it, when (with a time, a window or a repeat), a reminder, a description, a checklist and its history. Ticking it finishes it for everyone; a repeating one moves to its next date.
-- **Tasks and Calendar.** "Your turn" shows what is yours next; overdue items stand out; the calendar shows the month and a list by day.
+- **Tasks.** What is to do, by day or on the month, with what is late in red and what is completed on a screen of its own.
 - **Expenses.** Who paid, split equally, by percentage, by weight or by amount; balances work out who owes whom and how to settle up in the fewest payments.
-- **Assistant.** A short interview, typed or dictated, or one line of quick add, proposes a plan for the space. Nothing it proposes is saved until a member confirms it, and everything it does can also be done by hand.
+- **Assistant.** One chat, typed or dictated: a line to add, or a few questions that end in a plan, which keeps changing as you write. Nothing it proposes is saved until a member saves it, and everything it does can also be done by hand.
 - **Account.** Email or Google sign-in, either way into the same account, a forgotten password reset by email, and account deletion.
 
 ## Getting started

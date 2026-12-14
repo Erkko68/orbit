@@ -2,10 +2,26 @@ package com.orbit.app.feature.spacehome
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import com.orbit.app.core.designsystem.ComposeTest
@@ -19,27 +35,41 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
+import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
-import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
 import java.io.File
 import kotlin.test.AfterTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.test.Test
 import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import orbit.shared.generated.resources.*
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.completed_title
+import orbit.shared.generated.resources.filter_bills
+import orbit.shared.generated.resources.filter_chores
+import orbit.shared.generated.resources.filter_mine
+import orbit.shared.generated.resources.item_complete
+import orbit.shared.generated.resources.item_details
+import orbit.shared.generated.resources.item_open_list
+import orbit.shared.generated.resources.items_filtered_empty
+import orbit.shared.generated.resources.items_filters
+import orbit.shared.generated.resources.items_filters_active
+import orbit.shared.generated.resources.items_filters_done
+import orbit.shared.generated.resources.space_add_on_day
+import orbit.shared.generated.resources.space_new_task
+import orbit.shared.generated.resources.tasks_show_calendar
 import org.jetbrains.compose.resources.getString
 import org.koin.core.context.stopKoin
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.RuntimeEnvironment
 
 /** Native Android rendering on the PC; the PNGs are inspected separately from behavioural assertions. */
 @OptIn(ExperimentalTestApi::class)
@@ -119,6 +149,7 @@ class ItemFiltersVisualTest : ComposeTest() {
                     id,
                     NewItem(
                         "Shopping list",
+                        description = "For the weekend",
                         modules = ItemModules(
                             schedule = Schedule(today),
                             assignment = Assignment.ToMembers(setOf("ana")),
@@ -143,99 +174,60 @@ class ItemFiltersVisualTest : ComposeTest() {
             val mine = label(Res.string.filter_mine)
             val chores = label(Res.string.filter_chores)
             val bills = label(Res.string.filter_bills)
-            val lists = label(Res.string.filter_lists)
             val done = label(Res.string.items_filters_done)
-            val all = label(Res.string.filter_all)
             val name = "$language-${if (dark) "dark" else "light"}-${(scale * 100).toInt()}"
             setContent { OrbitTheme(darkTheme = dark) { SpaceHomeScreen("space-1", {}, {}, {}, {}, {}, {}) } }
-            fun tab(text: String) =
-                onNode(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.Role, SemanticsRole.Tab))
-
-            fun calendarFilters(count: Int) =
+            fun filters(count: Int) =
                 onNodeWithContentDescription(if (count == 0) label(Res.string.items_filters) else runBlocking {
                     getString(Res.string.items_filters_active, count)
                 })
-            calendarFilters(0).performScrollTo().assertIsDisplayed()
-            save("$name-calendar-bar")
-            if (scale == 1f) {
-                val month = onNodeWithText(label(Res.string.calendar_view_month)).fetchSemanticsNode().boundsInRoot
-                val filters = calendarFilters(0).fetchSemanticsNode().boundsInRoot
-                assertTrue(
-                    kotlin.math.abs(month.center.y - filters.center.y) <= 1f,
-                    "Month/List and the filter button share one row at normal text size"
-                )
-            }
-            calendarFilters(0).performScrollTo().performClick()
+            save("$name-tasks")
+            // The buttons over the list share one row.
+            val calendar = onNodeWithContentDescription(label(Res.string.tasks_show_calendar))
+            val rows = listOf(calendar, filters(0), onNodeWithContentDescription(label(Res.string.completed_title)))
+                .map { it.fetchSemanticsNode().boundsInRoot.center.y }
+            assertTrue(rows.max() - rows.min() <= 1f)
+            onNodeWithText("Shopping list").performClick()
+            readable(label(Res.string.item_open_list))
+            save("$name-tasks-open")
+            onNodeWithText("Weekly cleaning").performScrollTo().performClick()
+            readable(label(Res.string.item_complete))
+            readable(label(Res.string.item_details))
+            save("$name-tasks-open-chore")
+
+            filters(0).performScrollTo().performClick()
             readable(mine, dialog = true)
             readable(chores, dialog = true)
             readable(bills, dialog = true)
             onNodeWithText(mine).performScrollTo().performClick().assertIsSelected()
-            save("$name-calendar-sheet", dialog = true)
+            save("$name-sheet", dialog = true)
             onNodeWithText(done).performScrollTo().performClick()
-            calendarFilters(1).performScrollTo().assertIsDisplayed()
-            if (scale == 1f) {
-                val month = onNodeWithText(label(Res.string.calendar_view_month)).fetchSemanticsNode().boundsInRoot
-                assertTrue(kotlin.math.abs(month.center.y - calendarFilters(1).fetchSemanticsNode().boundsInRoot.center.y) <= 1f)
-            }
-            save("$name-calendar-active")
-            onNodeWithText("Shopping list").performScrollTo().assertIsDisplayed()
+            filters(1).assertIsDisplayed()
+            onNodeWithText("Weekly cleaning").assertDoesNotExist()
+
+            // The calendar keeps the filters.
+            onNodeWithContentDescription(label(Res.string.tasks_show_calendar)).performClick()
+            filters(1).assertIsDisplayed()
             aboveAddButton("Shopping list")
-            save("$name-calendar-day")
-            calendarFilters(1).performScrollTo().performClick()
-            readable("Alessandra Maria Rossi", dialog = true)
-            onNode(hasContentDescription("Alessandra Maria Rossi") and isToggleable()).performScrollTo().performClick()
-            onNodeWithText(chores).performScrollTo().performClick()
-            onNodeWithText(done).performScrollTo().performClick()
-            onNodeWithText("Weekly cleaning").performScrollTo().assertIsDisplayed()
-            aboveAddButton("Weekly cleaning")
-            save("$name-calendar-chore")
-            calendarFilters(2).performScrollTo().performClick()
+            save("$name-calendar")
+            onNodeWithText("Weekly cleaning").assertDoesNotExist()
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(runBlocking { getString(Res.string.items_filters_active, 1) }))
+            filters(1).performClick()
             onNodeWithText(bills).performScrollTo().performClick()
             onNodeWithText(done).performScrollTo().performClick()
             aboveAddButton(label(Res.string.items_filtered_empty))
             save("$name-calendar-empty")
-            tab(label(Res.string.space_tab_tasks)).performClick()
-            readable(mine, selectable = true)
-            readable(all, selectable = true)
-            save("$name-tasks-bar")
-            onNode(hasText(mine) and isSelectable()).performScrollTo().performClick().assertIsSelected()
-            // The switch says Mine; the filter button counts only what its sheet adds.
-            calendarFilters(0).performScrollTo().performClick()
-            onNodeWithText(lists).performScrollTo().performClick()
-            onNodeWithText(done).performScrollTo().performClick()
-            calendarFilters(1).performScrollTo().assertIsDisplayed()
-            save("$name-tasks-active")
-            aboveAddButton("Shopping list")
-            calendarFilters(1).performScrollTo().performClick()
-            readable("Alessandra Maria Rossi", dialog = true)
-            save("$name-tasks-member", dialog = true)
-            onNode(hasContentDescription("Alessandra Maria Rossi") and isToggleable()).performScrollTo().performClick()
-            onNodeWithText(done).performScrollTo().performClick()
-            onNode(hasText(mine) and isSelectable()).performScrollTo().assertIsNotSelected()
-            aboveAddButton(label(Res.string.items_filtered_empty))
-            save("$name-tasks-empty")
-            tab(label(Res.string.space_tab_calendar)).performClick()
-            controlled.beforeRead = { error("Calendar unavailable") }
-            val nextMonth = onNodeWithContentDescription(label(Res.string.calendar_next_month))
-            aboveAddButton(nextMonth)
-            nextMonth.performClick()
-            readable(label(Res.string.retry))
-            aboveAddButton(label(Res.string.retry))
-            save("$name-calendar-error")
         }
     }
 
     /** A filter must not leave the result reachable only underneath the floating add action. */
     private fun ComposeUiTest.aboveAddButton(text: String) {
-        aboveAddButton(onNodeWithText(text))
-    }
-
-    private fun ComposeUiTest.aboveAddButton(target: SemanticsNodeInteraction) {
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        val target = onNodeWithText(text)
         val addOn = runBlocking { getString(Res.string.space_add_on_day, "") }
         val newTask = runBlocking { getString(Res.string.space_new_task) }
         val button = onNode(hasClickAction() and (hasContentDescription(addOn, substring = true) or hasContentDescription(newTask)))
             .fetchSemanticsNode().boundsInRoot
-        target.performScrollTo()
         val overlap = target.fetchSemanticsNode().boundsInRoot.bottom - button.top
         if (overlap >= 0f) {
             onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, overlap + 1f) }
@@ -246,17 +238,12 @@ class ItemFiltersVisualTest : ComposeTest() {
         )
     }
 
-    private fun ComposeUiTest.readable(text: String, selectable: Boolean = false, dialog: Boolean = false) {
-        val scope = when {
-            dialog -> hasAnyAncestor(isDialog())
-            selectable -> isSelectable()
-            else -> hasText(text)
-        }
+    private fun ComposeUiTest.readable(text: String, dialog: Boolean = false) {
+        val scope = if (dialog) hasAnyAncestor(isDialog()) else hasText(text)
         val matcher = hasText(text) and scope
         onNode(matcher).performScrollTo().assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
-        val textScope = if (selectable) hasAnyAncestor(isSelectable()) else scope
-        onNode(hasText(text) and textScope, useUnmergedTree = true)
+        onNode(hasText(text) and scope, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
         assertEquals(
@@ -274,7 +261,7 @@ class ItemFiltersVisualTest : ComposeTest() {
     }
 
     private fun ComposeUiTest.save(name: String, dialog: Boolean = false) {
-        val directory = File("build/issue-107-compact-visuals").apply { mkdirs() }
+        val directory = File("build/issue-385-visuals/tasks").apply { mkdirs() }
         val node = if (dialog) onNode(isDialog()) else onRoot()
         File(directory, "$name.png").outputStream().use {
             assertTrue(node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))

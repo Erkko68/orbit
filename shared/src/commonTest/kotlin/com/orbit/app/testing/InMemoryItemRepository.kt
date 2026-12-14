@@ -21,16 +21,15 @@ import com.orbit.app.domain.usecase.itemCostExpense
 import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.nextTurn
 import com.orbit.app.domain.usecase.recordAfterWrite
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 private const val LATEST_COMPLETIONS = 10
 
@@ -52,14 +51,6 @@ class InMemoryItemRepository(
     private var createdEntries = 0
 
     override fun observeItems(spaceId: String): Flow<List<Item>> = items.map { it[spaceId].orEmpty() }
-
-    override fun observeAgenda(spaceId: String, until: LocalDate): Flow<List<Item>> =
-        observeItems(spaceId).map { all ->
-            all.filter { item ->
-                val date = item.modules.schedule?.date
-                item.status is ItemStatus.Open && date != null && date <= until
-            }
-        }
 
     override suspend fun create(spaceId: String, item: NewItem): String {
         val id = "item-${++created}"

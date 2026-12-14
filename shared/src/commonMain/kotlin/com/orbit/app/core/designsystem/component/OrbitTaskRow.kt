@@ -37,37 +37,52 @@ fun OrbitTaskRow(
     labelMaxLines: Int = 1,
     warnings: List<String> = emptyList(),
 ) {
-    val scheme = MaterialTheme.colorScheme
     OrbitGroupRow(modifier, onClick = onClick, done = checked) {
         OrbitCheck(checked, onCheckedChange, checkDescription, enabled = enabled, compact = true)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+        TaskWords(title, label, done = checked, overdue, Modifier.weight(1f), summary, labelMaxLines, warnings)
+        if (faces.isNotEmpty()) OrbitFaceStack(faces)
+    }
+}
+
+/** What an item's row says: its title, quiet once [done], a line of [summary], its [label] and its [warnings]. */
+@Composable
+internal fun TaskWords(
+    title: String,
+    label: String?,
+    done: Boolean,
+    overdue: Boolean,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    labelMaxLines: Int = 1,
+    warnings: List<String> = emptyList(),
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (done) scheme.onSurfaceVariant else scheme.onSurface,
+            maxLines = TITLE_LINES,
+            overflow = TextOverflow.Ellipsis,
+        )
+        summary?.let {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (checked) scheme.onSurfaceVariant else scheme.onSurface,
-                maxLines = TITLE_LINES,
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            summary?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            label?.let {
-                Text(
-                    text = it,
-                    style = OrbitTheme.data.small,
-                    color = if (overdue) scheme.error else Color.Unspecified,
-                    maxLines = labelMaxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            warnings.forEach { OrbitWarningText(it) }
         }
-        if (faces.isNotEmpty()) OrbitFaceStack(faces)
+        label?.let {
+            Text(
+                text = it,
+                style = OrbitTheme.data.small,
+                color = if (overdue) scheme.error else Color.Unspecified,
+                maxLines = labelMaxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        warnings.forEach { OrbitWarningText(it) }
     }
 }

@@ -92,14 +92,15 @@ Every folder in `feature/`. What they do, and the rules behind them, is in [How 
 | `space` | The list of spaces, with a `card/` per space |
 | `newspace` | Create a space, or join one with a code |
 | `spacetemplate` | The templates a new space can start from |
-| `spacehome` | One space: header, bottom bar, and the `calendar/`, `items/` (Tasks), `expenses/` and `quickadd/` components |
+| `spacehome` | One space: header, bottom bar, and the `items/` (Tasks), `calendar/` (its month) and `expenses/` components |
 | `spacesettings` | A space's settings, and `invite/` |
 | `member` | A member's page, with `fairness/`, `away/` and `activity/` |
 | `activity` | The space's activity history, with undo |
 | `item` | One item: its modules as cards, the schedule, reminder, effort and checklist editors, and `history/` |
 | `expense` | The expense form: payer, date, split, and receipt scan |
-| `assistant` | The interview, `consent/` and `dictation/` |
-| `planreview` | The board where the user confirms a proposed plan |
+| `completed` | What is done in a space, by day |
+| `assistant` | The chat and its plan, `consent/` and `dictation/` |
+| `planreview` | The board where the user confirms a template's plan |
 | `contextualtip` | The dismissible tips |
 
 ## Dependency injection
@@ -124,17 +125,17 @@ stateDiagram-v2
     Spaces --> Account
     Spaces --> NewSpace
     Spaces --> Templates
-    Spaces --> Interview: assistant
+    Spaces --> NewSpacePlan: assistant
     NewSpace --> SpaceHome: created or joined
-    NewSpace --> Interview
+    NewSpace --> NewSpacePlan
     Templates --> PlanReview
-    Interview --> PlanReview
+    NewSpacePlan --> SpaceHome: saved
     PlanReview --> SpaceHome: saved
     PlanReview --> Item: open a proposal
     SpaceHome --> Item: open or add an item
     SpaceHome --> Expense: open or add an expense
-    SpaceHome --> Interview
-    SpaceHome --> PlanReview: quick add, several items
+    SpaceHome --> Completed
+    Completed --> Item
     SpaceHome --> SpaceSettings
     SpaceHome --> Account
     SpaceHome --> Spaces: switch space

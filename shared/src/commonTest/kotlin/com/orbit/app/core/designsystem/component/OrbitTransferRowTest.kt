@@ -5,15 +5,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.ic_wallet
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -32,7 +39,7 @@ class OrbitTransferRowTest : ComposeTest() {
             OrbitTheme {
                 OrbitTransferRow(
                     faces, "You owe Bea", "12,40 €", Modifier.width(360.dp),
-                    action = "Pay", actionIcon = Res.drawable.ic_wallet, actionDescription = "Mark as paid: You owe Bea",
+                    action = "Pay", actionDescription = "Mark as paid: You owe Bea",
                     onPaid = { asked++ },
                 )
             }
@@ -56,7 +63,7 @@ class OrbitTransferRowTest : ComposeTest() {
                 OrbitTheme {
                     OrbitTransferRow(
                         faces, "Devi a Valerio", "123,45 €", Modifier.width(320.dp),
-                        action = "Paga", actionIcon = Res.drawable.ic_wallet, actionDescription = "Segna come pagato",
+                        action = "Paga", actionDescription = "Segna come pagato",
                         onPaid = { asked++ }, enabled = false,
                     )
                 }

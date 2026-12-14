@@ -8,7 +8,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0002](0002-firestore-data-model.md) | The Firestore data model for users, spaces, memberships, items and invitations, and the roles | Accepted, `ownerId` superseded by 0004 |
 | [0003](0003-balances-on-device.md) | Balances are derived on the device, in the domain, never stored | Accepted |
 | [0004](0004-leaving-and-handing-over-a-space.md) | The space names its owner in `ownerId`; the owner hands over or deletes, never leaves | Accepted, who receives it narrowed by 0009 |
-| [0005](0005-bottom-bar-inside-a-space.md) | Only a space has a bottom bar, and its title switches spaces | Accepted |
+| [0005](0005-bottom-bar-inside-a-space.md) | Only a space has a bottom bar, and its title switches spaces | Accepted, destinations superseded by 0027 |
 | [0006](0006-dictation-through-the-platform-recognisers.md) | Voice dictation uses each platform's own speech recogniser, not ML Kit | Accepted |
 | [0007](0007-assistant-on-our-own-server.md) | The assistant runs on our own server in Docker, next to its model (Gemma 4) | Accepted, Gemini fallback dropped by #297, `cryptography` added by 0019 |
 | [0007](0007-one-item.md) | There is one item, and it can have several people | Accepted |
@@ -31,6 +31,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0024](0024-receipt-lines-read-on-the-phone.md) | Receipt lines are read on the phone from the line geometry; a difference is a line to check | Proposed |
 | [0025](0025-advisory-plan-checks.md) | Advisory plan checks, weekly effort thresholds and shared manual-editor warnings | Proposed |
 | [0026](0026-assignment-acceptance.md) | An assignment made by someone else is accepted or declined by its assignee | Proposed |
+| [0027](0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md) | Calendar and Tasks are one destination, and the assistant is a chat with its plan inside | Proposed |
 
 ## Writing one
 

@@ -29,7 +29,6 @@ private val Neutral50 = Color(0xFF77767D)
 private val Neutral60 = Color(0xFF919097)
 private val Neutral70 = Color(0xFFABAAB2)
 private val Neutral80 = Color(0xFFC6C6CD)
-private val Neutral90 = Color(0xFFE2E2E9)
 private val Neutral92 = Color(0xFFE8E7EF)
 private val Neutral94 = Color(0xFFEEEDF5)
 
@@ -89,7 +88,7 @@ internal val LightColors = lightColorScheme(
     inverseSurface = Ink,
     inverseOnSurface = White,
     outline = Neutral50,
-    outlineVariant = Neutral90,
+    outlineVariant = Neutral80,
     error = DangerLight,
     onError = White,
 )
@@ -136,7 +135,7 @@ internal val DarkColors = darkColorScheme(
 data class OrbitAccent(
     /** Avatars, the add button and the mark. Decorative on the page. */
     val fill: Color,
-    /** The loud fills: a colour header, a selected day, the turn card's action. */
+    /** The loud fills: a colour header, a selected day. */
     val vivid: Color,
     /** The warm fill that sits next to [vivid]. */
     val partner: Color,

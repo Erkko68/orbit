@@ -73,7 +73,7 @@ Fakes cannot show sync between phones, offline work or notifications. Run this b
 **Joining and sync**
 
 - [ ] A creates a space and shares an invitation. B joins with the code. Each phone shows the other in the space's faces within a few seconds.
-- [ ] A adds an item with a date. It appears on B's Tasks and Calendar without a refresh.
+- [ ] A adds an item with a date. It appears on B's Tasks, in the list and on the month, without a refresh.
 - [ ] B renames it and ticks a checklist entry. A sees both changes.
 - [ ] A and B edit different fields of the same item at the same time. Both edits are kept.
 - [ ] B completes the item. A sees it done, by B. A turn item moves to its next person on both phones.
@@ -82,8 +82,8 @@ Fakes cannot show sync between phones, offline work or notifications. Run this b
 **Offline**
 
 - [ ] B turns on airplane mode and adds, edits and completes an item. Each change shows at once on B.
-- [ ] The assistant is disabled on B and says it needs a connection. Adding by hand still works.
-- [ ] A turns the assistant off in the account screen: its entry points are disabled and say so, and adding by hand still works. Turning it on again asks for the AI consent only if it was withdrawn (or never given).
+- [ ] The assistant on B says it needs a connection. Adding by hand still works.
+- [ ] A turns the assistant off in the account screen: its tab says so, and adding by hand still works. Turning it on again asks for the AI consent only if it was withdrawn (or never given).
 - [ ] B turns airplane mode off. A gets B's offline changes, and nothing is duplicated or lost.
 - [ ] B closes the app while offline, reopens it and still sees the space and its items from the cache.
 

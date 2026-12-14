@@ -72,8 +72,7 @@ private val ENTRY_SETTLE = 450.milliseconds
  *
  * With a [proposalId] it is a proposal of the assistant's plan under review (#75): a new item filled in from it, whose
  * Done hands it back to the [plan] instead of writing it, and whose delete takes it out of the plan. Its space may not
- * exist yet (an empty [spaceId]): then the user is its only member, and it has no cost, which needs a ledger. With
- * [quickAdd] the proposal is the one item a quick add proposed (#93): a new item filled in from it, which Create writes.
+ * exist yet (an empty [spaceId]): then the user is its only member, and it has no cost, which needs a ledger.
  */
 class ItemViewModel(
     private val spaceId: String,
@@ -84,10 +83,9 @@ class ItemViewModel(
     auth: AuthRepository,
     private val plan: PlanDraft,
     date: String = "",
-    quickAdd: Boolean = false,
 ) : ViewModel() {
     private val isNew = itemId.isEmpty()
-    private val proposing = proposalId.isNotEmpty() && !quickAdd
+    private val proposing = proposalId.isNotEmpty()
     private val proposal = plan.review.value?.proposals?.firstOrNull { it.id == proposalId }?.item
 
     /** What the user is doing on the screen. The rest stays empty: [uiState] fills it from the repositories. */

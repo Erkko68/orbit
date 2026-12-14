@@ -26,6 +26,7 @@ internal data class AdjustRequestData(
     val members: List<InterviewMemberDocument>,
     val items: List<String>,
     val proposals: List<ItemProposalDocument>,
+    val conversation: List<ChatLineDocument>,
 )
 
 /** One entry of `adjustment.v1.json`: the proposal it keeps or changes (`p1`), if any, and the item it is now. */

@@ -1,18 +1,20 @@
 package com.orbit.app.feature.assistant.ui
 
-import com.orbit.app.core.PlanDraft
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -20,30 +22,30 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
-import com.orbit.app.domain.model.Plan
-import com.orbit.app.feature.assistant.InterviewViewModel
-import com.orbit.app.testing.FakeDictation
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.Removal
-import kotlinx.coroutines.flow.first
-import androidx.compose.ui.test.performScrollTo
+import com.orbit.app.domain.repository.AuthRepository
+import com.orbit.app.testing.FakeDictation
+import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
-import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.ScriptedAssistantRepository
 import com.orbit.app.testing.startTestKoin
-import kotlinx.coroutines.runBlocking
-import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.koin.core.context.stopKoin
 
 @OptIn(ExperimentalTestApi::class)
-class InterviewScreenTest : ComposeTest() {
+class AssistantScreenTest : ComposeTest() {
     private val who = InterviewQuestion("q1", "Who lives there?", listOf("Roommates", "Family"), false, true)
     private val rooms = InterviewQuestion("q2", "Which rooms?", listOf("Kitchen", "Bathroom"), true, false)
     private val noPlan = InterviewStep.PlanReady(Plan(space = null, items = emptyList()))
@@ -55,31 +57,109 @@ class InterviewScreenTest : ComposeTest() {
     }
     private val dictation = FakeDictation()
     private val items = InMemoryItemRepository(auth)
-    private var closed = 0
-    private var plans = 0
+    private val spaces = InMemorySpaceRepository(auth).apply { runBlocking { createSpace("Flat 4B", accent = 0) } }
+    private var saved: String? = null
+    private var tidied = 0
 
     @AfterTest
     fun tearDown() {
         stopKoin()
     }
 
-    private fun ComposeUiTest.show(assistant: ScriptedAssistantRepository) {
-        startTestKoin(auth = auth, spaces = InMemorySpaceRepository(auth), assistant = assistant, dictation = dictation)
+    private fun ComposeUiTest.show(
+        assistant: ScriptedAssistantRepository,
+        auth: AuthRepository = this@AssistantScreenTest.auth,
+        unavailable: String? = null,
+    ) {
+        startTestKoin(auth = auth, spaces = spaces, items = items, assistant = assistant, dictation = dictation)
         setContent {
             OrbitTheme {
-                InterviewScreen(
-                    spaceId = "space-1",
-                    onClose = { closed++ },
-                    onPlanReady = { plans++ },
-                    viewModel = InterviewViewModel("space-1", assistant, PlanDraft(), items),
-                )
+                AssistantScreen("space-1", {}, { saved = it }, unavailable = unavailable, onTidyUp = { tidied++ })
             }
         }
     }
 
+    /** Opens the chat and starts planning: the first answer is the user's, and the scripted steps follow. */
+    private fun ComposeUiTest.plan(assistant: ScriptedAssistantRepository) {
+        show(assistant)
+        onNodeWithText("Plan something").performScrollTo().performClick()
+        say("The flat")
+    }
+
+    private fun ComposeUiTest.say(text: String) {
+        onNode(hasSetTextAction()).performTextInput(text)
+        onNodeWithContentDescription("Send").performClick()
+    }
+
+    @Test
+    fun opensOnWhatItCanDo() = runComposeUiTest {
+        show(ScriptedAssistantRepository(emptyList()))
+
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Stop").assertDoesNotExist()
+        onNodeWithText("Tidy up").performScrollTo().performClick()
+        assertEquals(1, tidied)
+        onNodeWithText("Plan something").performScrollTo().performClick()
+        onNodeWithText("What are you planning?").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Stop").performClick()
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun whenItCannotBeUsedItSaysWhyAndTidyingUpStillWorks() = runComposeUiTest {
+        show(ScriptedAssistantRepository(emptyList()), unavailable = "No connection")
+
+        onNodeWithText("No connection").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        onNodeWithText("Plan something").performScrollTo().performClick()
+        onNodeWithText("What are you planning?").assertDoesNotExist()
+        onNodeWithText("Tidy up").performScrollTo().performClick()
+        assertEquals(1, tidied)
+    }
+
+    @Test
+    fun aLineBecomesAPlanInTheChatThatSavesWithoutWhatIsLeftOut() = runComposeUiTest {
+        show(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent"), NewItem("Bins")))))
+        say("rent and bins")
+
+        onNodeWithText("Here is what I would add.").assertExists()
+        onNodeWithText("Bins").performClick()
+        onNodeWithText("Leave out").performClick()
+        onNodeWithText("Bins").assertDoesNotExist()
+        onNodeWithText("1 task left out").assertExists()
+        onNodeWithText("Undo").performClick()
+        onNodeWithText("Bins").performClick()
+        onNodeWithText("Leave out").performClick()
+
+        onNodeWithText("Save to Flat 4B").performClick()
+        onNodeWithText("Saved to Flat 4B").assertExists()
+        onNodeWithText("See tasks").performClick()
+        assertEquals("space-1", saved)
+        assertEquals(listOf("Rent"), runBlocking { items.observeItems("space-1").first() }.map { it.title })
+    }
+
+    @Test
+    fun writingOnChangesThePlanAndMarksWhatIsNew() = runComposeUiTest {
+        show(
+            ScriptedAssistantRepository(
+                emptyList(), quickAdds = listOf(listOf(NewItem("Rent"))),
+                adjustments = listOf(listOf(AdjustedProposal("proposal-0", NewItem("Rent")), AdjustedProposal(null, NewItem("Bins")))),
+                replies = listOf("I added the bins."),
+            ),
+        )
+        say("rent")
+        say("and the bins")
+
+        onNodeWithText("I added the bins.").assertExists()
+        onNodeWithText("New").assertExists()
+        onAllNodesWithText("Save to Flat 4B").assertCountEquals(1)
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Earlier plan · 1 task"))
+        onNodeWithText("Earlier plan · 1 task").assertIsDisplayed()
+    }
+
     @Test
     fun answersWithAChipAndTheAnswerJoinsTheChat() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.Ask(rooms))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.Ask(rooms))))
 
         onNodeWithText("Who lives there?").assertIsDisplayed()
         onNodeWithContentDescription("Send").assertIsNotEnabled()
@@ -97,7 +177,7 @@ class InterviewScreenTest : ComposeTest() {
     @Test
     fun theChatStaysOnTheNewestQuestion() = runComposeUiTest {
         val questions = (1..6).map { InterviewQuestion("q$it", "Question $it?", listOf("Answer $it"), false, false) }
-        show(ScriptedAssistantRepository(questions.map { InterviewStep.Ask(it) }))
+        plan(ScriptedAssistantRepository(questions.map { InterviewStep.Ask(it) }))
 
         for (question in questions.dropLast(1)) {
             onNodeWithText(question.options.single()).performClick()
@@ -111,9 +191,8 @@ class InterviewScreenTest : ComposeTest() {
     @Test
     fun skipsGoesBackAndDecides() = runComposeUiTest {
         val suggested = who.copy(suggestion = "Family")
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(suggested), InterviewStep.Ask(rooms), InterviewStep.Ask(rooms))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(suggested), InterviewStep.Ask(rooms), InterviewStep.Ask(rooms))))
 
-        onNodeWithText("Back").assertDoesNotExist()
         tapOnQuestion("Skip")
         onNodeWithText("Skipped").assertIsDisplayed()
         onNodeWithText("Which rooms?").assertIsDisplayed()
@@ -138,7 +217,7 @@ class InterviewScreenTest : ComposeTest() {
 
     @Test
     fun deletedTextStaysDeletedWhenAChipIsPicked() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who))))
 
         onNode(hasSetTextAction()).performTextInput("abc")
         onNode(hasSetTextAction()).performTextReplacement("ab")
@@ -153,7 +232,7 @@ class InterviewScreenTest : ComposeTest() {
 
     @Test
     fun deletedDictationStaysDeletedWhileTheMicrophoneListens() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who))))
 
         onNodeWithContentDescription("Dictate").performClick()
         runOnIdle { dictation.say("three of us") }
@@ -168,7 +247,7 @@ class InterviewScreenTest : ComposeTest() {
 
     @Test
     fun answersInWordsTypedOrDictated() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), noPlan)))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), noPlan)))
 
         onNode(hasSetTextAction()).performTextInput("We are")
         onNodeWithContentDescription("Dictate").performClick()
@@ -178,13 +257,12 @@ class InterviewScreenTest : ComposeTest() {
         onNodeWithContentDescription("Stop dictating").performClick()
         onNodeWithContentDescription("Send").performClick()
 
-        waitForIdle()
-        assertEquals(1, plans)
+        onNodeWithText("I found nothing to add", substring = true).assertExists()
     }
 
     @Test
     fun aQuestionWithoutFreeTextCannotBeTyped() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(rooms))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(rooms))))
 
         onNodeWithText("Which rooms?").assertIsDisplayed()
         onNode(hasSetTextAction()).assertDoesNotExist()
@@ -193,7 +271,7 @@ class InterviewScreenTest : ComposeTest() {
 
     @Test
     fun anAssistantThatIsNotAvailableSaysSoAndOffersToTryAgain() = runComposeUiTest {
-        show(
+        plan(
             ScriptedAssistantRepository(
                 steps = listOf(InterviewStep.Ask(who)),
                 failures = mapOf(0 to AssistantException(AssistantError.UNAVAILABLE)),
@@ -208,8 +286,8 @@ class InterviewScreenTest : ComposeTest() {
     }
 
     @Test
-    fun aRefusalOnlyLeavesClosingTheChat() = runComposeUiTest {
-        show(
+    fun aRefusalCannotBeTriedAgain() = runComposeUiTest {
+        plan(
             ScriptedAssistantRepository(
                 steps = emptyList(),
                 failures = mapOf(0 to AssistantException(AssistantError.QUOTA_EXCEEDED)),
@@ -219,34 +297,28 @@ class InterviewScreenTest : ComposeTest() {
         onNodeWithText("That's all for now").assertIsDisplayed()
         onNodeWithText("Try again").assertDoesNotExist()
         onNodeWithContentDescription("Send").assertIsNotEnabled()
-        onNodeWithContentDescription("Close").performClick()
-
-        assertEquals(1, closed)
     }
 
     @Test
-    fun decliningTheConsentClosesTheChat() = runComposeUiTest {
+    fun decliningTheConsentSendsNothingAndKeepsWhatWasWritten() = runComposeUiTest {
         val assistant = ScriptedAssistantRepository(listOf(InterviewStep.Ask(who)))
         val fresh = InMemoryAuthRepository().apply { runBlocking { register("bo@orbit.app", "secret", "Bo") } }
-        startTestKoin(auth = fresh, spaces = InMemorySpaceRepository(fresh), assistant = assistant, dictation = dictation)
-        setContent {
-            OrbitTheme {
-                InterviewScreen("space-1", onClose = { closed++ }, onPlanReady = {}, viewModel = InterviewViewModel("space-1", assistant, PlanDraft(), items))
-            }
-        }
+        show(assistant, auth = fresh)
+        say("pay the rent")
 
-        onNodeWithText("Set up by hand").performClick()
+        onNodeWithText("Before the assistant starts").assertIsDisplayed()
+        onNodeWithText("Set up by hand").performScrollTo().performClick()
 
-        waitForIdle()
-        assertEquals(1, closed)
-        assertEquals(0, assistant.calls.size)
+        onNodeWithText("Before the assistant starts").assertDoesNotExist()
+        onNodeWithText("pay the rent").assertIsDisplayed()
+        assertEquals(0, assistant.lines.size)
     }
 
     @Test
     fun aRemovalRequestShowsTheProposalAndDeletesWhatStaysTicked() = runComposeUiTest {
         val (bins, plants) = runBlocking { items.create("space-1", NewItem("Bins")) to items.create("space-1", NewItem("Plants")) }
         val removal = InterviewStep.RemovalReady(listOf(Removal(bins, "Bins", "Not done since March"), Removal(plants, "Plants", "")))
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), removal)))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), removal)))
 
         onNodeWithText("Family").performClick()
         onNodeWithContentDescription("Send").performClick()
@@ -257,14 +329,13 @@ class InterviewScreenTest : ComposeTest() {
         onNodeWithContentDescription("Keep Plants").performScrollTo().performClick()
         onNodeWithText("Delete 1 item").performScrollTo().performClick()
 
-        waitForIdle()
-        assertEquals(1, closed)
+        onNodeWithText("What needs doing?").assertExists()
         assertEquals(listOf("Plants"), runBlocking { items.observeItems("space-1").first() }.map { it.title })
     }
 
     @Test
     fun aProposalOfNothingSaysSoAndOffersNoDelete() = runComposeUiTest {
-        show(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.RemovalReady(emptyList()))))
+        plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.RemovalReady(emptyList()))))
 
         onNodeWithText("Family").performClick()
         onNodeWithContentDescription("Send").performClick()
