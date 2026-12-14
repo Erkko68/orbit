@@ -137,7 +137,7 @@ The signed-in user's private profile. Only its owner reads or writes it.
 | `language` | string | yes | `es`, `ca`, `it` or `en`, from the phone. Refreshed on every sign-in. For the server only: the app reads the phone's. |
 | `timeZone` | string | yes | IANA id, from the phone. Same as `language`. |
 | `createdAt` | timestamp | yes | Server time |
-| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to the AI provider (#71). Missing until then, so the notice is asked once per account, on any device. Withdrawing it (#112) deletes the field, so the notice is asked again. |
+| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to our assistant server and its model (#71, #387). Missing until then, so the notice is asked once per account, on any device. Withdrawing it (#112) deletes the field, so the notice is asked again. |
 | `assistantEnabled` | boolean | no | The switch in the account screen (#112). Missing counts as `true`, so profiles from before it keep the assistant on. `false` disables every way into the assistant, like having no connection, and keeps the manual paths. Turning it off keeps `aiConsentAt`; withdrawing the consent sets it to `false`. The app enforces it: the assistant server does not read it. |
 
 The email is not stored: it comes from the Firebase Auth account.

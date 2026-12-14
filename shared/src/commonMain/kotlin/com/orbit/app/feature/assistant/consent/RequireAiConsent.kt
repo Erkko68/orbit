@@ -27,7 +27,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Makes sure the user accepted what the assistant sends to the AI provider, then reports whether they go on
+ * Makes sure the user accepted what the assistant sends to our assistant server, then reports whether they go on
  * with it. Show it when the user opens the assistant, and remove it once [onResult] is called: true opens
  * the assistant, false is the manual path. A user who accepted before is never asked again.
  */

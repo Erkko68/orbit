@@ -179,7 +179,7 @@ class AccountScreenTest : ComposeTest() {
         runBlocking { auth.acceptAiConsent() }
         show()
 
-        onNodeWithText("You accepted what the assistant sends to the AI provider.").performScrollTo().assertIsDisplayed()
+        onNodeWithText("You accepted what the assistant sends to Orbit's own server.").performScrollTo().assertIsDisplayed()
         onNodeWithText("AI consent").performScrollTo().performClick()
         onNodeWithText("The assistant turns off. If you turn it on again, Orbit asks first.").assertIsDisplayed()
         dialogButton("Withdraw consent").performClick()
