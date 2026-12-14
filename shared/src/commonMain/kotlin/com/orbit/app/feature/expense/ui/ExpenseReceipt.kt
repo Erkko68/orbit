@@ -25,8 +25,8 @@ import com.orbit.app.core.receipt.ReceiptImagePicker
 import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.feature.expense.ExpenseUiState
 import com.orbit.app.feature.expense.ExpenseViewModel
-import com.orbit.app.feature.expense.ReceiptLine
-import com.orbit.app.feature.expense.ReceiptScanFailure
+import com.orbit.app.feature.expense.receipt.ReceiptLine
+import com.orbit.app.feature.expense.receipt.ReceiptScanFailure
 import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -40,7 +40,7 @@ import kotlin.math.absoluteValue
 /** "Scan receipt" while the form can start from a photo, the wait while it is read, and why it filled nothing in. */
 @Composable
 internal fun ReceiptScan(state: ExpenseUiState, viewModel: ExpenseViewModel) {
-    if (state.scanning) {
+    if (state.receiptDraft.scanning) {
         OrbitLoadingState(stringResource(Res.string.expense_scanning), Modifier.fillMaxWidth())
     } else if (state.canScan) {
         OrbitGroup(listOf("scan"), key = { it }, modifier = Modifier.fillMaxWidth()) {
@@ -53,7 +53,7 @@ internal fun ReceiptScan(state: ExpenseUiState, viewModel: ExpenseViewModel) {
             )
         }
     }
-    state.scanFailure?.let { OrbitErrorText(stringResource(it.message)) }
+    state.receiptDraft.failure?.let { OrbitErrorText(stringResource(it.message)) }
 }
 
 private val ReceiptScanFailure.message
@@ -82,13 +82,13 @@ internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
     OrbitSectionHeader(
         title = stringResource(Res.string.expense_receipt_lines),
         modifier = Modifier.fillMaxWidth(),
-        count = if (state.receiptLines.isEmpty()) {
+        count = if (state.receiptDraft.lines.isEmpty()) {
             null
         } else {
-            stringResource(Res.string.expense_receipt_lines_total, formatMoney(state.receiptLinesTotal, state.currency))
+            stringResource(Res.string.expense_receipt_lines_total, formatMoney(state.receiptDraft.total, state.currency))
         },
     )
-    val rows = state.receiptLines.map { ReceiptRow.Line(it) } +
+    val rows = state.receiptDraft.lines.map { ReceiptRow.Line(it) } +
             listOfNotNull(state.receiptDifference?.let { ReceiptRow.ToCheck(it) }) + ReceiptRow.Add
     val key = { row: ReceiptRow ->
         when (row) {
@@ -136,7 +136,7 @@ internal fun ReceiptLines(state: ExpenseUiState, viewModel: ExpenseViewModel) {
  */
 @Composable
 internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
-    val draft = state.lineDraft ?: return
+    val draft = state.receiptDraft.line ?: return
     OrbitSheet(
         title = stringResource(
             if (draft.id == null) Res.string.expense_receipt_add_line else Res.string.expense_receipt_line,

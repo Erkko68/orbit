@@ -32,6 +32,8 @@ import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.matchBoughtEntries
 import com.orbit.app.domain.usecase.readReceipt
+import com.orbit.app.feature.expense.receipt.ReceiptDraft
+import com.orbit.app.feature.expense.receipt.ReceiptScanFailure
 import com.orbit.app.feature.expense.split.SharesDraft
 import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.channels.Channel
@@ -44,7 +46,6 @@ import kotlinx.coroutines.flow.stateIn
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlin.math.absoluteValue
 
 /**
  * One explicit Save writes a new entry or edits the existing one. Nothing is persisted while typing. With an [itemId]
@@ -171,17 +172,23 @@ class ExpenseViewModel(
         val current = uiState.value
         if (current.idle && current.bought == null) {
             form.value = change(
-                current.copy(sharesDraft = current.sharesDraft.copy(conversionFailed = false), scanFailure = null),
+                current.copy(
+                    sharesDraft = current.sharesDraft.copy(conversionFailed = false),
+                    receiptDraft = current.receiptDraft.copy(failure = null),
+                ),
             ).copy(failed = false)
         }
     }
+
+    private fun editShares(change: (SharesDraft) -> SharesDraft) = edit { it.copy(sharesDraft = change(it.sharesDraft)) }
+    private fun editReceipt(change: (ReceiptDraft) -> ReceiptDraft) =
+        edit { it.copy(receiptDraft = change(it.receiptDraft)) }
 
     fun onTitleChange(value: String) = edit { it.copy(title = value) }
 
     /** The amount takes only what it can hold: a letter or a sign never reaches the state. */
     fun onAmountChange(value: String) = edit {
-        if (!isMoneyInput(value) || value == it.amount) return@edit it
-        it.copy(amount = value, sharesDraft = it.sharesDraft.copy(changed = true))
+        if (isMoneyInput(value) && value != it.amount) it.withAmount(value) else it
     }
 
     fun openPayerPicker() = edit { it.copy(pickingPayer = true) }
@@ -194,8 +201,8 @@ class ExpenseViewModel(
 
     fun pickDate(day: LocalDate) = edit { it.copy(date = day, pickingDate = false) }
 
-    fun scanReceipt() = edit { if (it.canScan) it.copy(choosingReceipt = true, scanFailure = null) else it }
-    fun dismissScan() = update { it.copy(choosingReceipt = false) }
+    fun scanReceipt() = edit { if (it.canScan) it.copy(receiptDraft = it.receiptDraft.choosePhoto()) else it }
+    fun dismissScan() = update { it.copy(receiptDraft = it.receiptDraft.closePhoto()) }
 
     /**
      * The camera or the gallery answered. A photo is read on the phone (ADR 0024), and what is found only fills in the
@@ -205,104 +212,53 @@ class ExpenseViewModel(
      */
     fun onReceiptPick(pick: ReceiptPick) {
         when (pick) {
-            ReceiptPick.Cancelled -> edit { it.copy(choosingReceipt = false) }
-            ReceiptPick.NoCamera ->
-                edit { it.copy(choosingReceipt = false, scanFailure = ReceiptScanFailure.NO_CAMERA) }
-
-            ReceiptPick.Failed -> edit { it.copy(choosingReceipt = false, scanFailure = ReceiptScanFailure.FAILED) }
-
+            ReceiptPick.Cancelled -> editReceipt { it.closePhoto() }
+            ReceiptPick.NoCamera -> editReceipt { it.withFailure(ReceiptScanFailure.NO_CAMERA) }
+            ReceiptPick.Failed -> editReceipt { it.withFailure(ReceiptScanFailure.FAILED) }
             is ReceiptPick.Picked -> recognise(pick.image)
         }
     }
 
     private fun recognise(image: ReceiptImage) {
         if (!uiState.value.canScan) return
-        edit { it.copy(choosingReceipt = false, scanning = true, scanFailure = null) }
+        editReceipt { it.startScan() }
         viewModelScope.launch {
-            val lines = attempt("Reading a receipt for $spaceId") { receipts.recognise(image) }
+            val text = attempt("Reading a receipt for $spaceId") { receipts.recognise(image) }.getOrNull()
             // What was typed while it read stays; the scan only replaces the amount and the lines, and fills in an
             // empty title.
             form.value = requireNotNull(form.value).let { current ->
-                val decimals = currencyDecimals(current.currency)
-                val reading = lines.getOrNull()?.let { readReceipt(it, decimals) }
-                current.copy(
-                    scanning = false,
-                    scanFailure = when {
-                        reading == null -> ReceiptScanFailure.FAILED
-                        lines.getOrThrow().isEmpty() -> ReceiptScanFailure.NO_TEXT
-                        reading.total == null -> ReceiptScanFailure.NO_TOTAL
-                        else -> null
-                    },
+                val decimals = current.decimals
+                val reading = text?.let { readReceipt(it, decimals) }
+                val filled = current.copy(
                     title = reading?.merchant?.takeIf { current.title.isBlank() } ?: current.title,
-                    amount = reading?.total?.let { moneyInput(it, current.locale, decimals) } ?: current.amount,
-                    sharesDraft = current.sharesDraft.let {
-                        it.copy(changed = it.changed || reading?.total != null)
-                    },
-                    receiptLines = reading?.items?.mapIndexed { index, item ->
-                        ReceiptLine(index + 1, item.name, item.quantity, item.amount)
-                    } ?: current.receiptLines,
-                    lineDraft = null,
+                    receiptDraft = current.receiptDraft.withReading(reading, foundText = !text.isNullOrEmpty()),
                 )
+                reading?.total?.let { filled.withAmount(moneyInput(it, current.locale, decimals)) } ?: filled
             }
         }
     }
 
-    /** A line of the receipt opens in its sheet, to change or remove it. A discount shows what it takes off. */
-    fun openReceiptLine(id: Int) = edit { state ->
-        val line = state.receiptLines.firstOrNull { it.id == id } ?: return@edit state
-        val amount = moneyInput(line.amount.absoluteValue, state.locale, currencyDecimals(state.currency))
-        state.copy(lineDraft = ReceiptLineDraft(id, line.name, amount, line.quantity, line.members))
+    fun openReceiptLine(id: Int) = edit {
+        it.copy(receiptDraft = it.receiptDraft.openLine(id, it.locale, it.decimals))
     }
 
-    /** A line the scan missed, added by hand. */
-    fun addReceiptLine() = edit { it.copy(lineDraft = ReceiptLineDraft()) }
-    fun onLineNameChange(value: String) = edit { it.copy(lineDraft = it.lineDraft?.copy(name = value)) }
-    fun onLineAmountChange(value: String) = edit {
-        if (isMoneyInput(value)) it.copy(lineDraft = it.lineDraft?.copy(amount = value)) else it
+    fun addReceiptLine() = editReceipt { it.addLine() }
+    fun onLineNameChange(value: String) = editReceipt { it.withLineName(value) }
+    fun onLineAmountChange(value: String) = editReceipt { it.withLineAmount(value) }
+    fun onLineQuantityChange(value: Int) = editReceipt { it.withLineQuantity(value) }
+    fun toggleLineMember(id: String) = edit {
+        it.copy(receiptDraft = it.receiptDraft.withLineMemberToggled(id, it.sharesDraft.selected))
     }
 
-    fun onLineQuantityChange(value: Int) = edit { it.copy(lineDraft = it.lineDraft?.copy(quantity = value)) }
-
-    /** Who had the line: starting from everyone, and back to everyone once all of the split have it again. */
-    fun toggleLineMember(id: String) = edit { state ->
-        val draft = state.lineDraft ?: return@edit state
-        val members = state.lineMembers(draft.members).let { if (id in it) it - id else it + id }
-        state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.sharesDraft.selected }))
+    fun dismissReceiptLine() = update { it.copy(receiptDraft = it.receiptDraft.closeLine()) }
+    fun saveReceiptLine() = edit {
+        it.copy(receiptDraft = it.receiptDraft.saveLine(it.locale, it.decimals))
     }
 
-    fun dismissReceiptLine() = update { it.copy(lineDraft = null) }
-
-    /** The sheet's line replaces the one it opened, keeping whether it is a discount, or joins the end. */
-    fun saveReceiptLine() = edit { state ->
-        val draft = state.lineDraft
-        val amount = state.lineDraftCents
-        if (draft == null || amount == null || !state.canSaveLine) return@edit state
-        val name = draft.name.trim()
-        val lines = if (draft.id == null) {
-            val id = (state.receiptLines.maxOfOrNull { it.id } ?: 0) + 1
-            state.receiptLines + ReceiptLine(id, name, draft.quantity, amount, draft.members)
-        } else {
-            state.receiptLines.map {
-                if (it.id != draft.id) return@map it
-                it.copy(
-                    name = name,
-                    quantity = draft.quantity,
-                    amount = if (it.amount < 0) -amount else amount,
-                    members = draft.members,
-                )
-            }
-        }
-        state.copy(receiptLines = lines, lineDraft = null)
-    }
-
-    fun removeReceiptLine() = edit { state ->
-        state.copy(receiptLines = state.receiptLines.filterNot { it.id == state.lineDraft?.id }, lineDraft = null)
-    }
-
-    private fun editShares(change: (SharesDraft) -> SharesDraft) = edit { it.copy(sharesDraft = change(it.sharesDraft)) }
+    fun removeReceiptLine() = editReceipt { it.removeLine() }
 
     fun selectSplit(mode: ExpenseSplit) = edit {
-        it.copy(sharesDraft = it.sharesDraft.withMode(mode, it.split, it.locale, currencyDecimals(it.currency)))
+        it.copy(sharesDraft = it.sharesDraft.withMode(mode, it.split, it.locale, it.decimals))
     }
 
     fun toggleMember(id: String) = edit {
@@ -371,7 +327,7 @@ class ExpenseViewModel(
      * are on one of its lines, or null when there are none. A discount is not something bought.
      */
     private suspend fun boughtBy(state: ExpenseUiState): BoughtOffer? {
-        val names = state.receiptLines.filter { it.amount > 0 }.map { it.name }
+        val names = state.receiptDraft.lines.filter { it.amount > 0 }.map { it.name }
         if (names.isEmpty()) return null
         val open = items.observeItems(spaceId).first().filter { it.doableBy(state.member?.userId, state.may) }
         val entries = matchBoughtEntries(names, open).takeIf { it.isNotEmpty() } ?: return null

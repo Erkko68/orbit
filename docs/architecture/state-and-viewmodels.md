@@ -125,6 +125,8 @@ An editor is not a ViewModel. Its state and its transitions are a plain immutabl
 - It has no coroutines, no repository and no Compose, so it is tested on its own (`ScheduleDraftTest`), without a ViewModel.
 - The `UiState` holds the draft as a field, `null` while its sheet is closed. The ViewModel function for an action is one line, `fun onScheduleTimePicked(hour: Int, minute: Int) = updateSchedule { it.withTime(hour, minute) }`, and the screen still calls one function per action.
 
+The expense form works the same way with two drafts: `feature/expense/split/SharesDraft.kt` (who shares it and what was typed for each) and `feature/expense/receipt/ReceiptDraft.kt` (the receipt's lines and its scan). Both are on the page and not only in a sheet, so they are never `null`. A draft holds no copy of what belongs to the form, such as the amount, the currency or the members: it takes them as parameters (`withMode(mode, split, locale, decimals)`), and what needs both, such as each person's cents, is a property of `ExpenseUiState`.
+
 The editors edit one entity, and the parts of a new entity live in its draft until Create, so a ViewModel each would split what has to be saved together. This follows the Android guidance on [state holders](https://developer.android.com/topic/architecture/ui-layer/stateholders): business logic and repository writes in the screen-level ViewModel, UI logic in plain state holders.
 
 ### Confirming and cancelling task details

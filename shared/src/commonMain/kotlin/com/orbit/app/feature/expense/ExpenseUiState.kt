@@ -17,6 +17,8 @@ import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.domain.usecase.ExpenseSplitProgress
 import com.orbit.app.domain.usecase.SplitDraft
 import com.orbit.app.domain.usecase.SplitLine
+import com.orbit.app.feature.expense.receipt.ReceiptDraft
+import com.orbit.app.feature.expense.receipt.ReceiptLine
 import com.orbit.app.feature.expense.split.SharesDraft
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
@@ -57,15 +59,8 @@ data class ExpenseUiState(
     val closed: Boolean = false,
     /** The phone can read text from a photo (the platform's recogniser, #78). */
     val scanAvailable: Boolean = false,
-    /** The sheet that offers the camera or the gallery is open. */
-    val choosingReceipt: Boolean = false,
-    /** A photo is being read. */
-    val scanning: Boolean = false,
-    val scanFailure: ReceiptScanFailure? = null,
-    /** What the scanned receipt was read as (#98), for review. Never saved: it checks the amount, and #99 splits by it. */
-    val receiptLines: List<ReceiptLine> = emptyList(),
-    /** The line open in its sheet, being added or changed. */
-    val lineDraft: ReceiptLineDraft? = null,
+    /** The receipt's lines and its scan, for review. Never saved. */
+    val receiptDraft: ReceiptDraft = ReceiptDraft(),
     /** The list entries the saved receipt seems to have bought, offered to tick before the screen closes (#100). */
     val bought: BoughtOffer? = null,
 ) {
@@ -76,7 +71,7 @@ data class ExpenseUiState(
     private val numbers: SplitDraft
         get() = sharesDraft.numbers(
             total = cents,
-            lines = receiptLines.map { SplitLine(it.amount, lineMembers(it.members)) },
+            lines = receiptDraft.lines.map { SplitLine(it.amount, lineMembers(it.members)) },
             locale = locale,
             decimals = decimals,
         )
@@ -87,9 +82,13 @@ data class ExpenseUiState(
     /** The currency's sign, on the side of the amount the device writes it. */
     val currencyPrefix: String? get() = currencySignBefore(currency)
     val currencySuffix: String? get() = currencySignAfter(currency)
-    private val decimals: Int get() = currencyDecimals(currency)
+    val decimals: Int get() = currencyDecimals(currency)
     val payer: ItemFace? get() = people.firstOrNull { it.id == paidBy }
     val cents: Long? get() = parseMoney(amount, locale, decimals)?.takeIf { it > 0 }
+
+    /** Another amount, which the saved cents no longer answer to. */
+    fun withAmount(amount: String): ExpenseUiState =
+        copy(amount = amount, sharesDraft = sharesDraft.copy(changed = true))
 
     /** What the empty amount shows: nothing yet, written the way the device writes money. */
     val amountPlaceholder: String get() = moneyInput(0, locale, decimals)
@@ -144,7 +143,7 @@ data class ExpenseUiState(
     val idle: Boolean get() = !loading && !loadFailed && !missing && !submitting && !closed
 
     val canSave: Boolean
-        get() = canWrite && idle && !scanning && bought == null && member != null && date != null &&
+        get() = canWrite && idle && !receiptDraft.scanning && bought == null && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,
@@ -159,7 +158,7 @@ data class ExpenseUiState(
 
     /** A new entry can start from a photo of its receipt: not an edit, and not a cost an item plans. */
     val canScan: Boolean
-        get() = scanAvailable && canWrite && idle && !editing && !planning && !scanning
+        get() = scanAvailable && canWrite && idle && !editing && !planning && !receiptDraft.scanning
 
     /** The receipt's lines: they are typed in, so only for who can write, and not for a settlement, which is one payment. */
     val showsLines: Boolean get() = canWrite && original?.kind != ExpenseKind.SETTLEMENT
@@ -168,22 +167,17 @@ data class ExpenseUiState(
     fun linePeople(line: ReceiptLine): List<ItemFace> =
         if (sharesDraft.byPerson) emptyList() else people.filter { it.id in lineMembers(line.members) }
 
-    /** What the receipt's lines add up to. */
-    val receiptLinesTotal: Long get() = receiptLines.sumOf { it.amount }
-
     /**
      * How far the lines are from the amount: what they leave out (positive) or go over by (negative). Null when they
      * match or there is nothing to compare. A line to check, which stops Save only by line, where it is the split.
      */
     val receiptDifference: Long?
-        get() = cents?.takeIf { receiptLines.isNotEmpty() || !sharesDraft.byPerson }?.let { it - receiptLinesTotal }
+        get() = cents?.takeIf { receiptDraft.lines.isNotEmpty() || !sharesDraft.byPerson }?.let { it - receiptDraft.total }
             ?.takeIf { it != 0L }
 
     /** The amount typed in the line sheet, in minor units. */
-    val lineDraftCents: Long? get() = lineDraft?.let { parseMoney(it.amount, locale, decimals) }?.takeIf { it > 0 }
-    val canSaveLine: Boolean
-        get() = lineDraft?.let { it.name.isNotBlank() && it.quantity > 0 && it.members?.isEmpty() != true } == true &&
-                lineDraftCents != null
+    val lineDraftCents: Long? get() = receiptDraft.line?.cents(locale, decimals)
+    val canSaveLine: Boolean get() = receiptDraft.line?.canSave(locale, decimals) == true
 
     /** A planned cost is the item's, which every member edits; an entry is its creator's or a manager's to delete. */
     val canDelete: Boolean

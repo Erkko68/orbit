@@ -141,12 +141,14 @@ class SharesDraftTest {
 
         assertEquals(mapOf("ana" to 700L, "bea" to 300L), values(exact))
         assertEquals(mapOf<String, Long?>("ana" to null, "bea" to null), values(equal))
-        val percentages = mapOf("ana" to "100", "bea" to "100,01")
-        assertEquals(mapOf("ana" to 10_000L, "bea" to null), values(SharesDraft(ExpenseSplit.PERCENTAGES, everyone, percentages = percentages)))
+        val percentages =
+            SharesDraft(ExpenseSplit.PERCENTAGES, everyone, percentages = mapOf("ana" to "100", "bea" to "100,01"))
+        assertEquals(mapOf("ana" to 10_000L, "bea" to null), values(percentages))
         val weights = SharesDraft(ExpenseSplit.WEIGHTS, everyone, weights = mapOf("ana" to ""))
         assertEquals(mapOf("ana" to null, "bea" to 1L), values(weights))
 
         val lines = listOf(SplitLine(1000L, setOf("ana")))
-        assertEquals(mapOf("ana" to 1000L), SharesDraft(ExpenseSplit.LINES, everyone).numbers(1000L, lines, locale, 2).split?.filterValues { it > 0 })
+        val byLine = SharesDraft(ExpenseSplit.LINES, everyone).numbers(1000L, lines, locale, 2)
+        assertEquals(mapOf("ana" to 1000L), byLine.split?.filterValues { it > 0 })
     }
 }

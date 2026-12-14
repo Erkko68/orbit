@@ -114,7 +114,7 @@ fun ExpenseScreen(
             else -> ExpenseFields(state, viewModel, onOpenItem)
         }
     }
-    if (state.choosingReceipt) ReceiptSheet(picker(), viewModel)
+    if (state.receiptDraft.choosing) ReceiptSheet(picker(), viewModel)
     ReceiptLineSheet(state, viewModel)
     BoughtSheet(state, viewModel)
     if (state.pickingPayer) PayerSheet(state, viewModel)
