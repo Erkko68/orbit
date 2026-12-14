@@ -8,6 +8,7 @@ import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.domain.usecase.filterExpenses
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
@@ -34,7 +35,7 @@ data class SpaceExpensesUiState(
     val failed: Boolean = false,
     val filter: ExpenseFilter = ExpenseFilter.ALL,
     val month: LocalDate = currentMonth(),
-    val memberFilter: ExpenseMemberFilter = ExpenseMemberFilter.All,
+    val memberFilter: MemberFilter = MemberFilter.All,
     /** The filter sheet is open. */
     val filtering: Boolean = false,
     val tab: ExpensesTab = ExpensesTab.EXPENSES,
@@ -44,21 +45,18 @@ data class SpaceExpensesUiState(
 
     private val filteredMemberId: String?
         get() = when (val selected = memberFilter) {
-            ExpenseMemberFilter.All -> null
-            ExpenseMemberFilter.Mine -> me
-            is ExpenseMemberFilter.Member -> selected.id
+            MemberFilter.All -> null
+            MemberFilter.Mine -> me
+            is MemberFilter.Member -> selected.id
         }
-
-    val selectedMemberName: String?
-        get() = (memberFilter as? ExpenseMemberFilter.Member)?.let { name(it.id) }
 
     /** How many filters the sheet has on: the button that opens it shows the count. */
     val filterCount: Int
-        get() = (if (memberFilter == ExpenseMemberFilter.All) 0 else 1) + (if (filter == ExpenseFilter.ALL) 0 else 1)
+        get() = (if (memberFilter == MemberFilter.All) 0 else 1) + (if (filter == ExpenseFilter.ALL) 0 else 1)
 
     /** All three filters affect the ledger alone, never balances or settlement proposals. */
     val shownEntries: List<Expense>
-        get() = if (memberFilter == ExpenseMemberFilter.Mine && me == null) emptyList() else
+        get() = if (memberFilter == MemberFilter.Mine && me == null) emptyList() else
             filterExpenses(entries, month, filteredMemberId).filter(filter.matches)
 
     val filterMembers: List<ItemFace> get() = faces.values.sortedWith(compareBy({ it.name }, { it.id }))
@@ -93,12 +91,6 @@ enum class ExpensesTab(val label: StringResource) {
 }
 
 data class ExpenseDay(val date: LocalDate, val entries: List<Expense>, val spent: Long)
-
-sealed interface ExpenseMemberFilter {
-    data object All : ExpenseMemberFilter
-    data object Mine : ExpenseMemberFilter
-    data class Member(val id: String) : ExpenseMemberFilter
-}
 
 internal fun currentMonth(): LocalDate = today().firstOfMonth()
 

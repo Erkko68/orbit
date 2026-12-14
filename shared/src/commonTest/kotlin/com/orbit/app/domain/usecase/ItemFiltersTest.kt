@@ -20,14 +20,14 @@ class ItemFiltersTest {
         for (assignment in listOf(null, Assignment.Anyone)) {
             val unassigned = item.copy(modules = ItemModules(assignment = assignment))
             assertTrue(ItemFilters().matches(unassigned, null))
-            assertFalse(ItemFilters(ItemMemberFilter.Mine).matches(unassigned, "creator"))
-            assertFalse(ItemFilters(ItemMemberFilter.Member("creator")).matches(unassigned, "creator"))
+            assertFalse(ItemFilters(MemberFilter.Mine).matches(unassigned, "creator"))
+            assertFalse(ItemFilters(MemberFilter.Member("creator")).matches(unassigned, "creator"))
         }
         val assigned = item.copy(modules = ItemModules(assignment = Assignment.ToMembers(setOf("ana", "bea"))))
-        assertTrue(ItemFilters(ItemMemberFilter.Mine).matches(assigned, "ana"))
-        assertFalse(ItemFilters(ItemMemberFilter.Mine).matches(assigned, null))
-        assertTrue(ItemFilters(ItemMemberFilter.Member("bea")).matches(assigned, null))
-        assertFalse(ItemFilters(ItemMemberFilter.Member("creator")).matches(assigned, "creator"))
+        assertTrue(ItemFilters(MemberFilter.Mine).matches(assigned, "ana"))
+        assertFalse(ItemFilters(MemberFilter.Mine).matches(assigned, null))
+        assertTrue(ItemFilters(MemberFilter.Member("bea")).matches(assigned, null))
+        assertFalse(ItemFilters(MemberFilter.Member("creator")).matches(assigned, "creator"))
     }
 
     @Test
@@ -40,11 +40,11 @@ class ItemFiltersTest {
             )
         )
         for (kind in ItemKindFilter.entries) {
-            assertTrue(ItemFilters(ItemMemberFilter.Member("bea"), kind).matches(combined, "ana"))
-            assertFalse(ItemFilters(ItemMemberFilter.Mine, kind).matches(combined, "ana"))
+            assertTrue(ItemFilters(MemberFilter.Member("bea"), kind).matches(combined, "ana"))
+            assertFalse(ItemFilters(MemberFilter.Mine, kind).matches(combined, "ana"))
         }
         // A projected occurrence has the stored rotation's current member, not the next one in its order.
-        assertTrue(ItemFilters(ItemMemberFilter.Mine, ItemKindFilter.CHORES).matches(combined, "bea"))
+        assertTrue(ItemFilters(MemberFilter.Mine, ItemKindFilter.CHORES).matches(combined, "bea"))
         assertFalse(
             ItemFilters(kind = ItemKindFilter.LISTS).matches(
                 item.copy(

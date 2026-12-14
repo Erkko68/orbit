@@ -18,14 +18,15 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.ItemKindFilter
-import com.orbit.app.domain.usecase.ItemMemberFilter
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.domain.usecase.occurrencesBetween
+import com.orbit.app.feature.item.faces
 import com.orbit.app.feature.spacehome.filterFaces
-import com.orbit.app.feature.spacehome.ItemFiltersUiState
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
@@ -53,11 +54,8 @@ class SpaceCalendarViewModel(
     spaces: SpaceRepository,
     auth: AuthRepository,
 ) : ViewModel() {
-    private val filters = MutableStateFlow(ItemFiltersUiState())
-    private val start = today()
-    private val view = MutableStateFlow(CalendarView.MONTH)
-    private val month = MutableStateFlow(start.firstOfMonth())
-    private val selected = MutableStateFlow(start)
+    /** What the user picked: the view, the month, the day and the filters. [uiState] puts the items under it. */
+    private val form = MutableStateFlow(SpaceCalendarUiState())
     private val retries = Channel<Unit>(Channel.CONFLATED)
 
     // Members only decorate the rows: a slow or failed read must not hide the items.
@@ -68,13 +66,13 @@ class SpaceCalendarViewModel(
     private val userId = auth.session.map { it?.id }
 
     // One query covers both the agenda's week and the month shown.
-    private val loaded = month
-        .flatMapLatest { first -> items.observeAgenda(spaceId, maxOf(endOfWeek(start), first.lastOfMonth())) }
+    private val loaded = form.map { it.month }.distinctUntilChanged()
+        .flatMapLatest { first -> items.observeAgenda(spaceId, maxOf(endOfWeek(today()), first.lastOfMonth())) }
         .asLoad("Loading the calendar of $spaceId", retries)
 
     // What was completed on a past day decorates the day: a failed read leaves it out rather than hiding the items.
     private val completed: Flow<List<Item>> = combine(
-        selected.flatMapLatest { day -> completionsOn(day) },
+        form.map { it.selected }.distinctUntilChanged().flatMapLatest { day -> completionsOn(day) },
         flow { emitAll(items.observeItems(spaceId)) }
             .decorating("Loading the items completed in $spaceId", emptyList()),
     ) { done, all ->
@@ -85,24 +83,16 @@ class SpaceCalendarViewModel(
         }
     }
 
-    private val picks = combine(view, month, selected) { view, month, selected ->
-        SpaceCalendarUiState(view = view, month = month, selected = selected)
-    }
-
     val uiState: StateFlow<SpaceCalendarUiState> =
-        combine(
-            loaded,
-            picks,
-            combine(members, userId, filters) { members, userId, filters -> Triple(members, userId, filters) },
-            completed,
-        ) { load, picks, (members, userId, filters), completed ->
-            fun row(item: Item) = toSpaceItem(item, members)
+        combine(loaded, form, members, userId, completed) { load, form, members, userId, completed ->
+            val faces = members.faces()
+            fun row(item: Item) = toSpaceItem(item, faces)
             val open = load.valueOrNull.orEmpty()
-                .filter { it.status is ItemStatus.Open && filters.selection.matches(it, userId) }
+                .filter { it.status is ItemStatus.Open && form.filters.selection.matches(it, userId) }
             val today = today()
-            val first = requireNotNull(picks.month)
+            val first = form.month
             val last = first.lastOfMonth()
-            val day = requireNotNull(picks.selected)
+            val day = form.selected
             val overdueItems =
                 open.filter { it.modules.schedule?.deadline?.let { deadline -> deadline < today } == true }
             val agenda = agendaOf(overdueItems + open.flatMap { it.occurrencesBetween(today, endOfWeek(today)) }, today)
@@ -117,8 +107,8 @@ class SpaceCalendarViewModel(
             )
             val overdue = rows(agenda.overdue)
             val days = agenda.days.map { CalendarDay(it.date, rows(it.items)) }
-            picks.copy(
-                filters = filters.copy(members = members.filterFaces()),
+            form.copy(
+                filters = form.filters.copy(members = members.filterFaces()),
                 loading = load == Load.Loading,
                 loadFailed = load == Load.Failed,
                 today = today,
@@ -126,34 +116,26 @@ class SpaceCalendarViewModel(
                 selectedItems = selectedItems,
                 overdue = overdue,
                 days = days,
-                completed = completed.filter { filters.selection.matches(it, userId) }
+                completed = completed.filter { form.filters.selection.matches(it, userId) }
                     .map { CalendarOccurrence(row(it), day) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceCalendarUiState(loading = true))
 
-    fun selectMemberFilter(member: ItemMemberFilter) = filters.update { it.selectMember(member) }
+    fun selectMemberFilter(member: MemberFilter) = form.update { it.copy(filters = it.filters.selectMember(member)) }
 
-    fun selectKind(kind: ItemKindFilter) = filters.update { it.selectKind(kind) }
+    fun selectKind(kind: ItemKindFilter) = form.update { it.copy(filters = it.filters.selectKind(kind)) }
 
-    fun openFilters() {
-        filters.value = filters.value.copy(open = true)
-    }
+    fun openFilters() = form.update { it.copy(filters = it.filters.copy(open = true)) }
 
-    fun dismissFilters() {
-        filters.value = filters.value.copy(open = false)
-    }
+    fun dismissFilters() = form.update { it.copy(filters = it.filters.copy(open = false)) }
 
-    fun selectView(view: CalendarView) {
-        this.view.value = view
-    }
+    fun selectView(view: CalendarView) = form.update { it.copy(view = view) }
 
-    fun selectDay(day: LocalDate) {
-        selected.value = day
-    }
+    fun selectDay(day: LocalDate) = form.update { it.copy(selected = day) }
 
-    fun previousMonth() = showMonth(month.value.minus(1, DateTimeUnit.MONTH))
+    fun previousMonth() = showMonth(form.value.month.minus(1, DateTimeUnit.MONTH))
 
-    fun nextMonth() = showMonth(month.value.plus(1, DateTimeUnit.MONTH))
+    fun nextMonth() = showMonth(form.value.month.plus(1, DateTimeUnit.MONTH))
 
     /** Back to the current month, with today picked. */
     fun goToToday() = showMonth(today().firstOfMonth())
@@ -174,9 +156,8 @@ class SpaceCalendarViewModel(
 
     /** Picks today in its own month, the 1st in any other. */
     private fun showMonth(first: LocalDate) {
-        month.value = first
         val today = today()
-        selected.value = if (today.firstOfMonth() == first) today else first
+        form.update { it.copy(month = first, selected = if (today.firstOfMonth() == first) today else first) }
     }
 }
 

@@ -2,8 +2,8 @@ package com.orbit.app.feature.spacehome
 
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.usecase.ItemFilters
-import com.orbit.app.domain.usecase.ItemMemberFilter
 import com.orbit.app.domain.usecase.ItemKindFilter
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.item.faces
 
@@ -15,20 +15,16 @@ data class ItemFiltersUiState(
     val open: Boolean = false,
 ) {
     val activeCount: Int
-        get() = (if (selection.member == ItemMemberFilter.All) 0 else 1) +
+        get() = (if (selection.member == MemberFilter.All) 0 else 1) +
                 (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
 
     /** The filters only the sheet shows, for a list whose switch already says Mine or everyone's. */
     val sheetCount: Int
-        get() = (if (selection.member is ItemMemberFilter.Member) 1 else 0) +
+        get() = (if (selection.member is MemberFilter.Member) 1 else 0) +
                 (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
-    val selectedMemberId: String? get() = (selection.member as? ItemMemberFilter.Member)?.id
-    val selectedMemberName: String?
-        get() = selectedMemberId?.let { id ->
-            members.firstOrNull { it.id == id }?.name ?: id
-        }
+    val selectedMemberId: String? get() = (selection.member as? MemberFilter.Member)?.id
 
-    internal fun selectMember(member: ItemMemberFilter) = select(selection.copy(member = member))
+    internal fun selectMember(member: MemberFilter) = select(selection.copy(member = member))
 
     internal fun selectKind(kind: ItemKindFilter) = select(selection.copy(kind = kind))
 
