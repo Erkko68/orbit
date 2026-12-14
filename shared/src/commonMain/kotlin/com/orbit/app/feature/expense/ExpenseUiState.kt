@@ -15,9 +15,9 @@ import com.orbit.app.domain.model.currencyDecimals
 import com.orbit.app.domain.model.validateExpense
 import com.orbit.app.domain.usecase.ExpenseSplit
 import com.orbit.app.domain.usecase.ExpenseSplitProgress
-import com.orbit.app.domain.usecase.HUNDRED_PERCENT
 import com.orbit.app.domain.usecase.SplitDraft
 import com.orbit.app.domain.usecase.SplitLine
+import com.orbit.app.feature.expense.split.SharesDraft
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 
@@ -32,17 +32,8 @@ data class ExpenseUiState(
     val amount: String = "",
     val paidBy: String = "",
     val date: LocalDate? = null,
-    val mode: ExpenseSplit = ExpenseSplit.EQUAL,
-    val selected: Set<String> = emptySet(),
-    val exact: Map<String, String> = emptyMap(),
-    /** Typed percentages and weights. Neither is stored: they only become cents, as the custom amounts do. */
-    val percentages: Map<String, String> = emptyMap(),
-    val weights: Map<String, String> = emptyMap(),
-    /** Who gets an even part of what the manual shares leave (#283). Kept while someone is left out. */
-    val automatic: Set<String> = emptySet(),
-    /** Opening an edit keeps its saved cents until the user changes the amount, the people or a share. */
-    val allocationChanged: Boolean = false,
-    val conversionFailed: Boolean = false,
+    /** Who it is split between and what was typed for each. */
+    val sharesDraft: SharesDraft = SharesDraft(),
     /** The members, and anyone who left but is still in the expense being edited. */
     val people: List<ItemFace> = emptyList(),
     val locale: MoneyLocale = MoneyLocale(".", ","),
@@ -62,7 +53,6 @@ data class ExpenseUiState(
     val failed: Boolean = false,
     val deleteOpen: Boolean = false,
     val pickingPayer: Boolean = false,
-    val pickingSplit: Boolean = false,
     val pickingDate: Boolean = false,
     val closed: Boolean = false,
     /** The phone can read text from a photo (the platform's recogniser, #78). */
@@ -83,36 +73,16 @@ data class ExpenseUiState(
 
     /** A checklist already supplies the title: the first thing to enter is the purchase amount. */
     val focusAmount: Boolean get() = !editing && !planning && sourceItemId != null
-    val custom: Boolean get() = mode == ExpenseSplit.EXACT || mode == ExpenseSplit.PERCENTAGES
-
-    /** The split lists everyone with their share: not by line, where each line shows who had it. */
-    val splitsByPerson: Boolean get() = mode != ExpenseSplit.LINES
-
-    /** Each person types their share: not when it is even or comes from the lines. */
-    val sharesTyped: Boolean get() = mode != ExpenseSplit.EQUAL && mode != ExpenseSplit.LINES
-    val customAllocation: Map<String, Boolean>?
-        get() = if (custom) selected.associateWith { it in automatic } else null
-    private val draft: SplitDraft
-        get() = SplitDraft(
+    private val numbers: SplitDraft
+        get() = sharesDraft.numbers(
             total = cents,
-            mode = mode,
-            selected = selected,
-            automatic = automatic,
-            values = selected.associateWith { id ->
-                when (mode) {
-                    ExpenseSplit.EQUAL, ExpenseSplit.LINES -> null
-                    ExpenseSplit.EXACT -> parseMoney(exact[id].orEmpty(), locale, decimals)
-                    ExpenseSplit.PERCENTAGES ->
-                        parseMoney(percentages[id].orEmpty(), locale)?.takeIf { it <= HUNDRED_PERCENT }
-                    ExpenseSplit.WEIGHTS -> (weights[id] ?: "1").trim().toLongOrNull()?.takeIf { it >= 0 }
-                }
-            },
             lines = receiptLines.map { SplitLine(it.amount, lineMembers(it.members)) },
+            locale = locale,
+            decimals = decimals,
         )
 
     /** Who has a line: its own people, or everyone in the split. */
-    fun lineMembers(members: Set<String>?): Set<String> = members ?: selected
-    private val automaticIds: Set<String> get() = draft.automaticIds
+    fun lineMembers(members: Set<String>?): Set<String> = members ?: sharesDraft.selected
 
     /** The currency's sign, on the side of the amount the device writes it. */
     val currencyPrefix: String? get() = currencySignBefore(currency)
@@ -127,47 +97,38 @@ data class ExpenseUiState(
     /** Something is typed that is not an amount above zero. */
     val amountInvalid: Boolean get() = amount.isNotEmpty() && cents == null
 
-    /** What each person's field shows in the current mode. A weight left alone is 1; an automatic share is empty. */
-    val shareInputs: Map<String, String>
-        get() = selected.associateWith { id ->
-            when {
-                !sharesTyped || id in automaticIds -> ""
-                mode == ExpenseSplit.EXACT -> exact[id].orEmpty()
-                mode == ExpenseSplit.PERCENTAGES -> percentages[id].orEmpty()
-                else -> weights[id] ?: "1"
-            }
-        }
-
     /** What an automatic share comes to, shown greyed in its empty field. Missing while the split is not valid. */
     val automaticInputs: Map<String, String>
-        get() = automaticIds.mapNotNull { id ->
-            when (mode) {
+        get() = numbers.automaticIds.mapNotNull { id ->
+            when (sharesDraft.mode) {
                 ExpenseSplit.EXACT -> split?.let { moneyInput(it[id] ?: 0L, locale, decimals) }
-                else -> draft.automaticPercentage?.takeIf { cents != null }?.let { moneyInput(it, locale) }
+                else -> numbers.automaticPercentage?.takeIf { cents != null }?.let { moneyInput(it, locale) }
             }?.let { id to it }
         }.toMap()
 
-    val invalidShareIds: Set<String> get() = draft.invalidIds
+    val invalidShareIds: Set<String> get() = numbers.invalidIds
 
     /** How much of the whole the typed fields cover: the total in cents, or 100 % in hundredths. */
-    val splitProgress: ExpenseSplitProgress? get() = draft.progress
+    val splitProgress: ExpenseSplitProgress? get() = numbers.progress
 
     /** What the heading of the split says: how much of the total the shares cover, in any mode. */
     val splitTotals: ExpenseSplitProgress?
-        get() = if (mode == ExpenseSplit.EXACT) {
+        get() = if (sharesDraft.mode == ExpenseSplit.EXACT) {
             splitProgress
         } else {
             cents?.let { ExpenseSplitProgress(it, split?.values?.sum() ?: 0L) }
         }
     val split: Map<String, Long>?
         get() {
+            val selected = sharesDraft.selected
             if (selected.isEmpty() || selected.any { id -> people.none { it.id == id } }) return null
-            if (cents != null && mode == ExpenseSplit.EXACT && !allocationChanged && saved != null) return saved
-            return draft.split
+            val untouched = sharesDraft.mode == ExpenseSplit.EXACT && !sharesDraft.changed
+            if (cents != null && untouched && saved != null) return saved
+            return numbers.split
         }
 
     /** What each person's row shows: what was typed with custom amounts, else their part of the split, or nothing. */
-    val shares: Map<String, Long> get() = draft.shares(split)
+    val shares: Map<String, Long> get() = numbers.shares(split)
 
     /**
      * Adding and editing expenses, and planning a cost, which is one to come, need the space's leave; a settlement is
@@ -205,7 +166,7 @@ data class ExpenseUiState(
 
     /** The faces of who has [line], shown on it while the split goes by line. */
     fun linePeople(line: ReceiptLine): List<ItemFace> =
-        if (mode == ExpenseSplit.LINES) people.filter { it.id in lineMembers(line.members) } else emptyList()
+        if (sharesDraft.byPerson) emptyList() else people.filter { it.id in lineMembers(line.members) }
 
     /** What the receipt's lines add up to. */
     val receiptLinesTotal: Long get() = receiptLines.sumOf { it.amount }
@@ -215,7 +176,7 @@ data class ExpenseUiState(
      * match or there is nothing to compare. A line to check, which stops Save only by line, where it is the split.
      */
     val receiptDifference: Long?
-        get() = cents?.takeIf { receiptLines.isNotEmpty() || !splitsByPerson }?.let { it - receiptLinesTotal }
+        get() = cents?.takeIf { receiptLines.isNotEmpty() || !sharesDraft.byPerson }?.let { it - receiptLinesTotal }
             ?.takeIf { it != 0L }
 
     /** The amount typed in the line sheet, in minor units. */

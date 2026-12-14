@@ -171,7 +171,7 @@ internal fun ReceiptLineSheet(state: ExpenseUiState, viewModel: ExpenseViewModel
                 OrbitNumberWheel(draft.quantity, viewModel::onLineQuantityChange, quantity)
             }
         }
-        if (state.mode == ExpenseSplit.LINES) {
+        if (state.sharesDraft.mode == ExpenseSplit.LINES) {
             OrbitSectionHeader(stringResource(Res.string.expense_receipt_line_who), Modifier.fillMaxWidth())
             OrbitGroup(state.people, key = { it.id }, modifier = Modifier.fillMaxWidth()) { person ->
                 OrbitMemberRow(

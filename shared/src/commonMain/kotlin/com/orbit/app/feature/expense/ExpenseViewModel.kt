@@ -30,10 +30,9 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
-import com.orbit.app.domain.usecase.HUNDRED_PERCENT
 import com.orbit.app.domain.usecase.matchBoughtEntries
 import com.orbit.app.domain.usecase.readReceipt
-import com.orbit.app.domain.usecase.splitByWeights
+import com.orbit.app.feature.expense.split.SharesDraft
 import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,13 +118,7 @@ class ExpenseViewModel(
             amount = saved?.let { moneyInput(it.values.sum(), locale, decimals) }.orEmpty(),
             paidBy = savedPayer ?: user?.id.orEmpty(),
             date = original?.date ?: today,
-            // Stored shares are authoritative: opening an edit never splits or rounds them again.
-            mode = if (saved == null) ExpenseSplit.EQUAL else ExpenseSplit.EXACT,
-            selected = allocation?.keys ?: saved?.keys ?: currentIds,
-            exact = (allocation?.keys ?: saved?.keys).orEmpty().associateWith {
-                moneyInput(saved?.get(it) ?: 0L, locale, decimals)
-            },
-            automatic = allocation.orEmpty().filterValues { it }.keys,
+            sharesDraft = SharesDraft.of(saved, allocation, currentIds, locale, decimals),
             people = people,
             locale = locale,
             original = original,
@@ -177,22 +170,25 @@ class ExpenseViewModel(
     private fun update(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value
         if (current.idle && current.bought == null) {
-            form.value = change(current.copy(conversionFailed = false, scanFailure = null)).copy(failed = false)
+            form.value = change(
+                current.copy(sharesDraft = current.sharesDraft.copy(conversionFailed = false), scanFailure = null),
+            ).copy(failed = false)
         }
     }
 
     fun onTitleChange(value: String) = edit { it.copy(title = value) }
 
-    /** Amounts, percentages and weights take only what they can hold: a letter or a sign never reaches the state. */
+    /** The amount takes only what it can hold: a letter or a sign never reaches the state. */
     fun onAmountChange(value: String) = edit {
-        if (isMoneyInput(value) && value != it.amount) it.copy(amount = value, allocationChanged = true) else it
+        if (!isMoneyInput(value) || value == it.amount) return@edit it
+        it.copy(amount = value, sharesDraft = it.sharesDraft.copy(changed = true))
     }
 
     fun openPayerPicker() = edit { it.copy(pickingPayer = true) }
     fun dismissPayerPicker() = update { it.copy(pickingPayer = false) }
     fun selectPayer(id: String) = edit { it.copy(paidBy = id, pickingPayer = false) }
-    fun openSplitPicker() = edit { it.copy(pickingSplit = true) }
-    fun dismissSplitPicker() = update { it.copy(pickingSplit = false) }
+    fun openSplitPicker() = editShares { it.openPicker() }
+    fun dismissSplitPicker() = update { it.copy(sharesDraft = it.sharesDraft.closePicker()) }
     fun openDatePicker() = edit { it.copy(pickingDate = true) }
     fun dismissDatePicker() = update { it.copy(pickingDate = false) }
 
@@ -239,7 +235,9 @@ class ExpenseViewModel(
                     },
                     title = reading?.merchant?.takeIf { current.title.isBlank() } ?: current.title,
                     amount = reading?.total?.let { moneyInput(it, current.locale, decimals) } ?: current.amount,
-                    allocationChanged = current.allocationChanged || reading?.total != null,
+                    sharesDraft = current.sharesDraft.let {
+                        it.copy(changed = it.changed || reading?.total != null)
+                    },
                     receiptLines = reading?.items?.mapIndexed { index, item ->
                         ReceiptLine(index + 1, item.name, item.quantity, item.amount)
                     } ?: current.receiptLines,
@@ -269,7 +267,7 @@ class ExpenseViewModel(
     fun toggleLineMember(id: String) = edit { state ->
         val draft = state.lineDraft ?: return@edit state
         val members = state.lineMembers(draft.members).let { if (id in it) it - id else it + id }
-        state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.selected }))
+        state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.sharesDraft.selected }))
     }
 
     fun dismissReceiptLine() = update { it.copy(lineDraft = null) }
@@ -301,61 +299,18 @@ class ExpenseViewModel(
         state.copy(receiptLines = state.receiptLines.filterNot { it.id == state.lineDraft?.id }, lineDraft = null)
     }
 
-    /**
-     * Custom amounts and percentages start from the split on screen (#55's simple conversion, so a round trip may move
-     * a cent), or all automatic coming from Equal. Who is automatic stays between the two; from Weights nobody is.
-     * Drafts of people left out are dropped. A split that is not valid yet cannot be converted: it stays, with why.
-     */
-    fun selectSplit(mode: ExpenseSplit) = edit { state ->
-        if (mode == state.mode) return@edit state.copy(pickingSplit = false)
-        val next = state.copy(
-            mode = mode,
-            exact = emptyMap(),
-            percentages = emptyMap(),
-            automatic = emptySet(),
-            allocationChanged = true,
-            pickingSplit = false,
-        )
-        if (!next.custom) return@edit next
-        if (state.mode == ExpenseSplit.EQUAL) return@edit next.copy(automatic = state.selected)
-        val split = state.split
-        val values =
-            (if (mode == ExpenseSplit.PERCENTAGES) split?.let { splitByWeights(HUNDRED_PERCENT, it) } else split)
-                ?: return@edit state.copy(conversionFailed = true, pickingSplit = false)
-        val decimals = if (mode == ExpenseSplit.PERCENTAGES) 2 else currencyDecimals(state.currency)
-        val inputs = state.selected.associateWith { moneyInput(values[it] ?: 0L, state.locale, decimals) }
-        val automatic = if (state.custom) state.automatic else emptySet()
-        if (mode == ExpenseSplit.EXACT) next.copy(exact = inputs, automatic = automatic)
-        else next.copy(percentages = inputs, automatic = automatic)
+    private fun editShares(change: (SharesDraft) -> SharesDraft) = edit { it.copy(sharesDraft = change(it.sharesDraft)) }
+
+    fun selectSplit(mode: ExpenseSplit) = edit {
+        it.copy(sharesDraft = it.sharesDraft.withMode(mode, it.split, it.locale, currencyDecimals(it.currency)))
     }
 
-    /** Someone added back keeps their draft and status; someone new to a custom split starts automatic. */
     fun toggleMember(id: String) = edit {
-        if (it.people.none { person -> person.id == id }) return@edit it
-        if (id in it.selected) return@edit it.copy(selected = it.selected - id, allocationChanged = true)
-        val known = id in it.exact || id in it.percentages || id in it.automatic
-        it.copy(
-            selected = it.selected + id,
-            automatic = if (it.custom && !known) it.automatic + id else it.automatic,
-            allocationChanged = true,
-        )
+        if (it.people.any { person -> person.id == id }) it.copy(sharesDraft = it.sharesDraft.withToggled(id)) else it
     }
 
-    fun onShareChange(id: String, value: String) = edit {
-        val allowed = if (it.mode == ExpenseSplit.WEIGHTS) value.all { c -> c in '0'..'9' } else isMoneyInput(value)
-        if (!allowed || id !in it.selected || value == it.shareInputs[id]) return@edit it
-        val state = it.copy(automatic = it.automatic - id, allocationChanged = true)
-        when (it.mode) {
-            ExpenseSplit.EQUAL, ExpenseSplit.LINES -> it
-            ExpenseSplit.EXACT -> state.copy(exact = it.exact + (id to value))
-            ExpenseSplit.PERCENTAGES -> state.copy(percentages = it.percentages + (id to value))
-            ExpenseSplit.WEIGHTS -> state.copy(weights = it.weights + (id to value))
-        }
-    }
-
-    fun makeAutomatic(id: String) = edit {
-        if (it.custom && id in it.selected) it.copy(automatic = it.automatic + id, allocationChanged = true) else it
-    }
+    fun onShareChange(id: String, value: String) = editShares { it.withShare(id, value) }
+    fun makeAutomatic(id: String) = editShares { it.withAutomatic(id) }
 
     fun requestDelete() {
         if (uiState.value.canDelete) update { it.copy(deleteOpen = true) }
@@ -374,7 +329,7 @@ class ExpenseViewModel(
             if (expenseId.isEmpty() && !planning) ({ boughtBy(state) }) else ({ null })
         submit(state, "Saving expense in $spaceId", offer) {
             val date = requireNotNull(state.date)
-            val cost = Cost(state.paidBy, split, state.customAllocation)
+            val cost = Cost(state.paidBy, split, state.sharesDraft.customAllocation)
             when {
                 drafting -> hand(cost)
                 planning -> items.setModule(spaceId, itemId, cost)
@@ -382,12 +337,13 @@ class ExpenseViewModel(
                     spaceId, NewExpense(
                         state.title.trim(), state.paidBy, split, date,
                         itemId = state.sourceItemId,
-                        customAllocation = state.customAllocation
+                        customAllocation = state.sharesDraft.customAllocation
                     )
                 )
 
                 else -> expenses.edit(
-                    spaceId, expenseId, state.title.trim(), state.paidBy, split, date, state.customAllocation,
+                    spaceId, expenseId, state.title.trim(), state.paidBy, split, date,
+                    state.sharesDraft.customAllocation,
                 )
             }
         }
