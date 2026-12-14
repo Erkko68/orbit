@@ -24,17 +24,20 @@ data class Proposal(
     val change: ProposalChange? = null,
 )
 
-/**
- * What the user's last request for a change (#88) did to a proposal. A removed one stays on the board, unaccepted,
- * until the next adjustment: accepting it keeps it after all.
- */
-enum class ProposalChange { ADDED, CHANGED, REMOVED }
+/** What the user's last request for a change (#88) did to a proposal. */
+enum class ProposalChange { ADDED, CHANGED }
 
 /**
  * A proposal of the adjusted plan (#88): the [item], and the id of the proposal it keeps or changes, or null for a new
  * one. A proposal kept as it was has the same item.
  */
 data class AdjustedProposal(val replaces: String?, val item: NewItem)
+
+/** The plan after an adjustment (#88): its [proposals], and the assistant's [reply] to the user, when it wrote one. */
+data class AdjustedPlan(val proposals: List<AdjustedProposal>, val reply: String?)
+
+/** One message of the conversation so far, the user's ([mine]) or the assistant's, as a follow-up sends it (#385). */
+data class ChatLine(val mine: Boolean, val text: String)
 
 /**
  * A [Plan] while the user goes through it: each proposal accepted, edited or removed. Nothing here is written: only
@@ -48,38 +51,30 @@ data class PlanReview(
 ) {
     val accepted: List<Proposal> get() = proposals.filter { it.accepted }
 
-    /** What the plan holds now: every proposal but the removed ones the user did not keep. */
-    val current: List<Proposal> get() = proposals.filterNot { it.change == ProposalChange.REMOVED && !it.accepted }
-
     fun accept(id: String, accepted: Boolean) = copy(
         proposals = proposals.map { if (it.id == id) it.copy(accepted = accepted) else it },
     )
 
-    /** Accepts every proposal but the removed ones: keeping those is one at a time. */
-    fun acceptAll() = copy(
-        proposals = proposals.map { if (it.change == ProposalChange.REMOVED) it else it.copy(accepted = true) },
-    )
+    fun acceptAll() = copy(proposals = proposals.map { it.copy(accepted = true) })
 
     /**
-     * The plan after the user asked for a change (#88): the [adjusted] proposals in their order, each marked added or
-     * changed, and the [current] ones it left out after them, marked removed. A changed one waits for the user to
-     * accept it again; one kept as it was keeps its acceptance. An id named twice counts once.
+     * The plan after the user asked for a change (#88) to its [accepted] proposals: the [adjusted] ones in their order,
+     * each marked added or changed, all accepted. What the user or the assistant left out is gone. An id named twice
+     * counts once.
      */
     fun adjust(adjusted: List<AdjustedProposal>): PlanReview {
-        val before = current.associateBy { it.id }
+        val before = accepted.associateBy { it.id }
         val kept = mutableSetOf<String>()
         var next = made
         val proposals = adjusted.map { proposal ->
             val old = proposal.replaces?.takeIf(kept::add)?.let(before::get)
             when {
-                old == null -> Proposal("proposal-${next++}", proposal.item, change = ProposalChange.ADDED)
+                old == null -> Proposal("proposal-${next++}", proposal.item, accepted = true, change = ProposalChange.ADDED)
                 old.item == proposal.item -> old.copy(change = null)
-                else -> old.copy(item = proposal.item, accepted = false, change = ProposalChange.CHANGED)
+                else -> old.copy(item = proposal.item, change = ProposalChange.CHANGED)
             }
         }
-        val removed = before.values.filter { it.id !in kept }
-            .map { it.copy(accepted = false, change = ProposalChange.REMOVED) }
-        return copy(proposals = proposals + removed, made = next)
+        return copy(proposals = proposals, made = next)
     }
 
     /** The user edited it: the edit is what they want, so it counts as accepted. */

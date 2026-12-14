@@ -1,20 +1,47 @@
 package com.orbit.app.feature.spacehome
 
-import com.orbit.app.domain.model.*
+import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.Checklist
+import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.Completion
+import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Recurrence
+import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.domain.usecase.MemberFilter
-import com.orbit.app.feature.spacehome.calendar.CalendarView
-import com.orbit.app.feature.spacehome.calendar.SpaceCalendarViewModel
 import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
-import com.orbit.app.testing.*
-import kotlin.test.*
+import com.orbit.app.testing.ControlledItemRepository
+import com.orbit.app.testing.FailingMembersSpaceRepository
+import com.orbit.app.testing.InMemoryAuthRepository
+import com.orbit.app.testing.InMemoryExpenseRepository
+import com.orbit.app.testing.InMemoryItemRepository
+import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.PastCompletionsItemRepository
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.*
-import kotlinx.datetime.*
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.todayIn
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ItemFiltersViewModelTest {
@@ -69,20 +96,19 @@ class ItemFiltersViewModelTest {
     }
 
     @Test
-    fun tasksCombineEveryKindWithPeopleAndKeepTheTurnAndDoneConsistent() = runTest {
+    fun tasksCombineEveryKindWithPeople() = runTest {
         val id = seed()
         val vm = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-        fun titles() = (vm.uiState.value.items + listOfNotNull(vm.uiState.value.turn)).map { it.title }.toSet()
+        fun titles() = vm.uiState.value.items.map { it.title }.toSet()
         assertEquals(setOf("Anyone", "Ana list", "Bea chore", "Ana bill"), titles())
         vm.selectMemberFilter(MemberFilter.Mine)
         assertEquals(setOf("Ana list", "Ana bill"), titles())
-        assertEquals("Ana bill", vm.uiState.value.turn?.title)
         vm.selectKind(ItemKindFilter.LISTS)
         assertEquals(setOf("Ana list"), titles())
-        assertNull(vm.uiState.value.turn)
+        assertEquals(2, vm.uiState.value.filters.activeCount)
         vm.selectKind(ItemKindFilter.CHORES)
-        assertTrue(vm.uiState.value.isEmpty)
+        assertTrue(vm.uiState.value.items.isEmpty())
         vm.openFilters()
         vm.selectMemberFilter(MemberFilter.Member("bea"))
         assertTrue(vm.uiState.value.filters.open)
@@ -90,23 +116,18 @@ class ItemFiltersViewModelTest {
         assertEquals(setOf("Bea chore"), titles())
         vm.selectMemberFilter(MemberFilter.Mine)
         vm.selectKind(ItemKindFilter.BILLS)
-        val bill = requireNotNull(vm.uiState.value.turn).id
-        vm.complete(bill)
-        assertNull(vm.uiState.value.turn)
-        assertEquals(listOf("Ana bill"), vm.uiState.value.done.map { it.title })
-        vm.selectKind(ItemKindFilter.LISTS)
-        assertTrue(vm.uiState.value.done.isEmpty())
+        assertEquals(setOf("Ana bill"), titles())
         vm.selectMemberFilter(MemberFilter.All)
         vm.selectKind(ItemKindFilter.ALL)
         assertEquals(4, titles().size)
     }
 
     @Test
-    fun calendarFiltersMarkersPickedDayAndAgendaWithoutChangingTheDate() = runTest {
+    fun calendarFiltersMarkersAndPickedDayWithoutChangingTheDate() = runTest {
         val id = seed()
-        val vm = SpaceCalendarViewModel(id, items, spaces, auth)
+        val vm = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-        fun titles() = vm.uiState.value.selectedItems.map { it.item.title }.toSet()
+        fun titles() = vm.uiState.value.calendar.items.map { it.item.title }.toSet()
         val expected = mapOf(
             ItemKindFilter.ALL to setOf("Anyone", "Ana list", "Bea chore", "Ana bill"),
             ItemKindFilter.LISTS to setOf("Ana list"),
@@ -116,23 +137,20 @@ class ItemFiltersViewModelTest {
         for ((kind, names) in expected) {
             vm.selectKind(kind)
             assertEquals(names, titles())
-            assertEquals(setOf(today), vm.uiState.value.marked)
-            assertEquals(names, vm.uiState.value.days.flatMap { it.items }.map { it.item.title }.toSet())
+            assertEquals(setOf(today), vm.uiState.value.calendar.marked)
         }
         vm.selectMemberFilter(MemberFilter.Member("bea"))
         assertTrue(titles().isEmpty())
-        assertTrue(vm.uiState.value.marked.isEmpty())
-        assertTrue(vm.uiState.value.agendaEmpty)
-        assertEquals(today, vm.uiState.value.selected)
+        assertTrue(vm.uiState.value.calendar.marked.isEmpty())
+        assertEquals(today, vm.uiState.value.calendar.selected)
         vm.selectKind(ItemKindFilter.CHORES)
         assertEquals(setOf("Bea chore"), titles())
         vm.selectMemberFilter(MemberFilter.Mine)
         assertTrue(titles().isEmpty())
         vm.selectKind(ItemKindFilter.LISTS)
         assertEquals(setOf("Ana list"), titles())
-        vm.selectView(CalendarView.LIST)
+        vm.switchView()
         assertEquals(ItemKindFilter.LISTS, vm.uiState.value.filters.selection.kind)
-        vm.selectView(CalendarView.MONTH)
         assertEquals(setOf("Ana list"), titles())
         vm.openFilters()
         vm.dismissFilters()
@@ -141,54 +159,18 @@ class ItemFiltersViewModelTest {
     }
 
     @Test
-    fun tabsKeepIndependentFiltersAcrossReloadsAndItemChanges() = runTest {
+    fun aFailedMemberReadDoesNotHideTheItems() = runTest {
         val id = seed()
-        val controlled = ControlledItemRepository(items)
-        val tasks = SpaceItemsViewModel(id, controlled, spaces, auth)
-        val calendar = SpaceCalendarViewModel(id, controlled, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { tasks.uiState.collect {} }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { calendar.uiState.collect {} }
-        tasks.selectMemberFilter(MemberFilter.Member("bea"))
-        tasks.selectKind(ItemKindFilter.CHORES)
-        calendar.selectMemberFilter(MemberFilter.Mine)
-        calendar.selectKind(ItemKindFilter.LISTS)
-        val chore = tasks.uiState.value.items.single().id
-        items.setModule(id, chore, Assignment.Rotation(listOf(ana, "bea"), ana))
-        assertTrue(tasks.uiState.value.isEmpty)
-        assertEquals(listOf("Ana list"), calendar.uiState.value.selectedItems.map { it.item.title })
-        controlled.beforeRead = { error("offline read failed") }
-        calendar.nextMonth()
-        assertTrue(calendar.uiState.value.loadFailed)
-        controlled.beforeRead = {}
-        calendar.retry()
-        assertFalse(calendar.uiState.value.loadFailed)
-        assertEquals(MemberFilter.Mine, calendar.uiState.value.filters.selection.member)
-        calendar.goToToday()
-        assertEquals(listOf("Ana list"), calendar.uiState.value.selectedItems.map { it.item.title })
-        assertEquals(MemberFilter.Member("bea"), tasks.uiState.value.filters.selection.member)
+        val vm = SpaceItemsViewModel(id, items, FailingMembersSpaceRepository(spaces), auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        vm.selectMemberFilter(MemberFilter.Member("bea"))
+        assertEquals("bea", vm.uiState.value.filters.selectedMemberId)
+        assertEquals(listOf("Bea chore"), vm.uiState.value.items.map { it.title })
+        assertTrue(vm.uiState.value.filters.members.isEmpty())
     }
 
     @Test
-    fun failedMemberReadDoesNotHideItemsAndPickerCanBeDismissedInBothTabs() = runTest {
-        val id = seed()
-        val failedMembers = FailingMembersSpaceRepository(spaces)
-        val tasks = SpaceItemsViewModel(id, items, failedMembers, auth)
-        val calendar = SpaceCalendarViewModel(id, items, failedMembers, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { tasks.uiState.collect {} }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { calendar.uiState.collect {} }
-        tasks.selectMemberFilter(MemberFilter.Member("bea"))
-        calendar.selectMemberFilter(MemberFilter.Member("bea"))
-        assertEquals("bea", tasks.uiState.value.filters.selectedMemberId)
-        assertEquals(listOf("Bea chore"), tasks.uiState.value.items.map { it.title })
-        assertEquals(listOf("Bea chore"), calendar.uiState.value.selectedItems.map { it.item.title })
-        tasks.openFilters()
-        tasks.dismissFilters()
-        assertFalse(tasks.uiState.value.filters.open)
-        assertTrue(calendar.uiState.value.filters.members.isEmpty())
-    }
-
-    @Test
-    fun calendarFiltersPastCompletionsOverdueAndProjectedRotationsByCurrentFields() = runTest {
+    fun calendarFiltersPastCompletionsAndProjectedRotationsByCurrentFields() = runTest {
         val id = seed()
         val yesterday = today.minus(1, DateTimeUnit.DAY)
         val chore = items.create(
@@ -205,22 +187,23 @@ class ItemFiltersViewModelTest {
                 Completion("completed", chore, ana, yesterday.atTime(12, 0).toInstant(TimeZone.currentSystemDefault())),
             )
         )
-        val vm = SpaceCalendarViewModel(id, repository, spaces, auth)
+        val vm = SpaceItemsViewModel(id, repository, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.selectKind(ItemKindFilter.CHORES)
         vm.selectMemberFilter(MemberFilter.Mine)
-        assertTrue(vm.uiState.value.overdue.isEmpty())
-        assertTrue(vm.uiState.value.marked.isEmpty())
+        assertTrue(vm.uiState.value.calendar.marked.isEmpty())
         vm.selectDay(yesterday)
-        assertTrue(vm.uiState.value.completed.isEmpty())
+        assertTrue(vm.uiState.value.calendar.items.isEmpty())
         vm.selectMemberFilter(MemberFilter.Member("bea"))
-        assertEquals(listOf("Recurring chore"), vm.uiState.value.completed.map { it.item.title })
-        assertEquals(listOf("Recurring chore"), vm.uiState.value.overdue.map { it.item.title })
+        assertEquals(
+            listOf("Recurring chore" to false, "Recurring chore" to true),
+            vm.uiState.value.calendar.items.map { it.item.title to it.item.done },
+        )
         vm.selectDay(today)
-        val projected = vm.uiState.value.selectedItems.first { it.item.id == chore }
+        val projected = vm.uiState.value.calendar.items.first { it.item.id == chore }
         assertEquals(setOf("bea"), projected.item.faces.map { it.id }.toSet())
         vm.selectMemberFilter(MemberFilter.Mine)
-        assertTrue(vm.uiState.value.selectedItems.isEmpty())
+        assertTrue(vm.uiState.value.calendar.items.isEmpty())
     }
 
     @Test
@@ -241,32 +224,4 @@ class ItemFiltersViewModelTest {
         assertEquals(MemberFilter.Mine, vm.uiState.value.filters.selection.member)
     }
 
-    @Test
-    fun bothSheetsStayOpenWhileChoosingAndTasksCountOnlyWhatTheSheetAdds() = runTest {
-        val id = seed()
-        val calendar = SpaceCalendarViewModel(id, items, spaces, auth)
-        val tasks = SpaceItemsViewModel(id, items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { calendar.uiState.collect {} }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { tasks.uiState.collect {} }
-        calendar.openFilters()
-        calendar.selectMemberFilter(MemberFilter.Mine)
-        calendar.selectKind(ItemKindFilter.LISTS)
-        assertTrue(calendar.uiState.value.filters.open)
-        assertEquals(2, calendar.uiState.value.filters.activeCount)
-        calendar.dismissFilters()
-        assertFalse(calendar.uiState.value.filters.open)
-        tasks.openFilters()
-        tasks.selectKind(ItemKindFilter.CHORES)
-        assertTrue(tasks.uiState.value.filters.open)
-        tasks.dismissFilters()
-        assertEquals(ItemKindFilter.CHORES, tasks.uiState.value.filters.selection.kind)
-        // The switch shows Mine; the sheet's count is what it adds: the kind, then one person instead of Mine.
-        tasks.selectMemberFilter(MemberFilter.Mine)
-        assertEquals(1, tasks.uiState.value.filters.sheetCount)
-        tasks.selectMemberFilter(MemberFilter.Member("bea"))
-        assertEquals(2, tasks.uiState.value.filters.sheetCount)
-        calendar.selectMemberFilter(MemberFilter.All)
-        calendar.selectKind(ItemKindFilter.ALL)
-        assertEquals(0, calendar.uiState.value.filters.activeCount)
-    }
 }

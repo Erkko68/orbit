@@ -2,10 +2,30 @@ package com.orbit.app.feature.spacehome.expenses
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import com.orbit.app.core.designsystem.ComposeTest
@@ -13,27 +33,37 @@ import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.Role
+import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryExpenseRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
-import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import orbit.shared.generated.resources.*
-import org.jetbrains.compose.resources.getString
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import org.robolectric.RuntimeEnvironment
-import org.koin.core.context.stopKoin
 import java.io.File
-import kotlin.test.Test
 import kotlin.test.AfterTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.expense_add
+import orbit.shared.generated.resources.expenses_balances
+import orbit.shared.generated.resources.expenses_filter_all_kinds
+import orbit.shared.generated.resources.expenses_filters_empty
+import orbit.shared.generated.resources.filter_mine
+import orbit.shared.generated.resources.filter_reimbursements
+import orbit.shared.generated.resources.items_filters
+import orbit.shared.generated.resources.items_filters_active
+import orbit.shared.generated.resources.items_filters_done
+import orbit.shared.generated.resources.space_tab_expenses
+import org.jetbrains.compose.resources.getString
+import org.koin.core.context.stopKoin
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Native Android rendering on the PC; the PNGs are inspected separately from behavioural assertions. */
 @OptIn(ExperimentalTestApi::class)
@@ -142,11 +172,11 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
             val expenses = runBlocking { getString(Res.string.space_tab_expenses) }
             val mine = runBlocking { getString(Res.string.filter_mine) }
             val filters = runBlocking { getString(Res.string.items_filters) }
-            val filtersOne = runBlocking { getString(Res.string.items_filters_active, 1) }
+            val filtersTwo = runBlocking { getString(Res.string.items_filters_active, 2) }
+            val reimbursements = runBlocking { getString(Res.string.filter_reimbursements) }
             val done = runBlocking { getString(Res.string.items_filters_done) }
             val balances = runBlocking { getString(Res.string.expenses_balances) }
             val allKinds = runBlocking { getString(Res.string.expenses_filter_all_kinds) }
-            val previous = runBlocking { getString(Res.string.calendar_previous_month) }
             val empty = runBlocking { getString(Res.string.expenses_filters_empty) }
             val label = "$language-${if (dark) "dark" else "light"}-${(scale * 100).toInt()}"
             setContent {
@@ -160,24 +190,21 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
                     SemanticsRole.Tab
                 )
             ).performClick()
-            save("$label-initial")
-            onNodeWithText("Spesa supermercato").performScrollTo().assertIsDisplayed()
-            aboveAddButton("Spesa supermercato")
+            onNodeWithText("Spesa supermercato").assertIsDisplayed()
             save("$label-ledger")
-            onNodeWithContentDescription(filters).performScrollTo().performClick()
+            onNodeWithContentDescription(filters).performClick()
             readable(mine, dialog = true)
             readable(allKinds, dialog = true)
             onNode(hasText(mine) and hasAnyAncestor(isDialog())).performScrollTo().performClick().assertIsSelected()
             save("$label-member", dialog = true)
             readable("Alessandra Maria Rossi", dialog = true)
             onNode(hasContentDescription("Alessandra Maria Rossi") and isToggleable()).performScrollTo().performClick()
+            onNodeWithText(reimbursements).performScrollTo().performClick()
             onNodeWithText(done).performScrollTo().performClick()
-            onNodeWithContentDescription(filtersOne).performScrollTo().assertIsDisplayed()
-            onNodeWithContentDescription(previous).performScrollTo().performClick()
-            readable(empty)
+            onNodeWithContentDescription(filtersTwo).assertIsDisplayed()
             aboveAddButton(empty)
             save("$label-empty")
-            onNode(hasText(balances) and isSelectable()).performScrollTo().performClick().assertIsSelected()
+            onNodeWithContentDescription(balances).performClick()
             save("$label-balances")
             readable("Alessandra Maria Rossi")
         }
@@ -187,6 +214,7 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
     private fun ComposeUiTest.aboveAddButton(text: String) {
         val add = runBlocking { getString(Res.string.expense_add) }
         val button = onNode(hasClickAction() and hasContentDescription(add)).fetchSemanticsNode().boundsInRoot
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
         val target = onNodeWithText(text)
         val overlap = target.fetchSemanticsNode().boundsInRoot.bottom - button.top
         if (overlap >= 0f) {
@@ -198,17 +226,13 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
         )
     }
 
-    private fun ComposeUiTest.readable(text: String, selectable: Boolean = false, dialog: Boolean = false) {
-        val scope = when {
-            dialog -> hasAnyAncestor(isDialog())
-            selectable -> isSelectable()
-            else -> hasText(text)
-        }
+    private fun ComposeUiTest.readable(text: String, dialog: Boolean = false) {
+        val scope = if (dialog) hasAnyAncestor(isDialog()) else hasText(text)
         val matcher = hasText(text) and scope
+        if (!dialog) onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
         onNode(matcher).performScrollTo().assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
-        val textScope = if (selectable) hasAnyAncestor(isSelectable()) else scope
-        onNode(hasText(text) and textScope, useUnmergedTree = true)
+        onNode(hasText(text) and scope, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
         assertEquals(
@@ -226,7 +250,7 @@ class SpaceExpenseFiltersVisualTest : ComposeTest() {
     }
 
     private fun ComposeUiTest.save(name: String, dialog: Boolean = false) {
-        val directory = File("build/issue-333-visuals").apply { mkdirs() }
+        val directory = File("build/issue-385-visuals/expenses").apply { mkdirs() }
         val node = if (dialog) onNode(isDialog()) else onRoot()
         File(directory, "$name.png").outputStream().use {
             assertTrue(node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))

@@ -1,16 +1,15 @@
 package com.orbit.app.testing
 
-import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Completion
+import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.ItemRepository
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 
 /** Real in-memory behaviour with observable calls and controllable delays/failures for tests. */
 internal class ControlledItemRepository(private val delegate: ItemRepository) : ItemRepository by delegate {
@@ -30,12 +29,6 @@ internal class ControlledItemRepository(private val delegate: ItemRepository) : 
     override fun observeRecentCompletions(spaceId: String, since: Instant): Flow<List<Completion>> = flow {
         beforeCompletionRead()
         emitAll(delegate.observeRecentCompletions(spaceId, since))
-    }
-
-    override fun observeAgenda(spaceId: String, until: LocalDate): Flow<List<Item>> = flow {
-        readAttempts++
-        beforeRead()
-        emitAll(delegate.observeAgenda(spaceId, until))
     }
 
     override suspend fun setDescription(spaceId: String, itemId: String, description: String?) {

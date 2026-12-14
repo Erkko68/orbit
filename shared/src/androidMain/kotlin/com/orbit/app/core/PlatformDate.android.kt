@@ -13,9 +13,15 @@ import java.util.Locale
 internal actual fun formatDate(date: LocalDate, languageTag: String): String =
     DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag(languageTag)).format(date.toJavaDate())
 
-internal actual fun formatMonth(date: LocalDate, languageTag: String): String {
+internal actual fun formatShortDate(date: LocalDate, withMonth: Boolean, languageTag: String): String =
+    date.format(if (withMonth) "EEEdMMM" else "EEEd", languageTag)
+
+internal actual fun formatMonth(date: LocalDate, languageTag: String): String = date.format("LLLLyyyy", languageTag)
+
+/** The fields of [skeleton], in the order and with the punctuation of the locale. */
+private fun LocalDate.format(skeleton: String, languageTag: String): String {
     val locale = Locale.forLanguageTag(languageTag)
-    return SimpleDateFormat(AndroidDateFormat.getBestDateTimePattern(locale, "LLLLyyyy"), locale).format(date.toJavaDate())
+    return SimpleDateFormat(AndroidDateFormat.getBestDateTimePattern(locale, skeleton), locale).format(toJavaDate())
 }
 
 // 2 November 2026 is a Monday: "EEEEE" is the narrow name.

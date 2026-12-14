@@ -1,6 +1,5 @@
 package com.orbit.app.feature.spacehome.expenses
 
-import com.orbit.app.core.firstOfMonth
 import com.orbit.app.core.today
 import com.orbit.app.domain.model.Balances
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
@@ -13,7 +12,6 @@ import com.orbit.app.domain.usecase.filterExpenses
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.expenses_balances
 import orbit.shared.generated.resources.expenses_filter_all_kinds
 import orbit.shared.generated.resources.filter_expenses
 import orbit.shared.generated.resources.filter_reimbursements
@@ -34,11 +32,11 @@ data class SpaceExpensesUiState(
     val submitting: Boolean = false,
     val failed: Boolean = false,
     val filter: ExpenseFilter = ExpenseFilter.ALL,
-    val month: LocalDate = currentMonth(),
     val memberFilter: MemberFilter = MemberFilter.All,
     /** The filter sheet is open. */
     val filtering: Boolean = false,
-    val tab: ExpensesTab = ExpensesTab.EXPENSES,
+    /** Who owes whom is shown instead of the ledger. */
+    val onBalances: Boolean = false,
     val today: LocalDate = today(),
 ) {
     fun name(id: String): String = faces[id]?.name ?: id
@@ -54,20 +52,17 @@ data class SpaceExpensesUiState(
     val filterCount: Int
         get() = (if (memberFilter == MemberFilter.All) 0 else 1) + (if (filter == ExpenseFilter.ALL) 0 else 1)
 
-    /** All three filters affect the ledger alone, never balances or settlement proposals. */
+    /** The filters affect the ledger alone, never balances or settlement proposals. */
     val shownEntries: List<Expense>
         get() = if (memberFilter == MemberFilter.Mine && me == null) emptyList() else
-            filterExpenses(entries, month, filteredMemberId).filter(filter.matches)
+            filterExpenses(entries, filteredMemberId).filter(filter.matches)
 
     val filterMembers: List<ItemFace> get() = faces.values.sortedWith(compareBy({ it.name }, { it.id }))
 
-    /** The ledger of the month by day, newest first, each with what was spent on it (reimbursements are not spending). */
-    val days: List<ExpenseDay>
-        get() = shownEntries.groupBy { it.date }.map { (date, entries) ->
-            ExpenseDay(date, entries, entries.filter { it.kind != ExpenseKind.SETTLEMENT }.sumOf { it.total })
-        }
+    /** The ledger by day, newest first. */
+    val days: List<Pair<LocalDate, List<Expense>>> get() = shownEntries.groupBy { it.date }.toList()
 
-    /** The user's own balance, which heads both tabs. Null until it is known, or when they are not a member. */
+    /** The user's own balance, which heads both views. Null until it is known, or when they are not a member. */
     val myBalance: MemberBalance? get() = balances.members.firstOrNull { it.memberId == me }
 
     /** Every member's balance, the user's own first. */
@@ -83,16 +78,6 @@ data class SpaceExpensesUiState(
     val canConfirm: Boolean
         get() = pendingPayment != null && pendingPayment.paidBy == me && pendingPayment in balances.payments && !loading && !loadFailed && !submitting
 }
-
-/** The two halves of Expenses: the ledger, and who owes whom. */
-enum class ExpensesTab(val label: StringResource) {
-    EXPENSES(Res.string.filter_expenses),
-    BALANCES(Res.string.expenses_balances),
-}
-
-data class ExpenseDay(val date: LocalDate, val entries: List<Expense>, val spent: Long)
-
-internal fun currentMonth(): LocalDate = today().firstOfMonth()
 
 /** The filters over the ledger: spending, or the reimbursements recorded through Settle up. */
 enum class ExpenseFilter(val label: StringResource, val matches: (Expense) -> Boolean) {

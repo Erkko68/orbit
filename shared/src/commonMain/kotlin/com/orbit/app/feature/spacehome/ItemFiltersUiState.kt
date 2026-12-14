@@ -18,10 +18,6 @@ data class ItemFiltersUiState(
         get() = (if (selection.member == MemberFilter.All) 0 else 1) +
                 (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
 
-    /** The filters only the sheet shows, for a list whose switch already says Mine or everyone's. */
-    val sheetCount: Int
-        get() = (if (selection.member is MemberFilter.Member) 1 else 0) +
-                (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
     val selectedMemberId: String? get() = (selection.member as? MemberFilter.Member)?.id
 
     internal fun selectMember(member: MemberFilter) = select(selection.copy(member = member))

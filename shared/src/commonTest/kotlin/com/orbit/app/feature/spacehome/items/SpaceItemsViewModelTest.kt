@@ -16,28 +16,27 @@ import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.testing.ControlledItemRepository
-import com.orbit.app.testing.FailingItemRepository
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.test.BeforeTest
-import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -61,26 +60,34 @@ class SpaceItemsViewModelTest {
     }
 
     @Test
-    fun tasksAndListsShareToDoAndDoneFoldsAway() = runTest {
+    fun listsWhatIsToDoAndLeavesOutWhatIsDone() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         items.create(id, NewItem("Book plumber"))
-        items.create(
-            id,
-            NewItem("Groceries", modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("m", "Milk")))))
-        )
         val dinner = items.create(id, NewItem("Dinner at 20:00"))
         items.complete(id, dinner, null)
         val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
-        val state = viewModel.uiState.first { it.items.size == 3 }
-        assertEquals(listOf("Book plumber", "Groceries"), state.todo.map { it.title })
-        assertEquals(listOf("Dinner at 20:00"), state.done.map { it.title })
-        assertFalse(state.showingDone)
+        assertEquals(listOf("Book plumber"), viewModel.uiState.value.items.map { it.title })
+        assertTrue(viewModel.uiState.value.hasAny)
+    }
 
-        viewModel.toggleDoneSection()
-        assertTrue(viewModel.uiState.value.showingDone)
+    @Test
+    fun oneRowIsOpenAtATimeAndSwitchingTheViewClosesIt() = runTest {
+        val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        viewModel.toggleRow("a")
+        viewModel.toggleRow("b")
+        assertEquals("b", viewModel.uiState.value.openRow)
+        viewModel.toggleRow("b")
+        assertNull(viewModel.uiState.value.openRow)
+
+        viewModel.toggleRow("a")
+        viewModel.switchView()
+        assertTrue(viewModel.uiState.value.onCalendar)
+        assertNull(viewModel.uiState.value.openRow)
     }
 
     @Test
@@ -130,23 +137,46 @@ class SpaceItemsViewModelTest {
     }
 
     @Test
-    fun completesAndReopensItem() = runTest {
+    fun completingSaysSoAndUndoOpensItAgain() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         val itemId = items.create(id, NewItem("Book plumber"))
         val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        val initial = viewModel.uiState.first { it.items.isNotEmpty() }
-        assertFalse(initial.items.single().done)
+        viewModel.toggleRow(itemId)
 
         viewModel.complete(itemId)
-        val completed = viewModel.uiState.first { it.items.single().done }
-        assertTrue(completed.items.single().done)
+        assertTrue(viewModel.uiState.value.items.isEmpty())
+        assertEquals(JustDone(itemId, canUndo = true), viewModel.uiState.value.justDone)
+        assertNull(viewModel.uiState.value.openRow)
 
-        viewModel.reopen(itemId)
-        val reopened = viewModel.uiState.first { !it.items.single().done }
-        assertFalse(reopened.items.single().done)
+        viewModel.undo()
+        assertEquals(listOf("Book plumber"), viewModel.uiState.value.items.map { it.title })
+        assertNull(viewModel.uiState.value.justDone)
+
+        viewModel.complete(itemId)
+        viewModel.dismissNotice()
+        assertNull(viewModel.uiState.value.justDone)
+        viewModel.undo()
+        assertTrue(viewModel.uiState.value.items.isEmpty())
+    }
+
+    @Test
+    fun aFailedUndoLeavesItDoneAndSaysSo() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        val itemId = items.create(id, NewItem("Book plumber"))
+        val controlled = ControlledItemRepository(items)
+        val viewModel = SpaceItemsViewModel(id, controlled, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        viewModel.complete(itemId)
+        controlled.beforeWrite = { error("Write failed") }
+
+        viewModel.undo()
+
+        assertTrue(viewModel.uiState.value.failed)
+        assertFalse(viewModel.uiState.value.submitting)
+        assertTrue(viewModel.uiState.value.items.isEmpty())
     }
 
     @Test
@@ -168,7 +198,7 @@ class SpaceItemsViewModelTest {
         assertFalse(rows.getValue("Book plumber").canDo)
         assertTrue(rows.getValue("Water plants").canDo)
 
-        viewModel.toggleDone(anas, done = true)
+        viewModel.complete(anas)
         assertTrue(items.observeItems(id).first().none { it.status is ItemStatus.Done })
     }
 
@@ -180,71 +210,22 @@ class SpaceItemsViewModelTest {
         val itemId = items.create(id, NewItem("Water the plants", modules = modules))
         val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        viewModel.uiState.first { it.items.isNotEmpty() || it.turn != null }
+        viewModel.uiState.first { it.items.isNotEmpty() }
 
         viewModel.complete(itemId)
 
         val item =
             items.observeItems(id).first { list -> list.single().modules.schedule?.date == LocalDate(2030, 1, 10) }
                 .single()
-        assertEquals(com.orbit.app.domain.model.ItemStatus.Open, item.status)
+        assertEquals(ItemStatus.Open, item.status)
+        // It moved on to its next date, which an undo cannot take back (ADR 0021).
+        assertEquals(JustDone(itemId, canUndo = false), viewModel.uiState.value.justDone)
+        viewModel.undo()
+        assertEquals(LocalDate(2030, 1, 10), items.observeItems(id).first().single().modules.schedule?.date)
     }
 
     private fun member(id: String, awayFrom: LocalDate? = null, awayUntil: LocalDate? = null) =
         Member(id, id, photoUrl = null, role = Role.MEMBER, awayFrom = awayFrom, awayUntil = awayUntil)
-
-    @Test
-    fun recurringCompletionsStayInDoneUntilTheFinalItemGroupsThem() = runTest {
-        auth.signIn(ANA, "secret")
-        val spaceId = spaces.createSpace("Flat 4B", accent = 0)
-        val itemId = items.create(
-            spaceId,
-            NewItem(
-                "Plants",
-                modules = ItemModules(
-                    schedule = Schedule(LocalDate(2030, 1, 7)),
-                    recurrence = Recurrence.Days(1, until = LocalDate(2030, 1, 9)),
-                    assignment = Assignment.ToMembers(setOf(ANA)),
-                ),
-            ),
-        )
-        val viewModel = SpaceItemsViewModel(spaceId, items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        viewModel.uiState.first { !it.loading }
-
-        viewModel.complete(itemId)
-        assertNull(viewModel.uiState.value.todo.firstOrNull())
-        assertEquals(itemId, viewModel.uiState.value.turn?.id)
-        assertEquals(1, viewModel.uiState.value.done.size)
-        assertEquals(itemId, viewModel.uiState.value.done.single().id)
-        assertTrue(viewModel.uiState.value.done.single().completedOn != null)
-        assertTrue(viewModel.uiState.value.done.single().completionId != null)
-
-        items.rename(spaceId, itemId, "Water plants")
-        viewModel.complete(itemId)
-        assertEquals(2, viewModel.uiState.value.done.size)
-        assertEquals(2, viewModel.uiState.value.done.map { it.rowKey }.distinct().size)
-        assertTrue(viewModel.uiState.value.done.all { it.title == "Water plants" })
-
-        viewModel.selectMemberFilter(MemberFilter.Mine)
-        assertEquals(2, viewModel.uiState.value.done.size)
-        viewModel.selectKind(ItemKindFilter.LISTS)
-        assertTrue(viewModel.uiState.value.done.isEmpty())
-        viewModel.selectKind(ItemKindFilter.ALL)
-
-        viewModel.complete(itemId)
-        assertTrue(viewModel.uiState.value.todo.isEmpty())
-        assertNull(viewModel.uiState.value.turn)
-        assertEquals(1, viewModel.uiState.value.done.size)
-        assertNull(viewModel.uiState.value.done.single().completionId)
-        assertTrue(viewModel.uiState.value.done.single().completedOn != null)
-        assertEquals(3, items.observeCompletions(spaceId, itemId).first().count { !it.reopened })
-
-        viewModel.reopen(itemId)
-        assertEquals(itemId, viewModel.uiState.value.turn?.id)
-        assertEquals(3, viewModel.uiState.value.done.size)
-        assertEquals(3, items.observeCompletions(spaceId, itemId).first().count { !it.reopened })
-    }
 
     @Test
     fun aFailedCompletionReadStillShowsTheItems() = runTest {
@@ -259,7 +240,7 @@ class SpaceItemsViewModelTest {
         assertFalse(viewModel.uiState.value.loadFailed)
         assertEquals(
             listOf("Water the plants"),
-            (viewModel.uiState.value.items + listOfNotNull(viewModel.uiState.value.turn)).map { it.title })
+            viewModel.uiState.value.items.map { it.title })
     }
 
     @Test
@@ -314,6 +295,8 @@ class SpaceItemsViewModelTest {
         )
         val viewModel = SpaceItemsViewModel(id, rotating, team, auth)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        // The row says who has it next before it is done.
+        assertEquals("cy", viewModel.uiState.value.items.single().nextUp)
 
         viewModel.complete(itemId)
 
@@ -336,25 +319,8 @@ class SpaceItemsViewModelTest {
         viewModel.complete(itemId)
 
         val item = rotating.observeItems(id).first().single()
-        assertTrue(item.status is com.orbit.app.domain.model.ItemStatus.Done)
+        assertTrue(item.status is ItemStatus.Done)
         assertEquals(Assignment.Rotation(order, ANA), item.modules.assignment)
-    }
-
-    @Test
-    fun aCompletedItemMovesToDone() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        val id = spaces.createSpace("Flat 4B", accent = 0)
-        val firstId = items.create(id, NewItem("First task"))
-        items.create(id, NewItem("Second task"))
-        items.create(id, NewItem("Third task"))
-        val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        viewModel.complete(firstId)
-        val state = viewModel.uiState.first { it.done.isNotEmpty() }
-
-        assertEquals(listOf("Second task", "Third task"), state.todo.map { it.title })
-        assertEquals(listOf("First task"), state.done.map { it.title })
     }
 
     @Test
@@ -367,21 +333,6 @@ class SpaceItemsViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
         viewModel.complete(itemId)
-        val state = viewModel.uiState.first { it.failed }
-        assertTrue(state.failed)
-        assertFalse(state.submitting)
-    }
-
-    @Test
-    fun flagsFailureWhenReopenFails() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        val id = spaces.createSpace("Flat 4B", accent = 0)
-        val itemId = items.create(id, NewItem("Book plumber"))
-        val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Write failed") } }
-        val viewModel = SpaceItemsViewModel(id, controlled, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        viewModel.reopen(itemId)
         val state = viewModel.uiState.first { it.failed }
         assertTrue(state.failed)
         assertFalse(state.submitting)
@@ -431,10 +382,10 @@ class SpaceItemsViewModelTest {
         val card = viewModel.uiState.value.items.single()
         assertEquals(listOf("Ana López"), card.faces.map { it.name })
         assertEquals(deadline, card.dueDate)
-        assertEquals(SpaceItemChecklist(1, 2), card.checklist)
+        assertEquals(SpaceItemChecklist(left = listOf("Bread"), total = 2), card.checklist)
 
         items.setEntryChecked("space-1", itemId, "bread", checked = true)
-        assertEquals(SpaceItemChecklist(2, 2), viewModel.uiState.value.items.single().checklist)
+        assertEquals(SpaceItemChecklist(left = emptyList(), total = 2), viewModel.uiState.value.items.single().checklist)
     }
 
     @Test
@@ -446,7 +397,7 @@ class SpaceItemsViewModelTest {
 
         val plain = state.items.first()
         assertTrue(plain.faces.isEmpty())
-        assertNull(plain.summary)
+        assertNull(plain.description)
         assertNull(plain.dueDate)
         assertNull(plain.checklist)
         assertNull(state.items.last().checklist)
@@ -473,18 +424,18 @@ class SpaceItemsViewModelTest {
     }
 
     @Test
-    fun aCardCarriesTheSummaryAndTheTime() = runTest {
+    fun aRowCarriesTheDescriptionAndTheTime() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val time = LocalTime(18, 0)
         items.create(
             "space-1",
-            NewItem("Task", "Sink leaking", ItemModules(schedule = Schedule(LocalDate(2026, 10, 26), time = time)))
+            NewItem("Task", "\nSink leaking\nCall first", ItemModules(schedule = Schedule(LocalDate(2026, 10, 26), time = time)))
         )
 
         val card =
             SpaceItemsViewModel("space-1", items, spaces, auth).uiState.first { it.items.isNotEmpty() }.items.single()
 
-        assertEquals("Sink leaking", card.summary)
+        assertEquals("Sink leaking\nCall first", card.description)
         assertEquals(time, card.dueTime)
     }
 
@@ -556,71 +507,7 @@ class SpaceItemsViewModelTest {
 
         viewModel.selectMemberFilter(MemberFilter.Mine)
 
-        assertEquals("Mine", viewModel.uiState.value.turn?.title)
-        assertEquals(emptyList(), viewModel.uiState.value.items)
-    }
-
-    @Test
-    fun theTurnIsTheOpenItemOfTheUserThatIsDueFirstAndLeavesTheRows() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        assignedTask("No date", ANA)
-        assignedTask("Later", ANA, LocalDate(2026, 11, 20))
-        assignedTask("Soon", ANA, LocalDate(2026, 11, 3))
-        assignedTask("Not mine", "ben", LocalDate(2026, 11, 1))
-        val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        val state = viewModel.uiState.value
-
-        assertEquals("Soon", state.turn?.title)
-        assertEquals(listOf("No date", "Later", "Not mine"), state.items.map { it.title })
-    }
-
-    @Test
-    fun aListIsNeverATurn() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        items.create(
-            "space-1",
-            NewItem(
-                "Groceries",
-                modules = ItemModules(
-                    assignment = Assignment.ToMembers(setOf(ANA)),
-                    checklist = Checklist(listOf(ChecklistEntry("m", "Milk"))),
-                ),
-            ),
-        )
-        val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        assertNull(viewModel.uiState.value.turn)
-    }
-
-    @Test
-    fun finishingTheTurnMovesTheCardOnToTheNext() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        assignedTask("First", ANA, LocalDate(2026, 11, 3))
-        assignedTask("Next", ANA, LocalDate(2026, 11, 4))
-        val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        viewModel.finishTurn()
-
-        assertEquals("Next", viewModel.uiState.value.turn?.title)
-        assertTrue(items.observeItems("space-1").first().single { it.title == "First" }.status is ItemStatus.Done)
-    }
-
-    @Test
-    fun aFailedTurnStaysOpenAndSaysSo() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        assignedTask("First", ANA)
-        val open = items.observeItems("space-1").first()
-        val viewModel = SpaceItemsViewModel("space-1", FailingItemRepository(items = open), spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        viewModel.finishTurn()
-
-        assertEquals(false, viewModel.uiState.value.turn?.done)
-        assertTrue(viewModel.uiState.value.failed)
+        assertEquals(listOf("Mine"), viewModel.uiState.value.items.map { it.title })
     }
 
     @Test
@@ -638,13 +525,4 @@ class SpaceItemsViewModelTest {
         assertEquals(mapOf("Theirs" to listOf(1), "Everyone's" to listOf(0, 1), "Nobody's" to emptyList()), faces)
     }
 
-    @Test
-    fun aRowShowsTheFirstLineOfTheDescription() = runTest {
-        auth.signIn("ana@orbit.app", "secret")
-        items.create("space-1", NewItem("Groceries", description = "\nFrom the market\nNot the corner shop"))
-        val viewModel = SpaceItemsViewModel("space-1", items, spaces, auth)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-
-        assertEquals("From the market", viewModel.uiState.value.items.single().summary)
-    }
 }

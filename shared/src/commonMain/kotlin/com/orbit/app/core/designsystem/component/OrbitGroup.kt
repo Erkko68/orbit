@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,11 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -105,45 +102,47 @@ internal fun groupShape(interaction: MutableInteractionSource): Shape {
 
 /**
  * One row of an [OrbitGroup]: a pressed row rounds off, and [done] tints it. Its fill is a panel, or the sunk fill on
- * what is already a panel, such as a sheet, or a vivid [fill] that carries ink, such as a balance. Tappable when
- * [onClick] is set.
+ * what is already a panel, such as a sheet. Tappable when [onClick] is set. [below] is what an opened row shows under
+ * its [content], on the same fill.
  */
 @Composable
 fun OrbitGroupRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     done: Boolean = false,
-    fill: Color? = null,
+    below: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val shape = groupShape(interaction)
     val colors = MaterialTheme.colorScheme
     val rest = if (LocalInsideCard.current) colors.surfaceContainer else colors.surfaceBright
-    val shown by animateColorAsState(fill ?: if (done) OrbitTheme.accent.done else rest, OrbitMotion.effects())
-    val contentColor = if (fill != null) Ink else colors.onSurface
+    val shown by animateColorAsState(if (done) OrbitTheme.accent.done else rest, OrbitMotion.effects())
     val body: @Composable () -> Unit = {
         CompositionLocalProvider(LocalInsideCard provides true) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = RowHeight)
-                    .padding(start = OrbitSpacing.md, end = OrbitSpacing.sm)
-                    .padding(vertical = OrbitSpacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
+            Column {
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = RowHeight)
+                        .padding(start = OrbitSpacing.md, end = OrbitSpacing.sm)
+                        .padding(vertical = OrbitSpacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
+                below?.invoke(this)
+            }
         }
     }
     if (onClick == null) {
-        Surface(modifier, shape = shape, color = shown, contentColor = contentColor, content = body)
+        Surface(modifier, shape = shape, color = shown, contentColor = colors.onSurface, content = body)
     } else {
         Surface(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
             color = shown,
-            contentColor = contentColor,
+            contentColor = colors.onSurface,
             interactionSource = interaction,
             content = body,
         )

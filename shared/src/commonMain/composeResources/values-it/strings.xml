@@ -80,6 +80,7 @@
     <string name="spaces_setup_assistant">Configura con l’assistente</string>
     <string name="assistant_offline">L&apos;assistente richiede una connessione. Puoi comunque aggiungere attività manualmente.</string>
     <string name="assistant_off">L&apos;assistente è disattivato nel tuo account. Puoi comunque aggiungere attività manualmente.</string>
+    <string name="assistant_not_allowed">Qui può usare l&apos;assistente solo chi può pianificare per tutti. Puoi comunque aggiungere le tue attività a mano.</string>
     <string name="spaces_setup_template">Parti da un modello</string>
     <!-- Space templates -->
     <string name="templates_title">Modelli</string>
@@ -134,20 +135,15 @@
         <item quantity="one">%1$d per te oggi</item>
         <item quantity="other">%1$d per te oggi</item>
     </plurals>
-    <string name="space_headline_clear">Tutto fatto per oggi</string>
-    <string name="space_headline_empty">Ancora niente in orbita</string>
-    <string name="turn_label">Tocca a te</string>
-    <string name="turn_label_due">Tocca a te · %1$s</string>
-    <string name="turn_action_done">Fatto</string>
     <string name="filter_all">Tutti</string>
     <string name="filter_mine">Miei</string>
     <string name="filter_everyone">Tutti</string>
     <string name="filter_lists">Liste</string>
     <string name="filter_expenses">Spese</string>
     <string name="filter_reimbursements">Rimborsi</string>
-    <string name="space_tab_calendar">Calendario</string>
     <string name="space_tab_tasks">Attività</string>
     <string name="space_tab_expenses">Spese</string>
+    <string name="space_tab_assistant">Assistente</string>
     <plurals name="space_items_open">
         <item quantity="one">%1$d da completare</item>
         <item quantity="other">%1$d da completare</item>
@@ -160,22 +156,18 @@
     <string name="space_items_empty_body">Quello che aggiungi apparirà qui.</string>
     <string name="space_item_entry_count">%1$d di %2$d</string>
     <string name="list_add_entry">Aggiungi alla lista</string>
-    <string name="space_agenda_empty_title">Niente in programma questa settimana</string>
-    <string name="space_assistant">Pianifica con l&apos;assistente</string>
-    <string name="space_agenda_empty_body">Gli elementi con una data compariranno qui, giorno per giorno.</string>
     <string name="space_new_task">Nuova attività</string>
     <string name="space_add_on_day">Aggiungi il %1$s</string>
-    <string name="space_ask_assistant">Aggiunta rapida o pianifica con l&apos;assistente</string>
-    <string name="calendar_view_month">Mese</string>
-    <string name="calendar_view_list">Elenco</string>
     <string name="calendar_previous_month">Mese precedente</string>
     <string name="calendar_next_month">Mese successivo</string>
     <string name="calendar_marked">Ha elementi</string>
-    <string name="calendar_overdue">In ritardo</string>
-    <string name="calendar_all_day">Tutto il giorno</string>
     <string name="calendar_day_empty_title">Niente in questo giorno</string>
     <string name="calendar_day_empty_body">Qui trovi le attività e gli eventi in programma per questo giorno.</string>
-    <string name="calendar_completed">Completate</string>
+    <string name="tasks_show_calendar">Mostra il calendario</string>
+    <string name="tasks_show_list">Mostra l&apos;elenco</string>
+    <string name="completed_title">Completate</string>
+    <string name="completed_empty_title">Ancora niente di completato</string>
+    <string name="completed_empty_body">Quello che viene segnato come fatto apparirà qui.</string>
     <string name="role_owner">Proprietario</string>
     <string name="role_admin">Amministratore</string>
     <string name="role_member">Membro</string>
@@ -214,9 +206,11 @@
     <string name="item_action_failed">Operazione non riuscita. Riprova.</string>
     <string name="item_complete">Segna come fatto</string>
     <string name="item_reopen">Riapri</string>
-    <string name="item_completed_on">Completata il %1$s</string>
-    <string name="item_complete_named">Completa %1$s</string>
-    <string name="item_reopen_named">Riapri %1$s</string>
+    <string name="item_details">Dettagli</string>
+    <string name="item_open_list">Apri l&apos;elenco</string>
+    <string name="item_next_up">Poi tocca a %1$s</string>
+    <string name="item_marked_done">Segnata come fatta</string>
+    <string name="undo">Annulla</string>
     <string name="module_schedule_title">Programmazione</string>
     <string name="schedule_due">Data di scadenza</string>
     <string name="schedule_window">Intervallo flessibile</string>
@@ -340,8 +334,32 @@
     <string name="dictation_error">La dettatura si è interrotta. Riprova o scrivi la risposta.</string>
     <!-- Assistant interview -->
     <string name="interview_title">Configura con l&apos;assistente</string>
+    <string name="assistant_title">Cosa c&apos;è da fare?</string>
+    <string name="assistant_body">Scrivilo a modo tuo. Controlli tutto prima di salvarlo.</string>
+    <string name="assistant_plan">Pianifica qualcosa</string>
+    <string name="assistant_plan_supporting">Un viaggio, le faccende, una festa</string>
+    <string name="assistant_planning">Pianificazione</string>
+    <string name="assistant_planning_title">Cosa vuoi pianificare?</string>
+    <string name="assistant_planning_body">Ti faccio qualche domanda, poi controlli il piano.</string>
+    <string name="assistant_stop">Termina</string>
+    <string name="assistant_write_task">Aggiungi un&apos;attività, come pagare l&apos;affitto</string>
+    <string name="assistant_write_plan">Un weekend fuori, le pulizie…</string>
+    <string name="assistant_write">Scrivi un messaggio</string>
+    <string name="assistant_plan_ready">Ecco cosa aggiungerei.</string>
+    <string name="assistant_nothing">Non ho trovato nulla da aggiungere. Dillo in un altro modo o aggiungilo a mano da Attività.</string>
+    <string name="assistant_leave_out">Togli dal piano</string>
+    <string name="assistant_save">Salva in %1$s</string>
+    <string name="assistant_saved">Salvato in %1$s</string>
+    <string name="assistant_see_tasks">Vedi attività</string>
+    <plurals name="assistant_earlier_plan">
+        <item quantity="one">Piano precedente · %1$d attività</item>
+        <item quantity="other">Piano precedente · %1$d attività</item>
+    </plurals>
+    <plurals name="assistant_left_out">
+        <item quantity="one">%1$d attività tolta</item>
+        <item quantity="other">%1$d attività tolte</item>
+    </plurals>
     <string name="interview_loading">Sto pensando…</string>
-    <string name="interview_answer_placeholder">Rispondi con parole tue</string>
     <string name="interview_send">Invia</string>
     <string name="interview_back">Indietro</string>
     <string name="interview_skip">Salta</string>
@@ -349,30 +367,17 @@
     <string name="interview_skipped">Saltata</string>
     <string name="interview_decided">%1$s (scelto dall&apos;assistente)</string>
     <string name="interview_error_network_title">Nessuna connessione</string>
-    <string name="interview_error_network">Controlla internet e riprova. Le tue risposte restano salvate.</string>
+    <string name="interview_error_network">Controlla la connessione a internet e riprova.</string>
     <string name="interview_error_quota_title">Per ora è tutto</string>
-    <string name="interview_error_quota">Hai usato l&apos;assistente quanto possibile per ora. Chiudi la chat per aggiungere cose a mano.</string>
-    <string name="interview_error_quota_until">Potrai usare di nuovo l&apos;assistente il %1$s. Fino ad allora, chiudi la chat per aggiungere cose a mano.</string>
+    <string name="interview_error_quota">Hai usato l&apos;assistente quanto potevi per ora. Puoi comunque aggiungerlo a mano.</string>
+    <string name="interview_error_quota_until">Potrai usare di nuovo l&apos;assistente il %1$s. Fino ad allora, aggiungilo a mano.</string>
     <string name="interview_error_disabled_title">L&apos;assistente è disattivato</string>
-    <string name="interview_error_disabled">È disattivato per tutti per ora. Chiudi la chat per aggiungere cose a mano.</string>
+    <string name="interview_error_disabled">Per ora è spento per tutti. Puoi comunque aggiungerlo a mano.</string>
     <string name="interview_error_unavailable_title">L&apos;assistente non è disponibile</string>
-    <string name="interview_error_unavailable">Non risponde in questo momento. Riprova tra poco, oppure chiudi la chat e aggiungi cose a mano.</string>
+    <string name="interview_error_unavailable">Al momento non risponde. Riprova tra poco o aggiungilo a mano.</string>
     <string name="interview_error_unknown_title">Qualcosa è andato storto</string>
-    <string name="interview_error_unknown">Riprova, oppure chiudi la chat e aggiungi cose a mano.</string>
+    <string name="interview_error_unknown">Riprova o aggiungilo a mano.</string>
     <!-- Quick add (#93) -->
-    <string name="quick_add">Aggiunta rapida</string>
-    <string name="quick_add_body">Scrivi in una riga cosa aggiungere. L&apos;assistente compila i dettagli e li controlli prima di salvare qualcosa.</string>
-    <string name="quick_add_placeholder">Pagare l&apos;affitto il primo di ogni mese, 650 €</string>
-    <string name="quick_add_action">Aggiungi</string>
-    <string name="quick_add_sending">Sto leggendo…</string>
-    <string name="quick_add_nothing">L&apos;assistente non ha trovato niente da aggiungere. Dillo in un altro modo o aggiungilo a mano.</string>
-    <string name="quick_add_by_hand">Aggiungi a mano</string>
-    <string name="quick_add_error_network">Controlla la connessione a internet e riprova.</string>
-    <string name="quick_add_error_quota">Hai usato l&apos;assistente quanto potevi per ora. Puoi comunque aggiungerlo a mano.</string>
-    <string name="quick_add_error_quota_until">Potrai usare di nuovo l&apos;assistente il %1$s. Fino ad allora, aggiungilo a mano.</string>
-    <string name="quick_add_error_disabled">Per ora è spento per tutti. Puoi comunque aggiungerlo a mano.</string>
-    <string name="quick_add_error_unavailable">Al momento non risponde. Riprova tra poco o aggiungilo a mano.</string>
-    <string name="quick_add_error_unknown">Riprova o aggiungilo a mano.</string>
     <!-- Removal requests (#89) -->
     <string name="removal_title">Rimuovere questi?</string>
     <string name="removal_body">L&apos;assistente propone di eliminare questi elementi. Togli la spunta a quelli che vuoi tenere.</string>
@@ -485,7 +490,6 @@
     <string name="item_reminder">Promemoria</string>
     <string name="item_checklist">Lista</string>
     <string name="item_create">Crea</string>
-    <string name="space_items_done">Fatto</string>
     <string name="member_role">Ruolo</string>
     <string name="member_loading">Caricamento del membro…</string>
     <string name="member_load_failed">Impossibile caricare il membro</string>
@@ -550,7 +554,7 @@
     <string name="expenses_filter_kind">Tipo</string>
     <string name="expenses_filter_all_kinds">Tutti i tipi</string>
     <string name="expenses_filter_member">Membro</string>
-    <string name="expenses_filters_empty">Nessun movimento corrisponde al mese e ai filtri scelti.</string>
+    <string name="expenses_filters_empty">Nessun movimento corrisponde ai filtri scelti.</string>
     <string name="expenses_receives">Deve ricevere</string>
     <string name="expenses_pays">Deve dare</string>
     <string name="expenses_even">In pari</string>
@@ -560,7 +564,6 @@
     <string name="expenses_payment">%1$s versa %2$s a %3$s</string>
     <string name="expenses_no_payments">Siete tutti in pari.</string>
     <string name="expenses_mark_paid">Segna come pagato</string>
-    <string name="expenses_pay">Paga</string>
     <string name="expenses_mark_paid_of">Segna come pagato: %1$s</string>
     <string name="expenses_confirm_title">Registrare questo pagamento?</string>
     <string name="expenses_confirm_body">Conferma solo se il pagamento è già avvenuto. Orbit lo registra nel registro; non trasferisce denaro.</string>
@@ -646,14 +649,6 @@
     <string name="plan_save_failed">Non è stato possibile salvare il piano, quindi non è stato aggiunto nulla. Riprova.</string>
     <string name="plan_change_added">Nuova</string>
     <string name="plan_change_changed">Modificata</string>
-    <string name="plan_change_removed">Tolta</string>
-    <string name="plan_keep_named">Tieni %1$s</string>
-    <string name="plan_adjust">Chiedi una modifica</string>
-    <string name="plan_adjust_placeholder">Ben porta fuori la spazzatura, sposta le pulizie a domenica…</string>
-    <string name="plan_adjust_action">Modifica il piano</string>
-    <string name="plan_adjusting">Modifica del piano in corso…</string>
-    <string name="plan_adjust_retry">Riprova o modifica le proposte una alla volta.</string>
-    <string name="plan_adjust_by_hand">Puoi ancora modificare le proposte una alla volta.</string>
     <string name="effort_title">Impegno</string>
     <string name="effort_add">Aggiungi impegno</string>
     <string name="effort_points">Punti: %1$d</string>
@@ -711,10 +706,16 @@
     <string name="items_filters">Filtri</string>
     <string name="items_filters_active">Filtri · %1$d</string>
     <string name="items_filters_done">Fatto</string>
-    <string name="items_due_this_week">Questa settimana</string>
-    <string name="items_due_later">Più avanti</string>
-    <string name="items_due_no_date">Senza data</string>
-    <string name="space_add_task_row">Aggiungi un’attività</string>
+    <string name="items_due_anytime">Quando vuoi</string>
+    <string name="items_day_late">%1$s · in ritardo</string>
+    <plurals name="items_to_do">
+        <item quantity="one">%1$d da fare</item>
+        <item quantity="other">%1$d da fare</item>
+    </plurals>
+    <plurals name="items_late">
+        <item quantity="one">%1$d in ritardo</item>
+        <item quantity="other">%1$d in ritardo</item>
+    </plurals>
     <string name="items_filtered_empty">Nessun elemento corrisponde a questi filtri. Cambiali per vedere altri risultati.</string>
     <string name="members_empty_title">Ancora nessun altro membro</string>
     <string name="members_empty_body">Qui vedrai le persone che si uniscono a questo spazio.</string>

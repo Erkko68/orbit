@@ -8,7 +8,7 @@ import androidx.compose.ui.Modifier
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.ic_tune
+import orbit.shared.generated.resources.ic_filter
 
 /**
  * The one button that opens a list's filters, raised on the page. With filters on it carries their [activeCount] as a
@@ -29,6 +29,6 @@ fun OrbitFilterButton(
         },
         modifier = modifier,
     ) {
-        OrbitIconButton(Res.drawable.ic_tune, contentDescription, onClick, raised = true)
+        OrbitIconButton(Res.drawable.ic_filter, contentDescription, onClick, raised = true)
     }
 }

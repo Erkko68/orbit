@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 /** A panel that rises from the bottom edge: the bar, a sheet, a form. */
 internal val PanelTopShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
-// Panels are large, controls medium, and what is loud (a list tile, the turn card) extra large.
+// Panels are large, controls medium, and what is loud (a list tile) extra large.
 internal val OrbitShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),

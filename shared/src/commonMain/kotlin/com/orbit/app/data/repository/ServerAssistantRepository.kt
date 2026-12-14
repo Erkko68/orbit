@@ -5,14 +5,15 @@ import com.orbit.app.core.membersOrYou
 import com.orbit.app.core.today
 import com.orbit.app.data.mapper.InterviewContext
 import com.orbit.app.data.mapper.adjustRequest
-import com.orbit.app.data.mapper.adjustedProposals
+import com.orbit.app.data.mapper.adjustedPlan
 import com.orbit.app.data.mapper.interviewRequest
 import com.orbit.app.data.mapper.interviewStep
 import com.orbit.app.data.mapper.quickAddItems
 import com.orbit.app.data.mapper.quickAddRequest
-import com.orbit.app.domain.model.AdjustedProposal
+import com.orbit.app.domain.model.AdjustedPlan
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
+import com.orbit.app.domain.model.ChatLine
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.Item
@@ -64,21 +65,27 @@ class ServerAssistantRepository(
         return interviewStep(body, members = members.map { it.userId }, removable = removable)
     }
 
-    override suspend fun quickAdd(spaceId: String, text: String): List<NewItem> {
+    override suspend fun quickAdd(spaceId: String, text: String, conversation: List<ChatLine>): List<NewItem> {
         val token = auth.idToken()
         val members = membersUserFirst(spaceId, orNetworkError { auth.session.first()?.id })
         val all = orNetworkError { items.observeItems(spaceId).first() }
-        val body = post("quick-add", token, quickAddRequest(text, contextOf(spaceId, members, all)))
+        val body = post("quick-add", token, quickAddRequest(text, contextOf(spaceId, members, all), conversation))
         return quickAddItems(body, members = members.map { it.userId })
     }
 
-    override suspend fun adjustPlan(spaceId: String, proposals: List<Proposal>, text: String): List<AdjustedProposal> {
+    override suspend fun adjustPlan(
+        spaceId: String,
+        proposals: List<Proposal>,
+        text: String,
+        conversation: List<ChatLine>,
+    ): AdjustedPlan {
         val token = auth.idToken()
         val members = membersUserFirst(spaceId, orNetworkError { auth.session.first()?.id })
         val all = if (spaceId.isEmpty()) emptyList() else orNetworkError { items.observeItems(spaceId).first() }
         val uids = members.map { it.userId }
-        val body = post("adjust-plan", token, adjustRequest(text, proposals, contextOf(spaceId, members, all), uids))
-        return adjustedProposals(body, members = uids, sent = proposals)
+        val request = adjustRequest(text, proposals, contextOf(spaceId, members, all), uids, conversation)
+        val body = post("adjust-plan", token, request)
+        return adjustedPlan(body, members = uids, sent = proposals)
     }
 
     /** What every request says about the space: a new one has no id, so no name. */

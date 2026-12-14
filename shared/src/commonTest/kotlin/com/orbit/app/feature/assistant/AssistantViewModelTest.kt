@@ -1,29 +1,29 @@
 package com.orbit.app.feature.assistant
 
-import com.orbit.app.core.PlanDraft
+import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
+import com.orbit.app.domain.model.ChatLine
 import com.orbit.app.domain.model.InterviewAnswer
 import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
-import com.orbit.app.domain.model.PlanReview
+import com.orbit.app.domain.model.ProposalChange
 import com.orbit.app.domain.model.Removal
+import com.orbit.app.domain.model.Role
+import com.orbit.app.domain.model.SpaceProposal
 import com.orbit.app.domain.repository.ItemRepository
+import com.orbit.app.domain.repository.PlanRepository
+import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.FailingItemRepository
+import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
+import com.orbit.app.testing.InMemoryPlanRepository
+import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.ScriptedAssistantRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -32,15 +32,32 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class InterviewViewModelTest {
+class AssistantViewModelTest {
     private val who = question("q1", "Who lives there?", listOf("Roommates", "Family"))
     private val rooms = question("q2", "Which rooms?", listOf("Kitchen", "Bathroom"), multiSelect = true)
     private val noPlan = InterviewStep.PlanReady(Plan(space = null, items = emptyList()))
-    private val draft = PlanDraft()
     private val auth = InMemoryAuthRepository().apply { runBlocking { signIn("ana", "secret") } }
     private val items = InMemoryItemRepository(auth)
+    private val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
+    private val plans = InMemoryPlanRepository(InMemorySpaceRepository(auth), items)
+    private val collecting = CoroutineScope(UnconfinedTestDispatcher())
+
+    /** What starts a plan: the first answer, to the question the screen asks itself. */
+    private val opening = ChatMessage("The flat", mine = true)
 
     private fun question(id: String, text: String, options: List<String>, multiSelect: Boolean = false) =
         InterviewQuestion(id, text, options, multiSelect, freeText = true)
@@ -52,41 +69,246 @@ class InterviewViewModelTest {
 
     @AfterTest
     fun tearDown() {
+        collecting.cancel()
         Dispatchers.resetMain()
     }
 
-    private fun interview(
-        steps: List<InterviewStep>,
-        failures: Map<Int, Exception> = emptyMap(),
+    private fun chat(
+        assistant: ScriptedAssistantRepository,
         repository: ItemRepository = items,
-    ) = ScriptedAssistantRepository(steps, failures).let { it to InterviewViewModel("space-1", it, draft, repository) }
+        plans: PlanRepository = this.plans,
+        spaceId: String = "space-1",
+        spaces: SpaceRepository = this.spaces,
+    ) = AssistantViewModel(spaceId, assistant, plans, repository, spaces, auth).also { viewModel ->
+        collecting.launch { viewModel.uiState.collect {} }
+        viewModel.onConsent(accepted = true)
+    }
 
+    /** A chat that is planning, with [opening] sent. */
     private fun started(
         steps: List<InterviewStep>,
         failures: Map<Int, Exception> = emptyMap(),
         repository: ItemRepository = items,
-    ) = interview(steps, failures, repository).also { (_, viewModel) -> viewModel.onConsent() }
+    ) = ScriptedAssistantRepository(steps, failures).let { it to chat(it, repository) }.also { (_, viewModel) ->
+        viewModel.startPlanning()
+        viewModel.say("The flat")
+    }
+
+    private fun AssistantViewModel.say(text: String) {
+        onTextChange(text)
+        send()
+    }
+
+    private val AssistantViewModel.state get() = uiState.value
+
+    /** The titles the newest plan would save. */
+    private val AssistantViewModel.rows get() = state.rows.map { it.item.title }
 
     @Test
-    fun asksNothingBeforeConsent() {
-        val (assistant, viewModel) = interview(listOf(InterviewStep.Ask(who)))
+    fun asksForConsentBeforeSendingAndThenSendsWhatWasWritten() {
+        val assistant = ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent"))))
+        val viewModel = AssistantViewModel("space-1", assistant, plans, items, spaces, auth)
+        collecting.launch { viewModel.uiState.collect {} }
 
-        assertFalse(viewModel.uiState.value.consented)
-        assertTrue(assistant.calls.isEmpty())
+        viewModel.say("pay the rent")
+        assertTrue(viewModel.state.askingConsent)
+        assertTrue(assistant.lines.isEmpty())
+
+        viewModel.onConsent(accepted = false)
+        assertFalse(viewModel.state.askingConsent)
+        assertEquals("pay the rent", viewModel.state.text)
+        assertTrue(assistant.lines.isEmpty())
+
+        viewModel.send()
+        viewModel.onConsent(accepted = true)
+        assertEquals(listOf("pay the rent"), assistant.lines)
+        assertEquals(listOf("Rent"), viewModel.rows)
     }
 
     @Test
-    fun consentStartsTheInterviewOnce() {
-        val (assistant, viewModel) = started(listOf(InterviewStep.Ask(who)))
+    fun planningStartsWithTheUsersWordsAndAsksNothingBeforeThem() {
+        val assistant = ScriptedAssistantRepository(listOf(InterviewStep.Ask(who)))
+        val viewModel = chat(assistant)
+        viewModel.startPlanning()
+        assertTrue(assistant.calls.isEmpty())
 
-        viewModel.onConsent()
+        viewModel.say("The flat")
 
-        val state = viewModel.uiState.value
-        assertTrue(state.consented)
-        assertEquals(who, state.question)
-        assertFalse(state.loading)
-        assertFalse(state.canSend)
-        assertEquals(1, assistant.calls.size)
+        assertEquals("The flat", assistant.calls.single().single().text)
+        assertEquals(who, viewModel.state.question)
+        assertFalse(viewModel.state.loading)
+        assertFalse(viewModel.state.canSend)
+        assertEquals(listOf(opening, ChatMessage("Who lives there?", mine = false)), viewModel.state.messages)
+    }
+
+    @Test
+    fun aLineBecomesAPlanThatWaitsToBeSaved() {
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent"), NewItem("Bins")))))
+
+        viewModel.say("pay the rent and take the bins out")
+
+        assertEquals(listOf("Rent", "Bins"), viewModel.rows)
+        assertTrue(viewModel.state.canSave)
+        assertTrue(titles().isEmpty())
+
+        viewModel.save()
+        assertEquals(listOf("Rent", "Bins"), titles())
+        assertTrue(viewModel.state.plan!!.saved)
+        assertEquals("space-1", viewModel.state.savedSpaceId)
+        assertFalse(viewModel.state.canSave)
+
+        viewModel.save()
+        assertEquals(2, titles().size)
+    }
+
+    @Test
+    fun aLineWithNothingToAddSaysSo() {
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(emptyList())))
+
+        viewModel.say("hello")
+
+        assertEquals("", viewModel.state.messages.last().text)
+        assertTrue(viewModel.rows.isEmpty())
+        assertFalse(viewModel.state.canSave)
+    }
+
+    @Test
+    fun whatIsLeftOutIsNotSavedUnlessItIsPutBack() {
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent"), NewItem("Bins")))))
+        viewModel.say("rent, bins")
+        val bins = viewModel.state.rows.last().item.id
+        viewModel.toggleRow(bins)
+        assertEquals(bins, viewModel.state.openRow)
+
+        viewModel.leaveOut(bins)
+        assertEquals(listOf("Rent"), viewModel.rows)
+        assertEquals(1, viewModel.state.leftOut)
+        assertNull(viewModel.state.openRow)
+        viewModel.restore()
+        assertEquals(listOf("Rent", "Bins"), viewModel.rows)
+
+        viewModel.leaveOut(bins)
+        viewModel.save()
+        assertEquals(listOf("Rent"), titles())
+    }
+
+    @Test
+    fun writingOnChangesThePlanWithTheConversationSoFar() {
+        val bins = NewItem("Bins")
+        val assistant = ScriptedAssistantRepository(
+            listOf(InterviewStep.PlanReady(Plan(null, listOf(bins, NewItem("Dishes"))))),
+            adjustments = listOf(listOf(AdjustedProposal("proposal-0", bins), AdjustedProposal(null, NewItem("Hall")))),
+            replies = listOf("I added the hall."),
+        )
+        val viewModel = chat(assistant)
+        viewModel.startPlanning()
+        viewModel.say("The flat")
+        val first = viewModel.state.plan
+
+        viewModel.say("the hall too")
+
+        assertEquals(listOf("the hall too"), assistant.requests)
+        assertEquals(listOf(ChatLine(true, "The flat")), assistant.conversations.single())
+        assertEquals("I added the hall.", viewModel.state.messages.last().text)
+        assertEquals(listOf(null, ProposalChange.ADDED), viewModel.state.rows.map { it.change })
+        // The older plan stays in the chat, and only the newest one is saved.
+        assertTrue(first in viewModel.state.messages)
+        viewModel.save()
+        assertEquals(listOf("Bins", "Hall"), titles())
+    }
+
+    @Test
+    fun afterSavingTheNextMessageAddsMore() {
+        val assistant = ScriptedAssistantRepository(
+            emptyList(), quickAdds = listOf(listOf(NewItem("Rent")), listOf(NewItem("Bins"))),
+        )
+        val viewModel = chat(assistant)
+        viewModel.say("rent")
+        viewModel.save()
+
+        viewModel.say("and the bins")
+
+        assertTrue(assistant.requests.isEmpty())
+        assertEquals(listOf(ChatLine(true, "rent")), assistant.conversations.last())
+        assertEquals(listOf("Bins"), viewModel.rows)
+        viewModel.save()
+        assertEquals(listOf("Rent", "Bins"), titles())
+    }
+
+    @Test
+    fun aFailedSaveWritesNothingAndCanBeTriedAgain() {
+        var fail = true
+        val flaky = PlanRepository { spaceId, plan -> if (fail) error("offline") else plans.confirm(spaceId, plan) }
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent")))), plans = flaky)
+        viewModel.say("rent")
+
+        viewModel.save()
+        assertTrue(viewModel.state.saveFailed)
+        assertFalse(viewModel.state.saving)
+        assertTrue(titles().isEmpty())
+
+        fail = false
+        viewModel.save()
+        assertFalse(viewModel.state.saveFailed)
+        assertEquals(listOf("Rent"), titles())
+    }
+
+    @Test
+    fun stopForgetsTheConversationButNotTheConsent() {
+        val (_, viewModel) = started(listOf(InterviewStep.Ask(who)))
+
+        viewModel.stop()
+
+        assertTrue(viewModel.state.messages.isEmpty())
+        assertFalse(viewModel.state.planning)
+        assertFalse(viewModel.state.canGoBack)
+        assertTrue(viewModel.state.consented)
+    }
+
+    @Test
+    fun aNewSpaceIsPlannedFromTheStartAndSavedWithItsItems() {
+        val plan = Plan(SpaceProposal("New flat", accent = 1), listOf(NewItem("Bins")))
+        val mine = InMemorySpaceRepository(auth)
+        val viewModel = chat(
+            ScriptedAssistantRepository(listOf(InterviewStep.PlanReady(plan))),
+            plans = InMemoryPlanRepository(mine, items), spaceId = "", spaces = mine,
+        )
+        assertTrue(viewModel.state.planning)
+
+        viewModel.say("A flat for three")
+        assertEquals("New flat", viewModel.state.spaceName)
+        viewModel.save()
+
+        assertEquals("New flat", runBlocking { mine.observeSpaces().first() }.single { it.id == viewModel.state.savedSpaceId }.name)
+    }
+
+    @Test
+    fun readsThatFailLeaveThePlanWithoutChecksButItCanBeSaved() {
+        val items = ControlledItemRepository(items).apply { beforeRead = { error("offline") } }
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent")))), items)
+        viewModel.say("rent")
+
+        assertTrue(viewModel.state.checksFailed)
+        assertTrue(viewModel.state.canSave)
+    }
+
+    @Test
+    fun aProposalLikeWhatTheSpaceHasCarriesAWarning() {
+        runBlocking { items.create("space-1", NewItem("Rent")) }
+        val viewModel = chat(ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent")))))
+
+        viewModel.say("rent")
+
+        assertEquals(1, viewModel.state.rows.single().warnings.size)
+    }
+
+    @Test
+    fun aMessageIsCutToWhatTheServerTakes() {
+        val viewModel = chat(ScriptedAssistantRepository(emptyList()))
+
+        viewModel.onTextChange("a".repeat(400))
+
+        assertEquals(300, viewModel.state.text.length)
     }
 
     @Test
@@ -177,10 +399,12 @@ class InterviewViewModelTest {
         assertEquals(rooms, state.question)
         assertTrue(state.selected.isEmpty())
         assertEquals("", state.text)
-        assertEquals(listOf(InterviewAnswer("q1", "Who lives there?", setOf("Roommates"), "Three of us")), assistant.calls[1])
+        assertEquals(InterviewAnswer("q1", "Who lives there?", setOf("Roommates"), "Three of us"), assistant.calls[1].last())
+        assertEquals(2, assistant.calls[1].size)
         assertEquals(listOf("space-1", "space-1"), assistant.spaceIds)
         assertEquals(
             listOf(
+                opening,
                 ChatMessage("Who lives there?", mine = false),
                 ChatMessage("Roommates, Three of us", mine = true),
                 ChatMessage("Which rooms?", mine = false),
@@ -197,7 +421,7 @@ class InterviewViewModelTest {
 
         viewModel.send()
 
-        assertEquals(ChatMessage("Kitchen, Bathroom", mine = true), viewModel.uiState.value.messages.last())
+        assertEquals(ChatMessage("Kitchen, Bathroom", mine = true), viewModel.uiState.value.messages.last { it.mine })
     }
 
     @Test
@@ -216,19 +440,6 @@ class InterviewViewModelTest {
         viewModel.send()
 
         assertEquals(1, assistant.calls.size)
-    }
-
-    @Test
-    fun aPlanOpensTheReview() {
-        val bins = InterviewStep.PlanReady(Plan(space = null, items = listOf(NewItem("Bins"))))
-        val (_, viewModel) = started(listOf(InterviewStep.Ask(who), bins))
-        viewModel.select("Family")
-
-        viewModel.send()
-
-        assertTrue(viewModel.uiState.value.planReady)
-        assertEquals(PlanReview.of(bins.plan), draft.review.value)
-        assertFalse(viewModel.uiState.value.loading)
     }
 
     @Test
@@ -276,10 +487,10 @@ class InterviewViewModelTest {
 
         viewModel.skip()
 
-        assertEquals(InterviewAnswer("q1", "Who lives there?", emptySet(), ""), assistant.calls[1].single())
+        assertEquals(InterviewAnswer("q1", "Who lives there?", emptySet(), ""), assistant.calls[1].last())
         val state = viewModel.uiState.value
         assertEquals(rooms, state.question)
-        assertTrue(state.messages[1].skipped)
+        assertEquals(ChatMessage("", mine = true), state.messages[2])
     }
 
     @Test
@@ -290,8 +501,8 @@ class InterviewViewModelTest {
         assertTrue(viewModel.uiState.value.canDecide)
         viewModel.decide()
 
-        assertEquals(InterviewAnswer("q1", "Who lives there?", setOf("Family"), "", decided = true), assistant.calls[1].single())
-        assertEquals(ChatMessage("Family", mine = true, decided = true), viewModel.uiState.value.messages[1])
+        assertEquals(InterviewAnswer("q1", "Who lives there?", setOf("Family"), "", decided = true), assistant.calls[1].last())
+        assertEquals(ChatMessage("Family", mine = true, decided = true), viewModel.uiState.value.messages[2])
     }
 
     @Test
@@ -301,7 +512,7 @@ class InterviewViewModelTest {
 
         viewModel.decide()
 
-        assertEquals(InterviewAnswer("q1", "Who lives there?", emptySet(), "Three of us", decided = true), assistant.calls[1].single())
+        assertEquals(InterviewAnswer("q1", "Who lives there?", emptySet(), "Three of us", decided = true), assistant.calls[1].last())
     }
 
     @Test
@@ -317,7 +528,6 @@ class InterviewViewModelTest {
     @Test
     fun backReturnsToThePreviousQuestionWithItsAnswerKept() {
         val (assistant, viewModel) = started(listOf(InterviewStep.Ask(who), InterviewStep.Ask(rooms), InterviewStep.Ask(rooms)))
-        assertFalse(viewModel.uiState.value.canGoBack)
         viewModel.select("Family")
         viewModel.onTextChange("two kids")
         viewModel.send()
@@ -328,13 +538,25 @@ class InterviewViewModelTest {
         assertEquals(who, state.question)
         assertEquals(setOf("Family"), state.selected)
         assertEquals("two kids", state.text)
-        assertEquals(listOf(ChatMessage("Who lives there?", mine = false)), state.messages)
-        assertFalse(state.canGoBack)
+        assertEquals(listOf(opening, ChatMessage("Who lives there?", mine = false)), state.messages)
         assertEquals(2, assistant.calls.size)
 
         viewModel.select("Roommates")
         viewModel.send()
-        assertEquals(setOf("Roommates"), assistant.calls[2].single().selected)
+        assertEquals(setOf("Roommates"), assistant.calls[2].last().selected)
+    }
+
+    @Test
+    fun backFromTheFirstQuestionReturnsToWhatStartedThePlan() {
+        val (_, viewModel) = started(listOf(InterviewStep.Ask(who)))
+
+        viewModel.back()
+
+        assertTrue(viewModel.state.messages.isEmpty())
+        assertTrue(viewModel.state.planning)
+        assertNull(viewModel.state.question)
+        assertEquals("The flat", viewModel.state.text)
+        assertFalse(viewModel.state.canGoBack)
     }
 
     @Test
@@ -366,7 +588,7 @@ class InterviewViewModelTest {
     }
 
     /** Ana asked to remove things, and the assistant proposes deleting Bins and Plants. */
-    private fun removalProposed(repository: ItemRepository = items): InterviewViewModel {
+    private fun removalProposed(repository: ItemRepository = items): AssistantViewModel {
         val (bins, plants) = runBlocking { items.create("space-1", NewItem("Bins")) to items.create("space-1", NewItem("Plants")) }
         val removal = InterviewStep.RemovalReady(listOf(Removal(bins, "Bins", "Not done since March"), Removal(plants, "Plants", "")))
         val (_, viewModel) = started(listOf(InterviewStep.Ask(who), removal), repository = repository)
@@ -399,7 +621,8 @@ class InterviewViewModelTest {
         assertEquals(1, viewModel.uiState.value.toDelete)
         viewModel.confirmRemoval()
 
-        assertTrue(viewModel.uiState.value.removed)
+        assertNull(viewModel.uiState.value.removal)
+        assertTrue(viewModel.uiState.value.messages.isEmpty())
         assertEquals(listOf("Plants"), titles())
         assertEquals(1, items.proposedDeletions.size)
     }
@@ -412,7 +635,6 @@ class InterviewViewModelTest {
         assertFalse(viewModel.uiState.value.canDelete)
         viewModel.confirmRemoval()
 
-        assertFalse(viewModel.uiState.value.removed)
         assertTrue(items.proposedDeletions.isEmpty())
     }
 
@@ -424,7 +646,6 @@ class InterviewViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state.deleteFailed)
-        assertFalse(state.removed)
         assertFalse(state.deleting)
         assertEquals(listOf("Bins", "Plants"), titles())
 

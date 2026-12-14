@@ -4,6 +4,7 @@ import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.AssistantError
 import com.orbit.app.domain.model.AssistantException
+import com.orbit.app.domain.model.ChatLine
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Cost
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 
 class AdjustMapperTest {
@@ -56,14 +58,15 @@ class AdjustMapperTest {
 
     private fun reply(vararg entries: String) = """{"result":{"version":1,"items":[${entries.joinToString(",")}]}}"""
 
-    private fun adjusted(vararg entries: String) = adjustedProposals(reply(*entries), members, listOf(bins, groceries))
+    private fun adjusted(vararg entries: String) = adjustedPlan(reply(*entries), members, listOf(bins, groceries)).proposals
 
     @Test
     fun sendsTheProposalsAsTheSchemaHasThemWithMembersAsHandles() {
-        val data = Json.parseToJsonElement(adjustRequest("Biel is away", listOf(bins, groceries), context, members))
+        val data = Json.parseToJsonElement(adjustRequest("Biel is away", listOf(bins, groceries), context, members, listOf(ChatLine(true, "The bins"))))
             .jsonObject.getValue("data").jsonObject
 
         assertEquals("\"Biel is away\"", data.getValue("text").toString())
+        assertEquals("""[{"mine":true,"text":"The bins"}]""", data.getValue("conversation").toString())
         val proposals = data.getValue("proposals").jsonArray
         assertEquals(
             """{"title":"Bins","modules":{"schedule":{"date":"2026-12-14","time":"20:00","durationMinutes":5},""" +
@@ -78,7 +81,7 @@ class AdjustMapperTest {
 
     @Test
     fun aProposalKeptAsItWasComesBackAsTheAppHasIt() {
-        val proposals = Json.parseToJsonElement(adjustRequest("x", listOf(bins), context, members))
+        val proposals = Json.parseToJsonElement(adjustRequest("x", listOf(bins), context, members, emptyList()))
             .jsonObject.getValue("data").jsonObject.getValue("proposals").jsonArray
 
         val read = adjusted("""{"from":"p1","item":${proposals[0]}}""")
@@ -112,12 +115,21 @@ class AdjustMapperTest {
     }
 
     @Test
+    fun theReplyComesWithThePlanWhenTheServerWroteOne() {
+        fun read(reply: String) = adjustedPlan("""{"result":{"version":1,$reply"items":[]}}""", members, listOf(bins)).reply
+
+        assertEquals("Biel has the bins.", read(""""reply":"Biel has the bins.","""))
+        assertNull(read(""))
+        assertNull(read(""""reply":" ","""))
+    }
+
+    @Test
     fun anotherVersionOrARefusalIsNotUsed() {
         val other = assertFailsWith<AssistantException> {
-            adjustedProposals("""{"result":{"version":2,"items":[]}}""", members, listOf(bins))
+            adjustedPlan("""{"result":{"version":2,"items":[]}}""", members, listOf(bins))
         }
         val refused = assertFailsWith<AssistantException> {
-            adjustedProposals("""{"error":{"status":"RESOURCE_EXHAUSTED"}}""", members, listOf(bins))
+            adjustedPlan("""{"error":{"status":"RESOURCE_EXHAUSTED"}}""", members, listOf(bins))
         }
 
         assertEquals(AssistantError.UNAVAILABLE, other.error)

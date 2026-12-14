@@ -11,13 +11,14 @@ import com.orbit.app.data.repository.FirestoreActivityRepository
 import com.orbit.app.data.repository.FirestoreExpenseRepository
 import com.orbit.app.data.repository.FirestoreInvitationRepository
 import com.orbit.app.data.repository.FirestoreItemRepository
+import com.orbit.app.data.repository.FirestorePersonalDataRepository
 import com.orbit.app.data.repository.FirestorePlanRepository
-import com.orbit.app.data.repository.FirestoreUndoRepository
 import com.orbit.app.data.repository.FirestoreSpaceRepository
+import com.orbit.app.data.repository.FirestoreUndoRepository
 import com.orbit.app.data.repository.ItemChangePush
 import com.orbit.app.data.repository.ServerAssistantRepository
-import com.orbit.app.data.repository.SettingsLastSpaceRepository
 import com.orbit.app.data.repository.SettingsContextualTipRepository
+import com.orbit.app.data.repository.SettingsLastSpaceRepository
 import com.orbit.app.domain.repository.ActivityRepository
 import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.AuthRepository
@@ -26,20 +27,21 @@ import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.InvitationRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.LastSpaceRepository
+import com.orbit.app.domain.repository.PersonalDataRepository
 import com.orbit.app.domain.repository.PlanRepository
-import com.orbit.app.domain.repository.UndoRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.repository.UndoRepository
 import com.orbit.app.feature.account.AccountViewModel
 import com.orbit.app.feature.account.export.ExportDataViewModel
-import com.orbit.app.data.repository.FirestorePersonalDataRepository
-import com.orbit.app.domain.repository.PersonalDataRepository
 import com.orbit.app.feature.activity.ActivityViewModel
-import com.orbit.app.feature.assistant.InterviewViewModel
+import com.orbit.app.feature.assistant.AssistantViewModel
 import com.orbit.app.feature.assistant.consent.AiConsentViewModel
 import com.orbit.app.feature.assistant.dictation.DictationViewModel
 import com.orbit.app.feature.auth.CreateAccountViewModel
 import com.orbit.app.feature.auth.SessionViewModel
 import com.orbit.app.feature.auth.SignInViewModel
+import com.orbit.app.feature.completed.CompletedViewModel
+import com.orbit.app.feature.contextualtip.ContextualTipViewModel
 import com.orbit.app.feature.expense.ExpenseViewModel
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.feature.item.history.ItemHistoryViewModel
@@ -50,17 +52,14 @@ import com.orbit.app.feature.member.fairness.FairnessViewModel
 import com.orbit.app.feature.newspace.NewSpaceViewModel
 import com.orbit.app.feature.planreview.PlanReviewViewModel
 import com.orbit.app.feature.space.SpaceViewModel
-import com.orbit.app.feature.spacetemplate.SpaceTemplateViewModel
 import com.orbit.app.feature.space.card.SpaceCardViewModel
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
-import com.orbit.app.feature.spacehome.calendar.SpaceCalendarViewModel
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesViewModel
-import com.orbit.app.feature.contextualtip.ContextualTipViewModel
 import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
-import com.orbit.app.feature.spacehome.quickadd.QuickAddViewModel
 import com.orbit.app.feature.spacesettings.SpaceSettingsViewModel
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
 import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
+import com.orbit.app.feature.spacetemplate.SpaceTemplateViewModel
 import com.orbit.app.feature.tidyup.TidyUpViewModel
 import com.russhwolf.settings.Settings
 import dev.gitlive.firebase.Firebase
@@ -130,8 +129,7 @@ val featureModule = module {
     single { PlanDraft() }
     viewModelOf(::AccountViewModel)
     viewModelOf(::ExportDataViewModel)
-    viewModelOf(::InterviewViewModel)
-    viewModelOf(::QuickAddViewModel)
+    viewModelOf(::AssistantViewModel)
     viewModelOf(::PlanReviewViewModel)
     viewModelOf(::SpaceTemplateViewModel)
     viewModelOf(::DictationViewModel)
@@ -148,7 +146,7 @@ val featureModule = module {
     viewModelOf(::SpaceCardViewModel)
     viewModelOf(::SpaceHomeViewModel)
     viewModelOf(::SpaceItemsViewModel)
-    viewModelOf(::SpaceCalendarViewModel)
+    viewModelOf(::CompletedViewModel)
     viewModelOf(::SpaceMembersViewModel)
     viewModelOf(::FairnessViewModel)
     viewModelOf(::AwayViewModel)

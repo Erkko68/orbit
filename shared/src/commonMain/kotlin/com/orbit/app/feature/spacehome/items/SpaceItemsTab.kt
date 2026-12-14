@@ -2,189 +2,263 @@ package com.orbit.app.feature.spacehome.items
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.orbit.app.core.designsystem.component.OrbitActionRow
+import com.orbit.app.core.designsystem.component.OrbitAddButton
+import com.orbit.app.core.designsystem.component.OrbitDayLabel
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
-import com.orbit.app.domain.model.ContextualTip
-import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
-import com.orbit.app.core.designsystem.component.OrbitGroup
-import com.orbit.app.core.designsystem.component.OrbitLoadingState
-import com.orbit.app.core.designsystem.component.OrbitSectionHeader
-import com.orbit.app.core.designsystem.component.OrbitTurnCard
-import com.orbit.app.core.designsystem.theme.OrbitSpacing
-import com.orbit.app.feature.item.ui.itemDueLabel
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import com.orbit.app.core.designsystem.component.OrbitFilterButton
-import com.orbit.app.core.designsystem.component.OrbitSegmentedButtons
-import com.orbit.app.domain.usecase.MemberFilter
-import orbit.shared.generated.resources.filter_all
-import orbit.shared.generated.resources.filter_mine
+import com.orbit.app.core.designsystem.component.OrbitIconButton
+import com.orbit.app.core.designsystem.component.OrbitLoadingState
+import com.orbit.app.core.designsystem.component.OrbitMonth
+import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.orbitGroup
+import com.orbit.app.core.designsystem.theme.OrbitSpacing
+import com.orbit.app.core.shortDateLabel
+import com.orbit.app.domain.model.ContextualTip
+import com.orbit.app.feature.contextualtip.ContextualTipCard
+import com.orbit.app.feature.item.ui.itemDueLabel
+import com.orbit.app.feature.spacehome.SpaceItemFilterSheet
+import kotlinx.datetime.LocalDate
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.calendar_day_empty_body
+import orbit.shared.generated.resources.calendar_day_empty_title
+import orbit.shared.generated.resources.calendar_marked
+import orbit.shared.generated.resources.calendar_next_month
+import orbit.shared.generated.resources.calendar_previous_month
+import orbit.shared.generated.resources.completed_title
+import orbit.shared.generated.resources.ic_event
+import orbit.shared.generated.resources.ic_history
+import orbit.shared.generated.resources.ic_list
+import orbit.shared.generated.resources.item_action_failed
+import orbit.shared.generated.resources.item_complete
+import orbit.shared.generated.resources.item_due_today
+import orbit.shared.generated.resources.item_marked_done
+import orbit.shared.generated.resources.items_day_late
+import orbit.shared.generated.resources.items_due_anytime
+import orbit.shared.generated.resources.items_filtered_empty
 import orbit.shared.generated.resources.items_filters
 import orbit.shared.generated.resources.items_filters_active
-import com.orbit.app.feature.spacehome.SpaceItemFilterSheet
-import orbit.shared.generated.resources.hide
-import orbit.shared.generated.resources.item_action_failed
+import orbit.shared.generated.resources.items_late
+import orbit.shared.generated.resources.items_to_do
 import orbit.shared.generated.resources.load_failed_body
-import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.retry
-import orbit.shared.generated.resources.show
-import orbit.shared.generated.resources.space_items_done
-import orbit.shared.generated.resources.space_items_nothing_to_do
+import orbit.shared.generated.resources.space_add_on_day
 import orbit.shared.generated.resources.space_items_all_completed
 import orbit.shared.generated.resources.space_items_empty_body
 import orbit.shared.generated.resources.space_items_empty_title
-import orbit.shared.generated.resources.ic_add
-import orbit.shared.generated.resources.items_filtered_empty
-import orbit.shared.generated.resources.space_add_task_row
 import orbit.shared.generated.resources.space_items_load_failed
 import orbit.shared.generated.resources.space_items_loading
-import orbit.shared.generated.resources.turn_action_done
-import orbit.shared.generated.resources.turn_label
-import orbit.shared.generated.resources.turn_label_due
+import orbit.shared.generated.resources.space_items_nothing_to_do
+import orbit.shared.generated.resources.space_new_task
+import orbit.shared.generated.resources.tasks_show_calendar
+import orbit.shared.generated.resources.tasks_show_list
+import orbit.shared.generated.resources.undo
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The Tasks destination, one list: a switch between the user's things and everyone's beside the button that opens the
- * other filters, what is the user's turn, then what is to do grouped by when it is due and, folded to its count at the
- * bottom, Done. Tasks and lists are the same row, and its check is the one place an item is ticked from a list.
+ * The Tasks destination: what is to do, day by day in a list or on a calendar. One row of buttons over both switches
+ * between the two, opens the filters, and opens what is completed through [onOpenCompleted]. A row opens in place, and
+ * only an open one can be marked as done, with an undo after. The add button starts an item through [onNewItem], on the
+ * day picked in the calendar if it is shown. [topBar] and [bottomBar] are the space's.
  */
 @Composable
 internal fun SpaceItemsTab(
     spaceId: String,
+    topBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
     onOpenItem: (String) -> Unit,
-    modifier: Modifier = Modifier,
+    onNewItem: (LocalDate?) -> Unit,
+    onOpenCompleted: () -> Unit,
     viewModel: SpaceItemsViewModel = koinViewModel(key = "items-$spaceId") { parametersOf(spaceId) },
-    onNewItem: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OrbitSegmentedButtons(
-                options = listOf(stringResource(Res.string.filter_mine), stringResource(Res.string.filter_all)),
-                selectedIndex = when (state.filters.selection.member) {
-                    MemberFilter.Mine -> 0
-                    MemberFilter.All -> 1
-                    is MemberFilter.Member -> null
-                },
-                onSelect = { viewModel.selectMemberFilter(if (it == 0) MemberFilter.Mine else MemberFilter.All) },
-                modifier = Modifier.weight(1f),
+    val snackbar = remember { SnackbarHostState() }
+    DoneNotice(state.justDone, snackbar, viewModel)
+    OrbitScreen(
+        topBar = topBar,
+        bottomBar = bottomBar,
+        floatingActionButton = {
+            OrbitAddButton(
+                label = state.pickedDay?.let { stringResource(Res.string.space_add_on_day, shortDateLabel(it, state.today)) }
+                    ?: stringResource(Res.string.space_new_task),
+                onClick = { onNewItem(state.pickedDay) },
             )
-            OrbitFilterButton(
-                activeCount = state.filters.sheetCount,
-                contentDescription = if (state.filters.sheetCount == 0) stringResource(Res.string.items_filters)
-                else stringResource(Res.string.items_filters_active, state.filters.sheetCount),
-                onClick = viewModel::openFilters,
-            )
-        }
-        when {
-            state.loading -> OrbitLoadingState(stringResource(Res.string.space_items_loading), Modifier.fillMaxWidth())
-            state.loadFailed -> OrbitErrorState(
-                title = stringResource(Res.string.space_items_load_failed),
-                body = stringResource(Res.string.load_failed_body),
-                retryText = stringResource(Res.string.retry),
-                onRetry = viewModel::retry,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        },
+        snackbar = snackbar,
+        list = {
+            item(key = "controls") { Controls(state, viewModel, onOpenCompleted) }
+            when {
+                state.loading -> item {
+                    OrbitLoadingState(stringResource(Res.string.space_items_loading), Modifier.fillMaxWidth())
+                }
 
-            state.isEmpty -> {
-                OrbitEmptyState(
-                    title = stringResource(Res.string.space_items_empty_title),
-                    body = stringResource(
-                        if (state.filters.activeCount == 0) Res.string.space_items_empty_body
-                        else Res.string.items_filtered_empty,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (state.filters.activeCount == 0 && onNewItem != null) {
-                    OrbitActionRow(
-                        stringResource(Res.string.space_add_task_row), Res.drawable.ic_add, onNewItem,
-                        Modifier.fillMaxWidth(), wrapText = true,
+                state.loadFailed -> item {
+                    OrbitErrorState(
+                        title = stringResource(Res.string.space_items_load_failed),
+                        body = stringResource(Res.string.load_failed_body),
+                        retryText = stringResource(Res.string.retry),
+                        onRetry = viewModel::retry,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                else -> {
+                    if (state.failed) item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
+                    if (state.onCalendar) calendar(state, viewModel, onOpenItem) else todo(state, viewModel, onOpenItem)
+                }
+            }
+        },
+    )
+    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
+}
+
+/** How much there is to do, and the buttons over the list, the most used one first. */
+@Composable
+private fun Controls(state: SpaceItemsUiState, viewModel: SpaceItemsViewModel, onOpenCompleted: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (!state.loading && !state.loadFailed) {
+                val count = state.items.size
+                Text(pluralStringResource(Res.plurals.items_to_do, count, count), style = MaterialTheme.typography.titleMedium)
+                if (state.lateCount > 0) {
+                    Text(
+                        pluralStringResource(Res.plurals.items_late, state.lateCount, state.lateCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
         }
-        if (state.failed) {
-            OrbitErrorText(stringResource(Res.string.item_action_failed))
-        }
-        state.turn?.let { turn ->
-            TurnCard(turn, state, viewModel::finishTurn, onOpen = { onOpenItem(turn.id) })
-            if (turn.rotating && !turn.done && !state.loading && !state.loadFailed) {
-                ContextualTipCard(ContextualTip.ROTATION)
-            }
-        }
-        for (group in state.todoGroups) {
-            OrbitSectionHeader(
-                title = stringResource(group.due.label),
-                modifier = Modifier.fillMaxWidth(),
-                count = group.items.size.toString(),
-            )
-            Rows(group.items, state, viewModel, onOpenItem)
-        }
-        if (state.showNothingToDo) {
-            OrbitEmptyState(
-                title = stringResource(Res.string.space_items_nothing_to_do),
-                body = stringResource(Res.string.space_items_all_completed),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (state.done.isNotEmpty()) {
-            OrbitSectionHeader(
-                title = stringResource(Res.string.space_items_done),
-                modifier = Modifier.fillMaxWidth(),
-                count = state.done.size.toString(),
-                action = stringResource(if (state.showingDone) Res.string.hide else Res.string.show),
-                onAction = viewModel::toggleDoneSection,
-            )
-            if (state.showingDone) Rows(state.done, state, viewModel, onOpenItem)
-        }
+        OrbitIconButton(
+            if (state.onCalendar) Res.drawable.ic_list else Res.drawable.ic_event,
+            stringResource(if (state.onCalendar) Res.string.tasks_show_list else Res.string.tasks_show_calendar),
+            viewModel::switchView,
+            raised = true,
+        )
+        OrbitFilterButton(
+            activeCount = state.filters.activeCount,
+            contentDescription = if (state.filters.activeCount == 0) stringResource(Res.string.items_filters)
+            else stringResource(Res.string.items_filters_active, state.filters.activeCount),
+            onClick = viewModel::openFilters,
+        )
+        OrbitIconButton(Res.drawable.ic_history, stringResource(Res.string.completed_title), onOpenCompleted, raised = true)
     }
-    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
 }
 
-@Composable
-private fun Rows(
-    items: List<SpaceItem>,
-    state: SpaceItemsUiState,
-    viewModel: SpaceItemsViewModel,
-    onOpen: (String) -> Unit
-) {
-    OrbitGroup(items, key = { it.rowKey }, modifier = Modifier.fillMaxWidth()) { item ->
-        SpaceItemRow(
-            item = item,
+private fun LazyListScope.todo(state: SpaceItemsUiState, viewModel: SpaceItemsViewModel, onOpenItem: (String) -> Unit) {
+    if (state.rotationTurn) item(key = "tip") { ContextualTipCard(ContextualTip.ROTATION, Modifier.padding(top = OrbitSpacing.md)) }
+    if (state.items.isEmpty()) {
+        item(key = "empty") {
+            // Nothing passes the filters, all of them are done, or the space has no items yet.
+            val (title, body) = when {
+                state.filters.activeCount > 0 -> Res.string.space_items_nothing_to_do to Res.string.items_filtered_empty
+                state.hasAny -> Res.string.space_items_nothing_to_do to Res.string.space_items_all_completed
+                else -> Res.string.space_items_empty_title to Res.string.space_items_empty_body
+            }
+            OrbitEmptyState(stringResource(title), stringResource(body), Modifier.fillMaxWidth())
+        }
+    }
+    for ((day, items) in state.days) {
+        item(key = "day-$day") { DayLabel(day, state.today, late = items.any { it.isOverdue(state.today) }) }
+        orbitGroup(items, key = { it.rowKey }) { TaskRow(it, it.rowKey, state, viewModel, onOpenItem) }
+    }
+}
+
+/** The month, with the items of the day picked under it. A past day also lists, tinted, what was completed on it. */
+private fun LazyListScope.calendar(state: SpaceItemsUiState, viewModel: SpaceItemsViewModel, onOpenItem: (String) -> Unit) {
+    val calendar = state.calendar
+    item(key = "month") {
+        OrbitMonth(
+            month = calendar.month,
             today = state.today,
-            onClick = { onOpen(item.id) },
-            onDoneChange = { done -> if (item.completionId == null) viewModel.toggleDone(item.id, done) },
-            submitting = state.submitting || item.completionId != null || !item.canDo,
-            modifier = Modifier.fillMaxWidth(),
+            selected = calendar.selected,
+            marked = calendar.marked,
+            markedLabel = stringResource(Res.string.calendar_marked),
+            onSelect = viewModel::selectDay,
+            previousLabel = stringResource(Res.string.calendar_previous_month),
+            onPrevious = viewModel::previousMonth,
+            nextLabel = stringResource(Res.string.calendar_next_month),
+            onNext = viewModel::nextMonth,
+            modifier = Modifier.fillMaxWidth().padding(top = OrbitSpacing.sm),
+            todayLabel = stringResource(Res.string.item_due_today),
+            todayHighlighted = calendar.isAwayFrom(state.today),
+            onToday = viewModel::goToToday,
         )
     }
+    item(key = "picked") { DayLabel(calendar.selected, state.today, late = calendar.items.any { it.item.isOverdue(state.today) }) }
+    if (calendar.items.isEmpty()) {
+        item(key = "empty") {
+            OrbitEmptyState(
+                title = stringResource(Res.string.calendar_day_empty_title),
+                body = stringResource(
+                    if (state.filters.activeCount == 0) Res.string.calendar_day_empty_body else Res.string.items_filtered_empty,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    orbitGroup(calendar.items, key = { it.key }) { TaskRow(it.item, it.key, state, viewModel, onOpenItem) }
+}
+
+/** The day of the rows under it, "Any time" without one, said to be [late] when something on it is still to do. */
+@Composable
+private fun DayLabel(day: LocalDate?, today: LocalDate?, late: Boolean) {
+    val label = day?.let { itemDueLabel(it, today) } ?: stringResource(Res.string.items_due_anytime)
+    OrbitDayLabel(
+        if (late) stringResource(Res.string.items_day_late, label) else label,
+        Modifier.fillMaxWidth(),
+        strong = day == today,
+        overdue = late,
+    )
 }
 
 @Composable
-private fun TurnCard(turn: SpaceItem, state: SpaceItemsUiState, onAction: () -> Unit, onOpen: () -> Unit) {
-    val due = turn.dueDate?.let { itemDueLabel(it, state.today) }
-    OrbitTurnCard(
-        label = due?.let { stringResource(Res.string.turn_label_due, it) } ?: stringResource(Res.string.turn_label),
-        title = turn.title,
-        actionText = stringResource(Res.string.turn_action_done),
-        onAction = onAction,
-        onOpen = onOpen,
-        initials = state.userInitials.ifEmpty { null },
-        photoUrl = state.userPhotoUrl,
-        enabled = !state.submitting,
+private fun TaskRow(item: SpaceItem, key: String, state: SpaceItemsUiState, viewModel: SpaceItemsViewModel, onOpenItem: (String) -> Unit) {
+    SpaceItemRow(
+        item = item,
+        label = spaceItemLabel(item, state.today, sayDay = false),
+        expanded = state.openRow == key,
+        onToggle = { viewModel.toggleRow(key) },
+        onOpen = { onOpenItem(item.id) },
+        action = stringResource(Res.string.item_complete).takeIf { item.canDo && !item.done },
+        onAction = { viewModel.complete(item.id) },
+        actionEnabled = !state.submitting,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Says that an item was marked as done, with an undo when it can be taken back. */
+@Composable
+private fun DoneNotice(done: JustDone?, snackbar: SnackbarHostState, viewModel: SpaceItemsViewModel) {
+    val message = stringResource(Res.string.item_marked_done)
+    val undo = stringResource(Res.string.undo)
+    LaunchedEffect(done) {
+        if (done == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(message, undo.takeIf { done.canUndo }, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undo() else viewModel.dismissNotice()
+    }
 }

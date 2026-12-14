@@ -1,7 +1,6 @@
 package com.orbit.app.feature.planreview
 
 import com.orbit.app.core.PlanDraft
-import com.orbit.app.domain.model.AdjustedProposal
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
@@ -19,23 +18,22 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
-import com.orbit.app.testing.ScriptedAssistantRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanSanityViewModelTest {
@@ -46,13 +44,12 @@ class PlanSanityViewModelTest {
     }
     private val spaces = FakeSpaceRepository(Space("space-1", "Flat", 0, listOf("ana", "ben")), members)
     private val plan = PlanDraft().apply { propose(Plan(null, listOf(NewItem("Bins"), NewItem("Bins")))) }
-    private val assistant = ScriptedAssistantRepository(emptyList())
     private fun TestScope.board(
         repository: ItemRepository = items,
         spaces: SpaceRepository = this@PlanSanityViewModelTest.spaces,
         spaceId: String = "space-1",
     ) = PlanReviewViewModel(
-        spaceId, plan, InMemoryPlanRepository(InMemorySpaceRepository(auth), items), assistant,
+        spaceId, plan, InMemoryPlanRepository(InMemorySpaceRepository(auth), items),
         spaces, auth, repository
     ).also { model ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -78,14 +75,11 @@ class PlanSanityViewModelTest {
     }
 
     @Test
-    fun warningsRecomputeAfterEditRemoveAndAssistantAdjustment() = runTest {
+    fun warningsRecomputeAfterEditAndRemove() = runTest {
         val model = board()
         plan.update { it.edit("proposal-0", NewItem("Dinner")) }
         assertTrue(model.uiState.value.proposals.all { it.warnings.isEmpty() })
-        plan.update { it.adjust(listOf(AdjustedProposal("proposal-0", NewItem("Bins")))) }
-        // The removed proposal stays on the board but does not contribute to any check.
-        assertTrue(model.uiState.value.proposals.all { it.warnings.isEmpty() })
-        model.toggleAccepted("proposal-1")
+        plan.update { it.edit("proposal-0", NewItem("Bins")) }
         assertTrue(model.uiState.value.proposals.all { PlanWarning.Duplicate in it.warnings })
         plan.update { it.remove("proposal-1") }
         assertTrue(model.uiState.value.proposals.single().warnings.isEmpty())

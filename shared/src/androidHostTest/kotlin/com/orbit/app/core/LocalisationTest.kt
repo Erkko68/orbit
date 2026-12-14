@@ -18,7 +18,7 @@ import orbit.shared.generated.resources.expenses_receives
 import orbit.shared.generated.resources.expenses_pays
 import orbit.shared.generated.resources.expenses_even
 import orbit.shared.generated.resources.expenses_payments
-import orbit.shared.generated.resources.expenses_pay
+import orbit.shared.generated.resources.expenses_mark_paid
 import orbit.shared.generated.resources.expenses_settlement_title
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -36,7 +36,7 @@ class LocalisationTest : ComposeTest() {
         "2 days",
         "en",
         "Jan",
-        listOf("Gets back", "Owes", "Settled up", "Settle up", "Pay", "Reimbursement")
+        listOf("Gets back", "Owes", "Settled up", "Settle up", "Mark as paid", "Reimbursement")
     )
 
     @Test
@@ -47,7 +47,7 @@ class LocalisationTest : ComposeTest() {
         "2 días",
         "es",
         "ene",
-        listOf("Recupera", "Debe", "Al día", "Saldar cuentas", "Pagar", "Reembolso")
+        listOf("Recupera", "Debe", "Al día", "Saldar cuentas", "Marcar como pagado", "Reembolso")
     )
 
     @Test
@@ -58,7 +58,7 @@ class LocalisationTest : ComposeTest() {
         "2 dies",
         "ca",
         "gen",
-        listOf("Recupera", "Deu", "Al dia", "Saldar comptes", "Pagar", "Reemborsament")
+        listOf("Recupera", "Deu", "Al dia", "Saldar comptes", "Marca com a pagat", "Reemborsament")
     )
 
     @Test
@@ -69,7 +69,7 @@ class LocalisationTest : ComposeTest() {
         "2 giorni",
         "it",
         "gen",
-        listOf("Deve ricevere", "Deve dare", "In pari", "Salda i conti", "Paga", "Rimborso")
+        listOf("Deve ricevere", "Deve dare", "In pari", "Salda i conti", "Segna come pagato", "Rimborso")
     )
 
     @Test
@@ -80,7 +80,7 @@ class LocalisationTest : ComposeTest() {
         "2 days",
         "en",
         "janv",
-        listOf("Gets back", "Owes", "Settled up", "Settle up", "Pay", "Reimbursement")
+        listOf("Gets back", "Owes", "Settled up", "Settle up", "Mark as paid", "Reimbursement")
     )
 
     private fun assertLanguage(
@@ -104,7 +104,7 @@ class LocalisationTest : ComposeTest() {
                         Text(stringResource(Res.string.expenses_pays))
                         Text(stringResource(Res.string.expenses_even))
                         Text(stringResource(Res.string.expenses_payments))
-                        Text(stringResource(Res.string.expenses_pay))
+                        Text(stringResource(Res.string.expenses_mark_paid))
                         Text(stringResource(Res.string.expenses_settlement_title))
                     }
                 }

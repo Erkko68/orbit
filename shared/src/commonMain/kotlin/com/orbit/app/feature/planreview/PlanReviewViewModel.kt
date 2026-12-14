@@ -15,15 +15,12 @@ import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.PlanReview
 import com.orbit.app.domain.model.Proposal
-import com.orbit.app.domain.repository.AssistantRepository
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.usecase.PlanWarning
 import com.orbit.app.domain.usecase.checkPlan
 import com.orbit.app.domain.repository.SpaceRepository
-import com.orbit.app.feature.assistant.asAssistantFailure
-import com.orbit.app.feature.assistant.dictation.DictatedText
 import com.orbit.app.feature.item.faces
 import com.orbit.app.feature.spacehome.items.toSpaceItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,31 +35,28 @@ import kotlinx.coroutines.launch
 import kotlin.time.Instant
 
 /**
- * The review board of the assistant's plan (#75), for [spaceId], or for the space the plan proposes when it is empty.
+ * The review board of a template's plan (#75, #105), for [spaceId], or for the space the plan proposes when it is empty.
  * It changes the [plan] in memory only, until the user confirms the summary: then [plans] saves the accepted proposals
- * (#76). The user can also ask the [assistant] for a change in their own words (#88), and the board marks what it
- * changed. Members and open items also supply advisory domain checks; failed checks can be retried without
+ * (#76). Members and open items also supply advisory domain checks; failed checks can be retried without
  * preventing the user from confirming.
  */
 class PlanReviewViewModel(
     private val spaceId: String,
     private val plan: PlanDraft,
     private val plans: PlanRepository,
-    private val assistant: AssistantRepository,
     spaces: SpaceRepository,
     auth: AuthRepository,
     items: ItemRepository,
 ) : ViewModel() {
     private val today = today()
 
-    /** The board's own part of the state: the request for a change, the summary, the save and its outcome. */
+    /** The board's own part of the state: the summary, the save and its outcome. */
     private val confirmation = MutableStateFlow(PlanReviewUiState())
 
-    private val dictated = DictatedText()
     private val memberRetries = Channel<Unit>(Channel.CONFLATED)
     private val itemRetries = Channel<Unit>(Channel.CONFLATED)
 
-    /** The plan with what its checks say, apart from [confirmation]: typing a request does not check it again. */
+    /** The plan with what its checks say. */
     private val checked = combine(
         plan.review,
         spaces.membersOrYou(spaceId, auth).asLoad("Loading members for plan checks", memberRetries),
@@ -73,7 +67,7 @@ class PlanReviewViewModel(
             review = review,
             members = members.valueOrNull.orEmpty(),
             warnings = if (members is Load.Loaded && existing is Load.Loaded) {
-                checkPlan(review?.current.orEmpty(), existing.value, members.value)
+                checkPlan(review?.proposals.orEmpty(), existing.value, members.value)
             } else {
                 emptyMap()
             },
@@ -117,43 +111,9 @@ class PlanReviewViewModel(
 
     fun acceptAll() = plan.update { it.acceptAll() }
 
-    fun onRequestChange(text: String) {
-        if (confirmation.value.adjusting) return
-        dictated.typed(text)
-        confirmation.update { it.copy(request = text.take(ADJUST_MAX_LENGTH), adjustError = null) }
-    }
-
-    fun onDictationStart() = dictated.start(confirmation.value.request)
-
-    fun onDictation(heard: String) {
-        if (confirmation.value.adjusting) return
-        confirmation.update { it.copy(request = dictated.heard(heard).take(ADJUST_MAX_LENGTH), adjustError = null) }
-    }
-
-    /** Asks the assistant for the change the user wrote. The board then marks what was added, changed or removed. */
-    fun adjust() {
-        val proposals = plan.review.value?.current.orEmpty()
-        val current = confirmation.value
-        val request = current.request.trim()
-        if (proposals.isEmpty() || request.isEmpty() || current.adjusting || current.saving) return
-        if (current.adjustError?.retryable == false) return
-        confirmation.update { it.copy(adjusting = true, adjustError = null) }
-        viewModelScope.launch {
-            attempt("Adjusting the plan for space $spaceId") { assistant.adjustPlan(spaceId, proposals, request) }
-                .onSuccess { adjusted ->
-                    plan.update { it.adjust(adjusted) }
-                    dictated.typed("")
-                    confirmation.update { it.copy(adjusting = false, request = "") }
-                }
-                .onFailure { failure ->
-                    confirmation.update { it.copy(adjusting = false, adjustError = failure.asAssistantFailure().error) }
-                }
-        }
-    }
-
     /** Shows the summary of what confirming creates. */
     fun openConfirm() {
-        if (plan.review.value?.accepted.orEmpty().isEmpty() || confirmation.value.adjusting) return
+        if (plan.review.value?.accepted.orEmpty().isEmpty()) return
         confirmation.update { it.copy(confirming = true, saveFailed = false) }
     }
 
@@ -193,7 +153,7 @@ private class CheckedPlan(
 )
 
 /** The item a proposal would create, as Tasks would show it: still open, by nobody yet. */
-private fun Proposal.asItem() = Item(
+internal fun Proposal.asItem() = Item(
     id = id,
     title = item.title,
     description = item.description,

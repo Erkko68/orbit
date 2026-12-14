@@ -22,7 +22,7 @@ import coil3.compose.AsyncImage
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 
-/** How big an avatar is: [Small] beside a line of text, [Medium] by itself, [Large] on a row, [Hero] on the turn card. */
+/** How big an avatar is: [Small] beside a line of text, [Medium] by itself, [Large] on a row, [Hero] for the person a screen is about. */
 enum class OrbitAvatarSize(internal val size: Dp) {
     Small(28.dp),
     Medium(40.dp),

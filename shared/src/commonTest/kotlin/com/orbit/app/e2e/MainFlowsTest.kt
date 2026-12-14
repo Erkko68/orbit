@@ -3,18 +3,21 @@ package com.orbit.app.e2e
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.App
@@ -28,7 +31,6 @@ import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.Role
-import com.orbit.app.domain.model.SpaceProposal
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryExpenseRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -36,12 +38,12 @@ import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.ScriptedAssistantRepository
 import com.orbit.app.testing.startTestKoin
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.koin.core.context.stopKoin
 
 /**
  * The main flows through the whole app, from its first screen and its real navigation, on the test fakes (#123).
@@ -83,6 +85,12 @@ class MainFlowsTest : ComposeTest() {
         onNodeWithText("Flat 4B").performScrollTo().performClick()
     }
 
+    /** The list only composes what is on screen. */
+    private fun ComposeUiTest.scrollTo(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        return onNode(matcher)
+    }
+
     @Test
     fun signsInAndCreatesASpace() = runComposeUiTest {
         launch()
@@ -98,7 +106,7 @@ class MainFlowsTest : ComposeTest() {
 
         // The new space opens on its home, with its name in the top bar.
         onNodeWithText("Flat 4B").assertIsDisplayed()
-        onNodeWithText("Calendar").assertIsDisplayed()
+        onNodeWithText("Tasks").assertIsDisplayed()
     }
 
     @Test
@@ -107,13 +115,12 @@ class MainFlowsTest : ComposeTest() {
         launch()
         openFlat()
 
-        onAllNodesWithText("Tasks").onFirst().performClick()
         onNodeWithContentDescription("New task").performClick()
         onNodeWithContentDescription("Name").performTextInput("Take the bins out")
         onNodeWithText("Create").performClick()
 
         onNodeWithText("Take the bins out").performScrollTo().performClick()
-        onNodeWithText("Mark as done").performClick()
+        onNodeWithText("Mark as done").performScrollTo().performClick()
         waitForIdle()
 
         val item = runBlocking { items.observeItems("space-1").first() }.single()
@@ -137,20 +144,20 @@ class MainFlowsTest : ComposeTest() {
         onNodeWithText("Save").performClick()
 
         // Ben paid and the cost is split evenly, so Ana owes him half, and she is the one who says she paid it.
-        onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Balances").performClick()
-        onNodeWithText("You owe Ben").performScrollTo().assertIsDisplayed()
+        scrollTo(hasText("Groceries")).assertIsDisplayed()
+        onNodeWithContentDescription("Balances").performClick()
+        scrollTo(hasText("You owe Ben")).assertIsDisplayed()
         // In the small test window the row sits under the add buttons: a person scrolls it clear, the test taps it.
-        onNodeWithContentDescription("Mark as paid: You owe Ben").performScrollTo()
+        scrollTo(hasContentDescription("Mark as paid: You owe Ben"))
             .performSemanticsAction(SemanticsActions.OnClick)
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
 
-        onNode(hasText("Ana") and hasText("You're settled up")).performScrollTo().assertIsDisplayed()
-        onNode(hasText("Ben") and hasText("Settled up")).performScrollTo().assertIsDisplayed()
+        scrollTo(hasText("Ana") and hasText("You're settled up")).assertIsDisplayed()
+        scrollTo(hasText("Ben") and hasText("Settled up")).assertIsDisplayed()
     }
 
     @Test
-    fun reviewsAndConfirmsAnAssistantPlan() = runComposeUiTest {
+    fun plansWithTheAssistantAndSavesIt() = runComposeUiTest {
         anasFlat()
         runBlocking { auth.acceptAiConsent() }
         val who = InterviewQuestion("q1", "Who lives there?", listOf("Roommates", "Family"), false, true)
@@ -158,21 +165,20 @@ class MainFlowsTest : ComposeTest() {
         launch(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.PlanReady(plan))))
         openFlat()
 
-        onAllNodesWithText("Tasks").onFirst().performClick()
-        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
-        onNodeWithText("Plan with the assistant").performScrollTo().performClick()
+        onNodeWithText("Assistant").performClick()
+        onNodeWithText("Plan something").performScrollTo().performClick()
+        onNode(hasSetTextAction()).performTextInput("The flat")
+        onNodeWithContentDescription("Send").performClick()
         onNodeWithText("Roommates").performClick()
         onNodeWithContentDescription("Send").performClick()
 
-        // Nothing is saved until the plan is confirmed.
-        onNodeWithText("Accept all").performScrollTo().performClick()
+        // Nothing is saved until the user saves the plan.
         assertEquals(emptyList(), runBlocking { items.observeItems("space-1").first() })
-        onNodeWithText("Continue").performClick()
-        onNodeWithText("Confirm").performScrollTo().performClick()
-        waitForIdle()
+        onNodeWithText("Save to Flat 4B").performClick()
+        onNodeWithText("See tasks").performClick()
 
         val saved = runBlocking { items.observeItems("space-1").first() }.map { it.title }.toSet()
         assertEquals(setOf("Bins", "Groceries"), saved)
-        onNodeWithText("Bins").performScrollTo().assertIsDisplayed()
+        scrollTo(hasText("Bins")).assertIsDisplayed()
     }
 }

@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,22 +24,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -67,7 +69,8 @@ private val FloatingMargin = OrbitSpacing.md + OrbitSpacing.lg
  * screen scrolls its content, above the keyboard, and leaves room for what floats. Leave it off for a screen whose
  * content scrolls itself. [list] does the same for a lazy list, so what it shows can glide when it changes: pass it
  * instead of [content]. A [chat] list starts from the bottom and stays there as it grows, newest first in [list], so
- * the last message sits over the [bottomBar], such as an [OrbitChatComposer]. [primaryAction], such as the one button
+ * the last message sits over the [bottomBar], such as an [OrbitChatComposer]. [snackbar] shows what just happened over
+ * the content, such as an item marked as done with its undo. [primaryAction], such as the one button
  * of a form, stays at the bottom in the gutter, in place of a [bottomBar]. With [collapsingTopBar] the part of the top
  * bar marked [topBarCollapsible] shrinks away as the content scrolls down and comes back once it is scrolled to the
  * top, as M3's exitUntilCollapsed does: the rest, such as the way back, stays pinned.
@@ -83,6 +86,7 @@ fun OrbitScreen(
     collapsingTopBar: Boolean = false,
     scrollable: Boolean = false,
     list: (LazyListScope.() -> Unit)? = null,
+    snackbar: SnackbarHostState? = null,
     chat: Boolean = false,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -115,6 +119,7 @@ fun OrbitScreen(
             floatingActionButton = {
                 floatingActionButton?.let { Box(Modifier.onSizeChanged { floatingHeight = it.height }) { it() } }
             },
+            snackbarHost = { snackbar?.let { SnackbarHost(it) } },
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) { padding ->

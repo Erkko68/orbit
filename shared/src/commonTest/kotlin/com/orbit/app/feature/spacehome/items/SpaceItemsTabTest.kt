@@ -1,20 +1,25 @@
 package com.orbit.app.feature.spacehome.items
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
-import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
@@ -24,106 +29,124 @@ import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
-import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
-import org.koin.core.context.stopKoin
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.todayIn
+import org.koin.core.context.stopKoin
 
 @OptIn(ExperimentalTestApi::class)
 class SpaceItemsTabTest : ComposeTest() {
+    private val auth = InMemoryAuthRepository()
+    private val spaces = InMemorySpaceRepository(auth)
+    private val items = InMemoryItemRepository(auth)
+    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val spaceId = runBlocking {
+        auth.signIn("ana@orbit.app", "secret")
+        spaces.createSpace("Flat 4B", accent = 0)
+    }
+    private val opened = mutableListOf<String>()
+    private val added = mutableListOf<LocalDate?>()
+    private var history = 0
+
+    @AfterTest
+    fun stopDi() = stopKoin()
+
+    /** The list only composes what is on screen. */
+    private fun ComposeUiTest.scrollTo(matcher: SemanticsMatcher): SemanticsNodeInteraction {
+        onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        return onNode(matcher)
+    }
+
+    private fun add(title: String, modules: ItemModules = ItemModules()) =
+        runBlocking { items.create(spaceId, NewItem(title, modules = modules)) }
+
+    private fun ComposeUiTest.show() {
+        startTestKoin(auth, spaces, items)
+        setContent {
+            OrbitTheme { SpaceItemsTab(spaceId, {}, {}, { opened += it }, { added += it }, { history++ }) }
+        }
+    }
+
     @Test
     fun showsTheRotationTipOnlyAfterTheAssignedTaskBecomesARotation() = runComposeUiTest {
-        val auth = InMemoryAuthRepository()
-        val spaces = InMemorySpaceRepository(auth)
-        val items = InMemoryItemRepository(auth)
         val ana = "ana@orbit.app"
         val ben = "ben@orbit.app"
-        val (spaceId, itemId) = runBlocking {
-            auth.signIn(ana, "secret")
-            val id = spaces.createSpace("Flat 4B", accent = 0)
-            spaces.addMember(id, Member(ben, "Ben", null, Role.MEMBER))
-            id to items.create(id, NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf(ana)))))
-        }
-        startTestKoin(auth, spaces, items)
-        try {
-            setContent { OrbitTheme { OrbitScreen(scrollable = true) { SpaceItemsTab(spaceId, {}) } } }
-            onNodeWithText("Bins").performScrollTo().assertExists()
-            onNodeWithText("How turns work").assertDoesNotExist()
-            runBlocking { items.setModule(spaceId, itemId, Assignment.Rotation(listOf(ana, ben), ana)) }
-            onNodeWithText("How turns work").performScrollTo().assertExists()
-        } finally {
-            stopKoin()
+        runBlocking { spaces.addMember(spaceId, Member(ben, "Ben", null, Role.MEMBER)) }
+        val itemId = add("Bins", ItemModules(assignment = Assignment.ToMembers(setOf(ana))))
+        show()
+
+        onNodeWithText("How turns work").assertDoesNotExist()
+        runBlocking { items.setModule(spaceId, itemId, Assignment.Rotation(listOf(ana, ben), ana)) }
+        scrollTo(hasText("How turns work")).assertExists()
+    }
+
+    @Test
+    fun anEmptySpaceSaysSoAndTheAddButtonAdds() = runComposeUiTest {
+        show()
+
+        scrollTo(hasText("No items yet")).assertIsDisplayed()
+        onNodeWithContentDescription("New task").performClick()
+        assertEquals(listOf<LocalDate?>(null), added)
+    }
+
+    @Test
+    fun goesByDayWithWhatIsLateFirstAndCountsIt() = runComposeUiTest {
+        add("Book plumber")
+        add("Dinner", ItemModules(schedule = Schedule(today)))
+        add("Rent", ItemModules(schedule = Schedule(today.minus(1, DateTimeUnit.DAY))))
+        show()
+
+        onNodeWithText("3 to do").assertIsDisplayed()
+        onNodeWithText("1 late").assertIsDisplayed()
+        for (text in listOf("Yesterday · late", "Rent", "Today", "Dinner", "Any time", "Book plumber")) {
+            scrollTo(hasText(text)).assertIsDisplayed()
         }
     }
 
     @Test
-    fun emptyTasksOffersTheManualCreateFlow() = runComposeUiTest {
-        val auth = InMemoryAuthRepository()
-        val spaces = InMemorySpaceRepository(auth)
-        val items = InMemoryItemRepository(auth)
-        val spaceId = runBlocking {
-            auth.signIn("ana@orbit.app", "secret")
-            spaces.createSpace("Flat 4B", accent = 0)
-        }
-        val viewModel = SpaceItemsViewModel(spaceId, items, spaces, auth)
-        var creates = 0
-        setContent {
-            OrbitTheme {
-                OrbitScreen(scrollable = true) {
-                    SpaceItemsTab(spaceId, {}, viewModel = viewModel, onNewItem = { creates++ })
-                }
-            }
-        }
-        onNodeWithText("Add a task").performScrollTo().performClick()
-        assertEquals(1, creates)
-    }
+    fun aTapOpensTheRowWhichHasTheActions() = runComposeUiTest {
+        val itemId = add("Book plumber")
+        show()
 
-    @Test
-    fun completedOccurrencesAreReadOnlyAndTheFinalItemGroupsThem() = runComposeUiTest {
-        val auth = InMemoryAuthRepository()
-        val spaces = InMemorySpaceRepository(auth)
-        val items = InMemoryItemRepository(auth)
-        lateinit var itemId: String
-        val spaceId = runBlocking {
-            auth.signIn("ana@orbit.app", "secret")
-            val id = spaces.createSpace("Flat 4B", accent = 0)
-            itemId = items.create(
-                id,
-                NewItem(
-                    "Plants",
-                    modules = ItemModules(
-                        schedule = Schedule(LocalDate(2030, 1, 7)),
-                        recurrence = Recurrence.Days(1, until = LocalDate(2030, 1, 9)),
-                    ),
-                ),
-            )
-            id
-        }
-        val opened = mutableListOf<String>()
-        val vm = SpaceItemsViewModel(spaceId, items, spaces, auth)
-        setContent {
-            OrbitTheme {
-                OrbitScreen(scrollable = true) {
-                    SpaceItemsTab(spaceId, { opened += it }, viewModel = vm)
-                }
-            }
-        }
-        onNodeWithContentDescription("Complete Plants", useUnmergedTree = true).performScrollTo().performClick()
-        onNodeWithText("Show").performScrollTo().performClick()
-        onNodeWithContentDescription("Reopen Plants", useUnmergedTree = true).performScrollTo().assertIsNotEnabled()
-        onAllNodesWithText("COMPLETED ON", substring = true).assertCountEquals(1)
-        onAllNodesWithText("COMPLETED ON", substring = true)[0].performScrollTo().performClick()
+        onNodeWithText("Mark as done").assertDoesNotExist()
+        scrollTo(hasText("Book plumber")).performClick()
+        scrollTo(hasText("Details")).performClick()
         assertEquals(listOf(itemId), opened)
 
-        onNodeWithContentDescription("Complete Plants", useUnmergedTree = true).performScrollTo().performClick()
-        onAllNodesWithText("COMPLETED ON", substring = true).assertCountEquals(2)
-        onNodeWithContentDescription("Complete Plants", useUnmergedTree = true).performScrollTo().performClick()
-        onNodeWithText("Nothing to do").performScrollTo().assertExists()
-        onAllNodesWithText("Plants").assertCountEquals(1)
-        onAllNodesWithText("COMPLETED ON", substring = true).assertCountEquals(1)
-        onNodeWithContentDescription("Reopen Plants", useUnmergedTree = true).performScrollTo().assertIsEnabled().performClick()
-        onAllNodesWithText("COMPLETED ON", substring = true).assertCountEquals(3)
-        onNodeWithText("Nothing to do").assertDoesNotExist()
+        scrollTo(hasText("Mark as done")).performClick()
+        scrollTo(hasText("Nothing to do")).assertIsDisplayed()
+        assertTrue(runBlocking { items.observeItems(spaceId).first() }.single().status is ItemStatus.Done)
+        onNodeWithContentDescription("Completed").performClick()
+        assertEquals(1, history)
+    }
+
+    @Test
+    fun theCalendarListsThePickedDayAndAddsOnIt() = runComposeUiTest {
+        val itemId = add("Bins", ItemModules(schedule = Schedule(today), recurrence = Recurrence.Days(1)))
+        add("Book plumber")
+        show()
+
+        onNodeWithContentDescription("Show the calendar").performClick()
+        onNodeWithText("Book plumber").assertDoesNotExist()
+        // In the small test window the row sits under the add button: a person scrolls it clear, the test taps it.
+        scrollTo(hasText("Bins")).performSemanticsAction(SemanticsActions.OnClick)
+        scrollTo(hasText("Details")).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(itemId), opened)
+        onNodeWithContentDescription("Add on", substring = true).performClick()
+
+        scrollTo(hasContentDescription("Next month")).performClick()
+        scrollTo(hasContentDescription("Today")).performClick()
+        scrollTo(hasContentDescription("Show the list")).performClick()
+        onNodeWithContentDescription("New task").performClick()
+        assertEquals(listOf(today, null), added)
     }
 }

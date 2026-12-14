@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,13 +13,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.orbit.app.core.designsystem.component.OrbitActionRow
+import com.orbit.app.core.designsystem.component.OrbitAddButton
+import com.orbit.app.core.designsystem.component.OrbitAmount
 import com.orbit.app.core.designsystem.component.OrbitAmountRow
 import com.orbit.app.core.designsystem.component.OrbitAmountSign
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
+import com.orbit.app.core.designsystem.component.OrbitDayLabel
 import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitErrorText
@@ -27,18 +29,18 @@ import com.orbit.app.core.designsystem.component.OrbitFilterButton
 import com.orbit.app.core.designsystem.component.OrbitFilterGroup
 import com.orbit.app.core.designsystem.component.OrbitFilterOption
 import com.orbit.app.core.designsystem.component.OrbitGroup
+import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitMemberRow
-import com.orbit.app.core.designsystem.component.OrbitMonthSelector
+import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
-import com.orbit.app.core.designsystem.component.OrbitSegmentedButtons
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTransferRow
+import com.orbit.app.core.designsystem.component.orbitGroup
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatMoney
-import com.orbit.app.core.formatMonth
 import com.orbit.app.domain.model.ContextualTip
 import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
@@ -48,92 +50,166 @@ import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
-import orbit.shared.generated.resources.*
+import kotlin.math.absoluteValue
+import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.close
+import orbit.shared.generated.resources.expense_add
+import orbit.shared.generated.resources.expense_paid_by_value
+import orbit.shared.generated.resources.expense_scan_receipt
+import orbit.shared.generated.resources.expense_write_failed
+import orbit.shared.generated.resources.expenses_balances
+import orbit.shared.generated.resources.expenses_confirm_body
+import orbit.shared.generated.resources.expenses_confirm_title
+import orbit.shared.generated.resources.expenses_empty_body
+import orbit.shared.generated.resources.expenses_empty_title
+import orbit.shared.generated.resources.expenses_even
+import orbit.shared.generated.resources.expenses_filter_kind
+import orbit.shared.generated.resources.expenses_filter_member
+import orbit.shared.generated.resources.expenses_filter_person
+import orbit.shared.generated.resources.expenses_filters_empty
+import orbit.shared.generated.resources.expenses_load_failed
+import orbit.shared.generated.resources.expenses_loading
+import orbit.shared.generated.resources.expenses_mark_paid
+import orbit.shared.generated.resources.expenses_mark_paid_of
+import orbit.shared.generated.resources.expenses_no_payments
+import orbit.shared.generated.resources.expenses_owes_to
+import orbit.shared.generated.resources.expenses_owes_you
+import orbit.shared.generated.resources.expenses_paid_to
+import orbit.shared.generated.resources.expenses_payment
+import orbit.shared.generated.resources.expenses_payment_changed
+import orbit.shared.generated.resources.expenses_payments
+import orbit.shared.generated.resources.expenses_pays
+import orbit.shared.generated.resources.expenses_receives
+import orbit.shared.generated.resources.expenses_recording
+import orbit.shared.generated.resources.expenses_you_even
+import orbit.shared.generated.resources.expenses_you_owe_to
+import orbit.shared.generated.resources.expenses_you_paid
+import orbit.shared.generated.resources.expenses_you_pay
+import orbit.shared.generated.resources.expenses_you_receive
+import orbit.shared.generated.resources.expenses_your_share
+import orbit.shared.generated.resources.filter_all
+import orbit.shared.generated.resources.filter_everyone
+import orbit.shared.generated.resources.filter_expenses
+import orbit.shared.generated.resources.filter_mine
+import orbit.shared.generated.resources.ic_balance
+import orbit.shared.generated.resources.ic_list
+import orbit.shared.generated.resources.ic_receipt
+import orbit.shared.generated.resources.items_filters
+import orbit.shared.generated.resources.items_filters_active
+import orbit.shared.generated.resources.items_filters_done
+import orbit.shared.generated.resources.load_failed_body
+import orbit.shared.generated.resources.retry
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import kotlin.math.absoluteValue
 
 /**
- * Expenses, as Tricount splits them: the user's own balance on top, then two tabs. Expenses is the ledger of a month by
- * day, newest first, with one button for its filters. Balances is the payments that would settle the group, the user's
- * own first, then everyone's balance. A payment is recorded only after its confirmation sheet.
+ * Expenses, as Tricount splits them: the user's own balance over the ledger by day, newest first. Its buttons switch to
+ * the balances, the payments that would settle the group and then everyone's balance, and open the ledger's filters. A
+ * payment is recorded only after its confirmation sheet. The add button starts an expense through [onNewExpense], or
+ * from a receipt through [onScanReceipt], each null when the user cannot. [topBar] and [bottomBar] are the space's.
  */
 @Composable
 internal fun SpaceExpensesTab(
     spaceId: String,
+    topBar: @Composable () -> Unit,
+    bottomBar: @Composable () -> Unit,
     onOpenExpense: (String) -> Unit,
-    modifier: Modifier = Modifier,
+    onNewExpense: (() -> Unit)?,
+    onScanReceipt: (() -> Unit)?,
     viewModel: SpaceExpensesViewModel = koinViewModel(key = "expenses-$spaceId") { parametersOf(spaceId) },
-    onNewExpense: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm)) {
-        when {
-            state.loading -> OrbitLoadingState(stringResource(Res.string.expenses_loading), Modifier.fillMaxWidth())
-            state.loadFailed -> OrbitErrorState(
-                stringResource(Res.string.expenses_load_failed), stringResource(Res.string.load_failed_body),
-                stringResource(Res.string.retry), viewModel::retry, Modifier.fillMaxWidth(),
-            )
-
-            else -> {
-                state.myBalance?.let { MyBalance(it, state, { viewModel.selectTab(ExpensesTab.BALANCES) }) }
-                OrbitSegmentedButtons(
-                    options = ExpensesTab.entries.map { stringResource(it.label) },
-                    selectedIndex = state.tab.ordinal,
-                    onSelect = { viewModel.selectTab(ExpensesTab.entries[it]) },
-                    modifier = Modifier.fillMaxWidth(),
+    OrbitScreen(
+        topBar = topBar,
+        bottomBar = bottomBar,
+        floatingActionButton = onNewExpense?.let { add ->
+            {
+                OrbitAddButton(
+                    label = stringResource(Res.string.expense_add),
+                    onClick = add,
+                    secondaryIcon = Res.drawable.ic_receipt.takeIf { onScanReceipt != null },
+                    secondaryDescription = stringResource(Res.string.expense_scan_receipt),
+                    onSecondary = { onScanReceipt?.invoke() },
                 )
-                when (state.tab) {
-                    ExpensesTab.EXPENSES -> Ledger(state, viewModel, onOpenExpense, onNewExpense)
-                    ExpensesTab.BALANCES -> Balances(state, viewModel::requestSettlement)
+            }
+        },
+        list = {
+            when {
+                state.loading -> item {
+                    OrbitLoadingState(stringResource(Res.string.expenses_loading), Modifier.fillMaxWidth())
+                }
+
+                state.loadFailed -> item {
+                    OrbitErrorState(
+                        stringResource(Res.string.expenses_load_failed), stringResource(Res.string.load_failed_body),
+                        stringResource(Res.string.retry), viewModel::retry, Modifier.fillMaxWidth(),
+                    )
+                }
+
+                else -> {
+                    item(key = "controls") { Controls(state, viewModel) }
+                    if (state.onBalances) balances(state, viewModel::requestSettlement) else ledger(state, onOpenExpense)
                 }
             }
-        }
-    }
+        },
+    )
     if (state.pendingPayment != null) SettlementConfirmation(state, viewModel)
     // Keep the page's loading/error and retry reachable if a read fails while the sheet is open.
     if (state.filtering && !state.loading && !state.loadFailed) FilterSheet(state, viewModel)
 }
 
-/** The user's own balance, the one vivid fill here: what they get back or owe, and a tap to see who with. */
+/** The user's own balance, what they get back or owe, and the buttons over the list, the most used one first. */
 @Composable
-private fun MyBalance(balance: MemberBalance, state: SpaceExpensesUiState, onClick: () -> Unit) {
-    OrbitGroup(listOf(balance), key = { it.memberId }, Modifier.fillMaxWidth()) {
-        OrbitAmountRow(
-            title = stringResource(balance.status(mine = true)),
-            supporting = null,
-            amount = formatMoney(balance.cents.absoluteValue, state.currency),
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onClick,
-            sign = balance.sign(),
+private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            state.myBalance?.let { balance ->
+                Text(
+                    stringResource(balance.status(mine = true)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OrbitAmount(formatMoney(balance.cents.absoluteValue, state.currency), balance.sign())
+            }
+        }
+        OrbitIconButton(
+            if (state.onBalances) Res.drawable.ic_list else Res.drawable.ic_balance,
+            stringResource(if (state.onBalances) Res.string.filter_expenses else Res.string.expenses_balances),
+            viewModel::switchView,
+            raised = true,
         )
+        if (!state.onBalances) {
+            OrbitFilterButton(
+                activeCount = state.filterCount,
+                contentDescription = if (state.filterCount == 0) stringResource(Res.string.items_filters)
+                else stringResource(Res.string.items_filters_active, state.filterCount),
+                onClick = viewModel::openFilters,
+            )
+        }
     }
 }
 
-@Composable
-private fun Balances(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) -> Unit) {
-    OrbitSectionHeader(
-        stringResource(Res.string.expenses_payments),
-        Modifier.fillMaxWidth(),
-        count = state.payments.size.toString(),
-    )
+private fun LazyListScope.balances(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) -> Unit) {
+    item(key = "payments") { OrbitDayLabel(stringResource(Res.string.expenses_payments), Modifier.fillMaxWidth()) }
     if (state.payments.isEmpty()) {
-        Text(
-            stringResource(Res.string.expenses_no_payments),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    } else {
-        if (state.payments.any { it.paidBy == state.me }) ContextualTipCard(ContextualTip.SETTLEMENT)
-        OrbitGroup(state.payments, key = { it }, Modifier.fillMaxWidth()) { payment ->
-            PaymentRow(payment, state, onRequest)
+        item(key = "settled") {
+            Text(
+                stringResource(Res.string.expenses_no_payments),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    } else if (state.payments.any { it.paidBy == state.me }) {
+        item(key = "tip") { ContextualTipCard(ContextualTip.SETTLEMENT) }
     }
-    OrbitSectionHeader(stringResource(Res.string.filter_everyone), Modifier.fillMaxWidth())
-    OrbitGroup(state.balanceRows, key = { it.memberId }, Modifier.fillMaxWidth()) { balance ->
-        BalanceRow(balance, state)
-    }
+    orbitGroup(state.payments, key = { "${it.paidBy}-${it.paidTo}" }) { PaymentRow(it, state, onRequest) }
+    item(key = "everyone") { OrbitDayLabel(stringResource(Res.string.filter_everyone), Modifier.fillMaxWidth()) }
+    orbitGroup(state.balanceRows, key = { it.memberId }) { BalanceRow(it, state) }
 }
 
 /**
@@ -152,8 +228,7 @@ private fun PaymentRow(payment: SuggestedPayment, state: SpaceExpensesUiState, o
                 sentence = sentence,
                 amount = amount,
                 modifier = Modifier.fillMaxWidth(),
-                action = stringResource(Res.string.expenses_pay),
-                actionIcon = Res.drawable.ic_wallet,
+                action = stringResource(Res.string.expenses_mark_paid),
                 actionDescription = stringResource(Res.string.expenses_mark_paid_of, sentence),
                 onPaid = { onRequest(payment) },
                 enabled = !state.submitting,
@@ -176,7 +251,7 @@ private fun PaymentRow(payment: SuggestedPayment, state: SpaceExpensesUiState, o
     }
 }
 
-/** Someone's balance, quiet: the sign and the word say which way it goes, so the colour stays with the user's own. */
+/** Someone's balance: the sign and the word say which way it goes. */
 @Composable
 private fun BalanceRow(balance: MemberBalance, state: SpaceExpensesUiState) {
     OrbitAmountRow(
@@ -191,7 +266,6 @@ private fun BalanceRow(balance: MemberBalance, state: SpaceExpensesUiState) {
                 OrbitAvatar(face.initials, face.color, photoUrl = face.photoUrl, shape = face.shape, size = OrbitAvatarSize.Small)
             }
         },
-        quiet = true,
     )
 }
 
@@ -207,63 +281,29 @@ private fun MemberBalance.sign() = when {
     else -> null
 }
 
-@Composable
-private fun Ledger(
-    state: SpaceExpensesUiState,
-    viewModel: SpaceExpensesViewModel,
-    onOpenExpense: (String) -> Unit,
-    onNewExpense: (() -> Unit)?,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OrbitMonthSelector(
-            title = formatMonth(state.month, Locale.current.toLanguageTag()),
-            previousLabel = stringResource(Res.string.calendar_previous_month),
-            onPrevious = viewModel::previousMonth,
-            nextLabel = stringResource(Res.string.calendar_next_month),
-            onNext = viewModel::nextMonth,
-            modifier = Modifier.weight(1f),
-        )
-        OrbitFilterButton(
-            activeCount = state.filterCount,
-            contentDescription = if (state.filterCount == 0) stringResource(Res.string.items_filters)
-            else stringResource(Res.string.items_filters_active, state.filterCount),
-            onClick = viewModel::openFilters,
-        )
-    }
+private fun LazyListScope.ledger(state: SpaceExpensesUiState, onOpenExpense: (String) -> Unit) {
     if (state.entries.isEmpty()) {
-        OrbitEmptyState(
-            stringResource(Res.string.expenses_empty_title),
-            stringResource(Res.string.expenses_empty_body),
-            Modifier.fillMaxWidth(),
-        )
-        if (onNewExpense != null) {
-            OrbitActionRow(
-                stringResource(Res.string.expense_add), Res.drawable.ic_add, onNewExpense,
-                Modifier.fillMaxWidth(), wrapText = true,
+        item(key = "empty") {
+            OrbitEmptyState(
+                stringResource(Res.string.expenses_empty_title),
+                stringResource(Res.string.expenses_empty_body),
+                Modifier.fillMaxWidth(),
             )
         }
-        return
-    }
-    if (state.days.isEmpty()) {
-        Text(
-            stringResource(Res.string.expenses_filters_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    for (day in state.days) {
-        OrbitSectionHeader(
-            itemDueLabel(day.date, state.today),
-            Modifier.fillMaxWidth(),
-            count = day.spent.takeIf { it > 0 }?.let { formatMoney(it, state.currency) },
-        )
-        OrbitGroup(day.entries, key = { it.id }, Modifier.fillMaxWidth()) { entry ->
-            LedgerRow(entry, state, onOpenExpense)
+    } else if (state.days.isEmpty()) {
+        item(key = "filtered") {
+            Text(
+                stringResource(Res.string.expenses_filters_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+    for ((day, entries) in state.days) {
+        item(key = "day-$day") {
+            OrbitDayLabel(itemDueLabel(day, state.today), Modifier.fillMaxWidth(), strong = day == state.today)
+        }
+        orbitGroup(entries, key = { it.id }) { LedgerRow(it, state, onOpenExpense) }
     }
 }
 

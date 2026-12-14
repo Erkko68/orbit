@@ -4,14 +4,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
-import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
@@ -31,14 +29,13 @@ import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryLastSpaceRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import org.koin.core.context.stopKoin
-import org.robolectric.shadows.ShadowLooper
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.koin.core.context.stopKoin
 
 /** Android only: the data arrives through the view model's flows, which these host tests run on the main looper. */
 @OptIn(ExperimentalTestApi::class)
@@ -65,7 +62,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         val items = InMemoryItemRepository(auth)
         startTestKoin(auth, spaces, items)
         val viewModel =
-            SpaceHomeViewModel("space-1", spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
+            SpaceHomeViewModel("space-1", spaces, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -74,7 +71,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
                     onOpenAccount = {},
                     onOpenItem = {},
                     onNewItem = {},
-                    onOpenAssistant = {},
+                    onOpenCompleted = {},
                     onOpenSettings = {},
                     viewModel = viewModel,
                 )
@@ -99,7 +96,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         )
         val opened = mutableListOf<String>()
         startTestKoin(auth, spaces, items)
-        val viewModel = SpaceHomeViewModel(id, spaces, items, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
+        val viewModel = SpaceHomeViewModel(id, spaces, InMemoryLastSpaceRepository(), auth, FakeConnectivity(), FakeReceiptTextRecognizer())
         setContent {
             OrbitTheme {
                 SpaceHomeScreen(
@@ -108,13 +105,12 @@ class SpaceHomeWithDataTest : ComposeTest() {
                     onOpenAccount = {},
                     onOpenItem = { opened += it },
                     onNewItem = {},
-                    onOpenAssistant = {},
+                    onOpenCompleted = {},
                     onOpenSettings = {},
                     viewModel = viewModel,
                 )
             }
         }
-        onAllNodesWithText("Tasks")[0].performClick()
         onNodeWithText("Book plumber").assertExists()
         onNodeWithText("Groceries").assertExists()
 
@@ -124,44 +120,30 @@ class SpaceHomeWithDataTest : ComposeTest() {
         onNodeWithText("Groceries").performScrollTo().assertIsDisplayed()
         onNodeWithText("Book plumber").assertDoesNotExist()
         onNodeWithText("Groceries").performScrollTo().performClick()
+        onNodeWithText("Open the list").performScrollTo().performClick()
         assertEquals(listOf(groceriesId), opened)
     }
 
     @Test
-    fun completesAndReopensAnItemFromTheList() = runComposeUiTest {
+    fun completesAnItemInItsOpenRowAndUndoesIt() = runComposeUiTest {
         auth.signIn("ana@orbit.app", "secret")
         val space = Space("space-2", "Flat 4B", accent = 0, memberIds = listOf("ana@orbit.app"))
         val spaces = FakeSpaceRepository(space, listOf(Member("ana@orbit.app", "Ana", null, Role.OWNER)))
         val items = InMemoryItemRepository(auth)
-        val id = "space-2"
-        val itemId = items.create(id, NewItem("Buy bread"))
+        val itemId = items.create(space.id, NewItem("Buy bread"))
+        fun status() = runBlocking { items.observeItems(space.id).first().single { it.id == itemId } }.status
         startTestKoin(auth, spaces, items)
         val opened = mutableListOf<String>()
-        setContent {
-            OrbitTheme {
-                OrbitScreen(scrollable = true) {
-                    SpaceItemsTab(id, onOpenItem = { opened += it })
-                }
-            }
-        }
+        setContent { OrbitTheme { SpaceItemsTab(space.id, {}, {}, { opened += it }, {}, {}) } }
 
+        onNodeWithText("Mark as done").assertDoesNotExist()
+        onNodeWithText("Buy bread").performClick()
+        onNodeWithText("Mark as done").performScrollTo().performClick()
+        waitUntil { status() is ItemStatus.Done }
+
+        onNodeWithText("Undo").performClick()
+        waitUntil { status() is ItemStatus.Open }
         onNodeWithText("Buy bread").assertIsDisplayed()
-        onNodeWithContentDescription("Complete Buy bread").performScrollTo().performClick()
-        ShadowLooper.idleMainLooper()
-        waitForIdle()
-
-        onNodeWithText("Show").performScrollTo().performClick()
-        onNodeWithContentDescription("Reopen Buy bread").assertIsDisplayed()
-        val completed = runBlocking { items.observeItems(id).first().single { it.id == itemId } }
-        assertTrue(completed.status is ItemStatus.Done, "Expected item to be Done but was: ${completed.status}")
-
-        onNodeWithContentDescription("Reopen Buy bread").performScrollTo().performClick()
-        ShadowLooper.idleMainLooper()
-        waitForIdle()
-
-        onNodeWithContentDescription("Complete Buy bread").assertIsDisplayed()
-        assertTrue(opened.isEmpty(), "Toggling completion must not open the detail")
-        val reopened = runBlocking { items.observeItems(id).first().single { it.id == itemId } }
-        assertTrue(reopened.status is ItemStatus.Open, "Expected item to be Open but was: ${reopened.status}")
+        assertTrue(opened.isEmpty(), "Completing must not open the detail")
     }
 }
