@@ -44,6 +44,7 @@ import com.orbit.app.feature.spacesettings.invite.InviteSheet
 import com.orbit.app.feature.spacesettings.invite.InviteViewModel
 import com.orbit.app.feature.spacesettings.notifications.NotificationsSection
 import com.orbit.app.feature.spacesettings.notifications.NotificationsViewModel
+import com.orbit.app.feature.tidyup.TidyUpSheet
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_edit_name
 import orbit.shared.generated.resources.activity_settings_body
@@ -60,6 +61,7 @@ import orbit.shared.generated.resources.delete_space_failed
 import orbit.shared.generated.resources.delete_space_title
 import orbit.shared.generated.resources.fairness_period
 import orbit.shared.generated.resources.ic_arrow_back
+import orbit.shared.generated.resources.ic_broom
 import orbit.shared.generated.resources.ic_clock
 import orbit.shared.generated.resources.ic_delete
 import orbit.shared.generated.resources.ic_edit
@@ -91,6 +93,8 @@ import orbit.shared.generated.resources.space_settings_leave_body
 import orbit.shared.generated.resources.space_settings_name
 import orbit.shared.generated.resources.space_settings_save
 import org.jetbrains.compose.resources.DrawableResource
+import orbit.shared.generated.resources.tidy_up
+import orbit.shared.generated.resources.tidy_up_supporting
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -99,7 +103,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * The settings of a space, a screen of its own: an owner or admin edits the name and colour, which Save writes, then
  * everyone sees the members, a tap on one opening their screen through [onOpenMember], and the space's activity
- * through [onOpenActivity]. An owner or admin invites people in a sheet. At the bottom the owner deletes the space and anyone else leaves it, after a dialog, and then
+ * through [onOpenActivity]. Tidy up proposes what could be deleted (#96). An owner or admin invites people in a sheet. At the bottom the owner deletes the space and anyone else leaves it, after a dialog, and then
  * [onGone] runs.
  */
 @Composable
@@ -165,6 +169,13 @@ fun SpaceSettingsScreen(
                     shape = OrbitShape.Flower,
                     onClick = onOpenActivity,
                 ),
+                SpaceAction(
+                    title = stringResource(Res.string.tidy_up),
+                    supporting = stringResource(Res.string.tidy_up_supporting),
+                    icon = Res.drawable.ic_broom,
+                    shape = OrbitShape.Cookie,
+                    onClick = viewModel::openTidyUp,
+                ),
             ),
         )
         if (members.members.isNotEmpty()) {
@@ -229,6 +240,7 @@ fun SpaceSettingsScreen(
             error = if (state.currencyFailed) stringResource(Res.string.currency_failed) else null,
         )
     }
+    if (state.tidyUpOpen) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
     if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit) ExitDialog(state, viewModel)
 }

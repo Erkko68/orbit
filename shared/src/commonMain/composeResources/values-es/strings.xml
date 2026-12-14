@@ -388,6 +388,16 @@
         <item quantity="one">Borrar %1$d elemento</item>
         <item quantity="other">Borrar %1$d elementos</item>
     </plurals>
+    <!-- Tidy up -->
+    <string name="tidy_up">Ordenar el espacio</string>
+    <string name="tidy_up_supporting">Encuentra lo que quizá el espacio ya no necesita</string>
+    <string name="tidy_up_body">Estos elementos parecen olvidados o repetidos. Desmarca los que quieras conservar.</string>
+    <string name="tidy_up_loading">Revisando el espacio…</string>
+    <string name="tidy_up_empty">Nada que ordenar: ninguno de los elementos que puedes borrar parece olvidado o repetido.</string>
+    <string name="tidy_up_load_failed">No se ha podido leer el espacio. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="tidy_up_overdue">Era para el %1$s</string>
+    <string name="tidy_up_duplicate">Igual que otro elemento</string>
+    <string name="tidy_up_unused">Sin usar en las últimas %1$d semanas</string>
     <!-- AI consent -->
     <string name="ai_consent_title">Antes de que empiece el asistente</string>
     <string name="ai_consent_body">Para sugerir un plan, Orbit envía tus respuestas, los títulos de los elementos del espacio y los nombres de sus miembros a un proveedor de IA (Google Gemini).</string>

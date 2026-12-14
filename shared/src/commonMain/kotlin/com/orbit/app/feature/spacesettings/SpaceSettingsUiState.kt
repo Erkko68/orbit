@@ -43,6 +43,8 @@ data class SpaceSettingsUiState(
     val saving: Boolean = false,
     /** The last save failed. Cleared by the next edit or attempt. */
     val failed: Boolean = false,
+    /** The sheet of what looks forgotten or repeated is open (#96). */
+    val tidyUpOpen: Boolean = false,
     /** The dialog asks to confirm leaving the space, or deleting it for the owner. */
     val confirmingExit: Boolean = false,
     /** Leaving or deleting is under way. */

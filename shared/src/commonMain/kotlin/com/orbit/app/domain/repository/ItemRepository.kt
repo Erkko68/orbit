@@ -30,8 +30,8 @@ interface ItemRepository {
     suspend fun delete(spaceId: String, itemId: String)
 
     /**
-     * Deletes [itemIds], the assistant's removal proposal as the user confirmed it (#89), in one batch: all of them or
-     * none. Each goes in the history as the assistant's, under one plan id.
+     * Deletes [itemIds], a removal proposal (the assistant's, #89, or Tidy up's, #96) as the user confirmed it, in one
+     * batch: all of them or none. Each goes in the history as the assistant's, under one plan id.
      */
     suspend fun deleteProposed(spaceId: String, itemIds: List<String>)
 

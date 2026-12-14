@@ -388,6 +388,16 @@
         <item quantity="one">Esborrar %1$d element</item>
         <item quantity="other">Esborrar %1$d elements</item>
     </plurals>
+    <!-- Tidy up -->
+    <string name="tidy_up">Endreçar l'espai</string>
+    <string name="tidy_up_supporting">Troba el que potser l'espai ja no necessita</string>
+    <string name="tidy_up_body">Aquests elements semblen oblidats o repetits. Desmarca els que vulguis conservar.</string>
+    <string name="tidy_up_loading">Revisant l'espai…</string>
+    <string name="tidy_up_empty">Res per endreçar: cap dels elements que pots esborrar sembla oblidat o repetit.</string>
+    <string name="tidy_up_load_failed">No s'ha pogut llegir l'espai. Comprova la connexió i torna-ho a provar.</string>
+    <string name="tidy_up_overdue">Era per al %1$s</string>
+    <string name="tidy_up_duplicate">Igual que un altre element</string>
+    <string name="tidy_up_unused">Sense fer servir les últimes %1$d setmanes</string>
     <!-- AI consent -->
     <string name="ai_consent_title">Abans que comenci l&apos;assistent</string>
     <string name="ai_consent_body">Per suggerir un pla, Orbit envia les teves respostes, els títols dels elements de l&apos;espai i els noms dels seus membres a un proveïdor d&apos;IA (Google Gemini).</string>

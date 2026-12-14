@@ -285,6 +285,23 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
+    fun tidyUpOpensFromQuickAddAndProposesWhatRepeats() = runComposeUiTest {
+        runBlocking {
+            auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+            auth.acceptAiConsent()
+            val spaceId = spaces.createSpace("Flat 4B", accent = 0)
+            repeat(2) { items.create(spaceId, NewItem("Bins")) }
+        }
+        showTheSpaceWith {}
+
+        onNodeWithContentDescription("Quick add or plan with the assistant").performClick()
+        onNodeWithText("Tidy up").performScrollTo().performClick()
+
+        onNodeWithText("Delete 1 item").assertExists()
+        assertFalse(viewModel.uiState.value.quickAddOpen)
+    }
+
+    @Test
     fun offlineTheAssistantSaysWhyAndNewTaskStillAdds() = runComposeUiTest {
         runBlocking {
             auth.register("ana@orbit.app", "secret", displayName = "Ana López")
