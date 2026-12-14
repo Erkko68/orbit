@@ -12,13 +12,14 @@ import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.today
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.AssignmentRecord
-import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.ITEM_TITLE_MAX_LENGTH
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Permissions
@@ -135,9 +136,9 @@ class ItemViewModel(
             title = loaded?.title.orEmpty(),
             createdBy = loaded?.createdBy,
             description = loaded?.description,
-            status = loaded?.status ?: form.status,
+            status = loaded?.status ?: ItemStatus.Open,
             costCharged = loaded?.costExpenseId != null,
-            modules = (loaded?.modules ?: draft).all,
+            modules = loaded?.modules ?: draft,
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
             notFound = (!isNew && load is Load.Loaded && loaded == null) || (proposalId.isNotEmpty() && proposal == null),
@@ -149,7 +150,7 @@ class ItemViewModel(
             assignmentRecord = loaded?.assignmentRecord ?: AssignmentRecord(),
             may = context.may,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ItemUiState(isNew = isNew, loading = !isNew))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(loading = !isNew))
 
     fun retry() {
         if (uiState.value.loadFailed) retries.trySend(Unit)
@@ -177,7 +178,7 @@ class ItemViewModel(
 
     /** A recurring item moves to its next date and stays open (ADR 0011). */
     fun complete() {
-        if (uiState.value.canComplete) submit { items.complete(spaceId, itemId, modules().rolledForward(today())) }
+        if (uiState.value.canComplete) submit { items.complete(spaceId, itemId, uiState.value.modules.rolledForward(today())) }
     }
 
     fun reopen() {
@@ -209,23 +210,14 @@ class ItemViewModel(
     fun saveEffort() {
         val state = uiState.value
         val effort = state.effortDraft?.takeIf { state.canSaveEffort } ?: return
-        val saved = effort.toEffort()
-        if (isNew) {
-            draft.update { if (saved == null) it.without(ModuleType.EFFORT) else it.with(saved) }
-            form.update { it.copy(effortDraft = null) }
-            return
-        }
-        submit(onSuccess = { form.update { it.copy(effortDraft = null) } }) {
-            if (saved == null) items.removeModule(spaceId, itemId, ModuleType.EFFORT)
-            else items.setModule(spaceId, itemId, saved)
-        }
+        saveModule(ModuleType.EFFORT, effort.toEffort()) { form.update { it.copy(effortDraft = null) } }
     }
 
     /** A new item's cost, planned on the expense screen: kept with the rest of it until Create (#300). */
     fun planCost(plannedCost: String) {
         if (!isNew || !uiState.value.may.expenses) return
         val cost = decodePlannedCost(plannedCost)
-        draft.update { if (cost == null) it.without(ModuleType.COST) else it.with(cost) }
+        draft.update { it.set(ModuleType.COST, cost) }
     }
 
     fun onTitleChange(text: String) = form.update { it.copy(titleDraft = text, failed = false) }
@@ -316,17 +308,7 @@ class ItemViewModel(
         val success = {
             form.update { it.copy(reminderDraft = null, askNotifications = it.askNotifications || first) }
         }
-        if (isNew) {
-            edit(
-                local = { if (reminder == null) it.without(ModuleType.REMINDER) else it.with(reminder) },
-                onSuccess = success
-            ) {}
-        } else {
-            submit(onSuccess = success) {
-                if (reminder == null) items.removeModule(spaceId, itemId, ModuleType.REMINDER)
-                else items.setModule(spaceId, itemId, reminder)
-            }
-        }
+        saveModule(ModuleType.REMINDER, reminder, success)
     }
 
     /** The user allowed notifications, or not: the reminder stays either way. */
@@ -337,7 +319,7 @@ class ItemViewModel(
         if (state.canSubmit) form.update { it.copy(assignmentDraft = AssignmentDraft(state.assignment), failed = false) }
     }
 
-    fun dismissMemberPicker() = dismissEditor { it.copy(assignmentDraft = null, failed = false) }
+    fun dismissMemberPicker() = dismissEditor { it.copy(assignmentDraft = null) }
 
     /** The sheet changes only its draft. Permissions still limit who can be picked (ADR 0022). */
     fun toggleAssignee(memberId: String) {
@@ -372,14 +354,7 @@ class ItemViewModel(
             close()
             return
         }
-        edit(
-            local = { if (assignment == null) it.without(ModuleType.ASSIGNMENT) else it.with(assignment) },
-            onSuccess = close,
-            blocking = true,
-        ) {
-            if (assignment == null) items.removeModule(spaceId, itemId, ModuleType.ASSIGNMENT)
-            else items.setModule(spaceId, itemId, assignment)
-        }
+        saveModule(ModuleType.ASSIGNMENT, assignment, close)
     }
 
     /** Opens the schedule's editor on what it holds now, or on today for an item without one. */
@@ -393,7 +368,6 @@ class ItemViewModel(
 
     /** Takes the date off the item, and with it the reminder and the repeat that need one. */
     fun removeSchedule() {
-        if (!uiState.value.canSubmit) return
         val hasReminder = uiState.value.reminder != null
         val hasRecurrence = uiState.value.recurrence != null
         edit(
@@ -474,7 +448,7 @@ class ItemViewModel(
 
     fun editChecklistEntry(entryId: String) {
         if (!uiState.value.canSubmit) return
-        val entry = entries().firstOrNull { it.id == entryId } ?: return
+        val entry = uiState.value.entries.firstOrNull { it.id == entryId } ?: return
         form.update { it.copy(checklistDraft = it.checklistDraft.edit(entry), failed = false) }
     }
 
@@ -491,7 +465,7 @@ class ItemViewModel(
     fun saveChecklistEntry() {
         if (!uiState.value.canSaveChecklist) return
         val editing = form.value.checklistDraft.editing ?: return
-        if (entries().none { it.id == editing.entryId }) return
+        if (uiState.value.entries.none { it.id == editing.entryId }) return
         edit(
             local = { modules -> modules.withEntries { it.edited(editing) } },
             onSuccess = { form.update { it.copy(checklistDraft = it.checklistDraft.closeEntry()) } },
@@ -505,7 +479,7 @@ class ItemViewModel(
     fun addNewEntry() {
         if (!uiState.value.canAddEntry) return
         val text = form.value.checklistDraft.newEntry.trim()
-        val order = entries().nextOrder()
+        val order = uiState.value.entries.nextOrder()
         updateChecklist(clearsFailure = false) { it.withoutNewEntry() }
         edit(
             allowed = uiState.value.does,
@@ -518,23 +492,22 @@ class ItemViewModel(
     }
 
     fun removeChecklistEntry() {
-        if (!uiState.value.canSubmit) return
         val entryId = form.value.checklistDraft.editing?.entryId ?: return
-        if (entries().none { it.id == entryId }) return
+        if (uiState.value.entries.none { it.id == entryId }) return
         edit(
             local = { modules -> modules.withEntries { it.without(entryId) } },
             onSuccess = { form.update { it.copy(checklistDraft = it.checklistDraft.closeEntry()) } },
             blocking = true,
         ) {
             items.removeEntry(spaceId, itemId, entryId)
-            settleStatus(entries().without(entryId))
+            settleStatus(uiState.value.entries.without(entryId))
         }
     }
 
     /** The entry ticks at once and moves in the list a moment later, so it reads as one motion. */
     fun toggleChecklistEntry(entryId: String) {
         if (!uiState.value.does) return
-        val entry = entries().firstOrNull { it.id == entryId } ?: return
+        val entry = uiState.value.entries.firstOrNull { it.id == entryId } ?: return
         updateChecklist(clearsFailure = false) { it.ticked(entryId, entry.checked) }
         viewModelScope.launch {
             delay(ENTRY_SETTLE)
@@ -542,7 +515,7 @@ class ItemViewModel(
         }
         edit(local = { it.withEntries { all -> all.withChecked(entryId, !entry.checked) } }, allowed = uiState.value.does) {
             items.setEntryChecked(spaceId, itemId, entryId, !entry.checked)
-            settleStatus(entries().withChecked(entryId, !entry.checked))
+            settleStatus(uiState.value.entries.withChecked(entryId, !entry.checked))
         }
     }
 
@@ -554,11 +527,6 @@ class ItemViewModel(
         if (finished && !done) items.complete(spaceId, itemId, null)
         if (!finished && done) items.reopen(spaceId, itemId)
     }
-
-    private fun modules(): ItemModules = uiState.value.modules.fold(ItemModules(), ItemModules::with)
-
-    private fun entries(): List<ChecklistEntry> =
-        uiState.value.modules.filterIsInstance<Checklist>().firstOrNull()?.entries.orEmpty()
 
     private fun dismissEditor(change: (ItemUiState) -> ItemUiState) {
         if (!form.value.submitting) form.update { change(it).copy(failed = false) }
@@ -588,6 +556,12 @@ class ItemViewModel(
         if (form.value.submitting) return
         form.update { it.copy(scheduleDraft = it.scheduleDraft?.let(change), failed = false) }
     }
+
+    /** Keeps [module] on the item, or takes the module of [type] off it when it is null. */
+    private fun saveModule(type: ModuleType, module: Module?, onSuccess: () -> Unit) =
+        edit(local = { it.set(type, module) }, onSuccess = onSuccess, blocking = true) {
+            if (module == null) items.removeModule(spaceId, itemId, type) else items.setModule(spaceId, itemId, module)
+        }
 
     /**
      * A change to the modules: the new item keeps it in [draft] through [local], a written one saves it with [write].

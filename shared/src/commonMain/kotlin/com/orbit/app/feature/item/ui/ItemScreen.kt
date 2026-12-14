@@ -256,56 +256,66 @@ private fun LazyListScope.itemBody(
             )
         }
 
-        else -> {
-            if (state.failed) {
-                item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
-            }
-            if (state.costInvalid) {
-                item(key = "cost-invalid") { OrbitErrorText(stringResource(Res.string.cost_invalid)) }
-            }
-            if (state.showsReply) {
-                item(key = "reply") { ItemReplyCard(state, viewModel, orbitItem(Modifier.fillMaxWidth())) }
-            }
-            val rows = ItemRow.entries.filter {
-                (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
-            }
-            orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
-            state.planningWarnings.forEachIndexed { index, warning ->
-                item(key = "planning-warning-$index") {
-                    OrbitWarningText(warning.label(state.memberNames), orbitItem(Modifier.fillMaxWidth()))
-                }
-            }
-            if (state.costShown && state.cost != null && itemId.isNotEmpty()) {
-                item(key = "cost-tip") {
-                    ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
-                }
-            }
-            gap("description")
-            item(key = "description") {
-                OrbitDetailsField(
-                    value = state.shownDescription,
-                    onValueChange = viewModel::onDescriptionChange,
-                    placeholder = stringResource(Res.string.item_description),
-                    onDone = viewModel::saveDrafts,
-                    modifier = orbitItem(Modifier.fillMaxWidth()),
-                    enabled = state.canEdit,
-                )
-            }
-            checklist(state, viewModel)
-            if (state.canAddExpense) {
-                gap("add-expense")
-                item(key = "add-expense") {
-                    OrbitTonalButton(
-                        text = stringResource(Res.string.checklist_add_expense),
-                        onClick = onAddExpense,
-                        modifier = orbitItem(Modifier.fillMaxWidth()),
-                    )
-                }
-            }
-            if (itemId.isNotEmpty()) {
-                item(key = "history") { ItemHistory(spaceId, itemId, orbitItem(Modifier.fillMaxWidth())) }
-            }
+        else -> itemForm(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense)
+    }
+}
+
+/** The form of a written or new item, once there is one to show. */
+private fun LazyListScope.itemForm(
+    state: ItemUiState,
+    viewModel: ItemViewModel,
+    spaceId: String,
+    itemId: String,
+    onOpenCost: (String) -> Unit,
+    onAddExpense: () -> Unit,
+) {
+    if (state.failed) {
+        item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
+    }
+    if (state.costInvalid) {
+        item(key = "cost-invalid") { OrbitErrorText(stringResource(Res.string.cost_invalid)) }
+    }
+    if (state.showsReply) {
+        item(key = "reply") { ItemReplyCard(state, viewModel, orbitItem(Modifier.fillMaxWidth())) }
+    }
+    val rows = ItemRow.entries.filter {
+        (it != ItemRow.REMINDER || state.showsReminder) && (it != ItemRow.COST || state.costShown)
+    }
+    orbitGroup(rows, key = { it.name }) { row -> ItemActionRow(row, state, viewModel, onOpenCost) }
+    state.planningWarnings.forEachIndexed { index, warning ->
+        item(key = "planning-warning-$index") {
+            OrbitWarningText(warning.label(state.memberNames), orbitItem(Modifier.fillMaxWidth()))
         }
+    }
+    if (state.costShown && state.cost != null && !state.isNew) {
+        item(key = "cost-tip") {
+            ContextualTipCard(ContextualTip.ITEM_COST, orbitItem(Modifier.fillMaxWidth()))
+        }
+    }
+    gap("description")
+    item(key = "description") {
+        OrbitDetailsField(
+            value = state.shownDescription,
+            onValueChange = viewModel::onDescriptionChange,
+            placeholder = stringResource(Res.string.item_description),
+            onDone = viewModel::saveDrafts,
+            modifier = orbitItem(Modifier.fillMaxWidth()),
+            enabled = state.canEdit,
+        )
+    }
+    checklist(state, viewModel)
+    if (state.canAddExpense) {
+        gap("add-expense")
+        item(key = "add-expense") {
+            OrbitTonalButton(
+                text = stringResource(Res.string.checklist_add_expense),
+                onClick = onAddExpense,
+                modifier = orbitItem(Modifier.fillMaxWidth()),
+            )
+        }
+    }
+    if (!state.isNew) {
+        item(key = "history") { ItemHistory(spaceId, itemId, orbitItem(Modifier.fillMaxWidth())) }
     }
 }
 

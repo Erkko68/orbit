@@ -23,7 +23,7 @@ class ScheduleDraftTest {
         val editor = ScheduleDraft.of(Schedule(day, time = LocalTime(9, 5), duration = 90.minutes), recurrence = null, today = day)
 
         assertFalse(editor.window)
-        assertEquals("09:05", editor.time)
+        assertEquals(LocalTime(9, 5), editor.time)
         assertEquals(1, editor.durationHours)
         assertEquals(30, editor.durationMinutes)
         assertEquals(LocalDate(2026, 10, 27), editor.endDate)
@@ -39,16 +39,6 @@ class ScheduleDraftTest {
     }
 
     @Test
-    fun aBadTimeIsNotSaved() {
-        for (time in listOf("9", "24:00", "12:60", "noon")) {
-            val editor = ScheduleDraft(date = day, time = time)
-            assertTrue(editor.timeInvalid, time)
-            assertNull(editor.schedule, time)
-        }
-        assertEquals(LocalTime(7, 30), ScheduleDraft(date = day, time = " 7:30 ").schedule?.time)
-    }
-
-    @Test
     fun theWheelsAddUpToTheLengthAndNothingOnThemIsNoLength() {
         assertNull(ScheduleDraft(date = day).schedule?.duration)
         assertEquals(90.minutes, ScheduleDraft(date = day, durationHours = 1, durationMinutes = 30).schedule?.duration)
@@ -57,7 +47,7 @@ class ScheduleDraftTest {
 
     @Test
     fun aWindowDropsTheTimeAndNeedsItsEndAfterItsStart() {
-        val window = ScheduleDraft(window = true, date = day, time = "09:00")
+        val window = ScheduleDraft(window = true, date = day, time = LocalTime(9, 0))
         assertEquals(Schedule(day, endDate = LocalDate(2026, 10, 27)), window.schedule)
 
         val backwards = window.copy(endDate = day)
@@ -159,11 +149,11 @@ class ScheduleDraftTest {
     }
 
     @Test
-    fun timeIsPaddedAndClosesItsPicker() {
+    fun aPickedTimeClosesItsPicker() {
         val picked = ScheduleDraft(date = day).openTimePicker().withTime(7, 5)
-        assertEquals("07:05", picked.time)
+        assertEquals(LocalTime(7, 5), picked.time)
         assertFalse(picked.pickingTime)
-        assertEquals("", picked.openTimePicker().withoutTime().time)
+        assertNull(picked.openTimePicker().withoutTime().time)
         assertFalse(picked.openTimePicker().closeTimePicker().pickingTime)
     }
 
