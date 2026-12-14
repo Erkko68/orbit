@@ -52,7 +52,7 @@
     <string name="account_assistant_body">Sugiere planes para tus espacios. Siempre puedes añadir tareas a mano.</string>
     <string name="account_ai_consent">Consentimiento de IA</string>
     <string name="account_ai_consent_title">Consentimiento de IA</string>
-    <string name="account_ai_consent_given">Aceptaste lo que el asistente envía al proveedor de IA.</string>
+    <string name="account_ai_consent_given">Aceptaste lo que el asistente envía al servidor propio de Orbit.</string>
     <string name="account_ai_consent_missing">Aún no lo has aceptado. El asistente te lo pregunta antes de empezar.</string>
     <string name="account_ai_consent_withdraw">Retirar consentimiento</string>
     <string name="account_ai_consent_withdraw_warning">El asistente se apaga. Si lo vuelves a encender, Orbit te lo pregunta antes.</string>
@@ -397,7 +397,7 @@
     <string name="tidy_up_unused">Sin usar en las últimas %1$d semanas</string>
     <!-- AI consent -->
     <string name="ai_consent_title">Antes de que empiece el asistente</string>
-    <string name="ai_consent_body">Para sugerir un plan, Orbit envía tus respuestas, los títulos de los elementos del espacio y los nombres de sus miembros a un proveedor de IA (Google Gemini).</string>
+    <string name="ai_consent_body">Para sugerir un plan, Orbit envía tus respuestas, los títulos de los elementos del espacio y los nombres de sus miembros al asistente en el servidor propio de Orbit, donde funciona su modelo de IA. Viajan cifrados a través de Cloudflare y el servidor no los guarda.</string>
     <string name="ai_consent_nothing_saved">No se guarda nada hasta que revises el plan y lo confirmes.</string>
     <string name="ai_consent_accept">Aceptar</string>
     <string name="ai_consent_manual">Configurar a mano</string>

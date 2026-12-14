@@ -1,6 +1,6 @@
 package com.orbit.app.feature.assistant.consent
 
-/** Asking the user to accept what the assistant sends to the AI provider, before its first use. */
+/** Asking the user to accept what the assistant sends to our assistant server, before its first use. */
 data class AiConsentUiState(
     /** They have not accepted yet: the notice is open. */
     val asking: Boolean = false,

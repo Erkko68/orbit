@@ -52,7 +52,7 @@ interface AuthRepository {
     suspend fun deleteAccount()
 
     /**
-     * Records that the signed-in user accepted what the assistant sends to the AI provider, so it is asked
+     * Records that the signed-in user accepted what the assistant sends to our assistant server, so it is asked
      * once per account, and turns the assistant on in the same write: nobody accepts to leave it off (#112). Throws
      * when signed out or when the write fails.
      */
