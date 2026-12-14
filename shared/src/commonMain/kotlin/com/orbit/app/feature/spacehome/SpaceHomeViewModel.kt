@@ -82,6 +82,11 @@ class SpaceHomeViewModel(
 
     fun closeQuickAdd() = form.update { it.copy(quickAddOpen = false) }
 
+    /** Tidy up takes quick add's place (#96). */
+    fun openTidyUp() = form.update { it.copy(quickAddOpen = false, tidyUpOpen = true) }
+
+    fun closeTidyUp() = form.update { it.copy(tidyUpOpen = false) }
+
     /** Calendar's month picked [day], or no day in the list: where a new item starts (#332). */
     fun pickDay(day: LocalDate?) = form.update { it.copy(pickedDay = day) }
 }

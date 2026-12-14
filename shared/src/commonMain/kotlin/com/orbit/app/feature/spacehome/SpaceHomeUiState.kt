@@ -31,6 +31,8 @@ data class SpaceHomeUiState(
     val headline: SpaceHeadline? = null,
     /** The quick add sheet, which also leads to the assistant, is open (#93). */
     val quickAddOpen: Boolean = false,
+    /** The sheet of what looks forgotten or repeated is open (#96). */
+    val tidyUpOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
     /** The assistant is turned on in the user's account (#112). */

@@ -103,6 +103,7 @@ The assistant interviews the user and proposes a plan; nothing is saved until th
 | Review (#75, #76) | `PlanReviewRoute(spaceId)` | A board of the proposals; only what the user confirms is saved |
 | Ask for a change (#88) | `planreview/` | A typed or dictated request under the proposals, through `POST /adjust-plan`. The board marks each proposal new, changed or removed; a removed one stays until the next change, and its check keeps it |
 | Quick add (#93) | `spacehome/quickadd/` | One typed line through `POST /quick-add`. One item opens in the item form, filled in; several go to the review board |
+| Tidy up (#96) | `tidyup/`, from quick add and the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
 | Templates (#105) | `TemplatesRoute` | The templates a new space can start from |
 | Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |
 
@@ -120,6 +121,11 @@ The manual item's form and Who/When/Reminder drafts use `scheduleWarnings` too, 
 Save without changing validation, permissions, the rotation fallback or persistence. Closing the editor discards its
 preview with the draft. Repeating reminders after the deadline (#101) are valid; only a negative advance is flagged.
 The weekly estimate, duplicate matching and limitations are specified in [ADR 0025](../adr/0025-advisory-plan-checks.md).
+
+**Tidy up (#96).** `suggestRemovals` proposes, among the open items the user may delete: an item whose deadline is more
+than four weeks past; all but one of the items that share a title and schedule (the same key as `checkPlan`), keeping
+the one used last; and a list without a date. The first and the last only when the item is older than four weeks and the
+space's history has no change to it since. Everything starts ticked, and nothing is deleted before the user confirms.
 
 ## Notifications
 

@@ -99,6 +99,10 @@ class SpaceSettingsViewModel(
         }
     }
 
+    fun openTidyUp() = form.update { it.copy(tidyUpOpen = true) }
+
+    fun closeTidyUp() = form.update { it.copy(tidyUpOpen = false) }
+
     /** Asks to confirm leaving the space, or deleting it for the owner. */
     fun confirmExit() {
         if (uiState.value.role != null) form.update { it.copy(confirmingExit = true, exitFailed = false) }

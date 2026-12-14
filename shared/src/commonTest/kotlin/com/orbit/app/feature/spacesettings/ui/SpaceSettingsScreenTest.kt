@@ -34,8 +34,10 @@ import com.orbit.app.testing.RecordingPushTopics
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryInvitationRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.startTestKoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.koin.core.context.stopKoin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -197,6 +199,21 @@ class SpaceSettingsScreenTest : ComposeTest() {
         onNodeWithText("Ben").performScrollTo().performClick()
 
         assertEquals(listOf("ben@orbit.app"), opened)
+    }
+
+    /** Without the assistant: it needs neither its switch nor its consent. */
+    @Test
+    fun everyMemberTidiesUpTheSpace() = runComposeUiTest {
+        startTestKoin(auth = auth, spaces = spaces, items = items)
+        try {
+            showSettingsAs("cy@orbit.app")
+
+            onNodeWithText("Tidy up").performScrollTo().performClick()
+
+            onNodeWithText("Nothing to tidy up", substring = true).assertExists()
+        } finally {
+            stopKoin()
+        }
     }
 
     @Test

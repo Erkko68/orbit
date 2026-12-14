@@ -54,14 +54,14 @@ fun checkPlan(
 ): Map<String, List<PlanWarning>> {
     val open = existing.filter { it.status == ItemStatus.Open }.map { NewItem(it.title, it.description, it.modules) }
     val all = open + proposals.map { it.item }
-    val duplicates = all.groupingBy { it.duplicateKey() }.eachCount()
+    val duplicates = all.groupingBy { duplicateKey(it.title, it.modules) }.eachCount()
     val weeks = proposals.mapNotNull { it.item.modules.schedule?.deadline?.monday() }.distinct().sorted()
     val memberIds = members.map { it.userId }.distinct().sorted()
     val overloaded = weeks.associateWith { week -> overloadedMembers(all, memberIds, week) }
     return proposals.associate { proposal ->
         val item = proposal.item
         val warnings = scheduleWarnings(item.modules, members) +
-                listOfNotNull(PlanWarning.Duplicate.takeIf { duplicates.getValue(item.duplicateKey()) > 1 }) +
+                listOfNotNull(PlanWarning.Duplicate.takeIf { duplicates.getValue(duplicateKey(item.title, item.modules)) > 1 }) +
                 overloaded.flatMap { (week, ids) ->
                     ids.filter { it in item.modules.assignment?.assigneeIds.orEmpty() && item.modules.effort != null }
                         .takeIf { item.modules.deadlinesIn(week).isNotEmpty() }.orEmpty()
@@ -92,8 +92,11 @@ private fun overloadedMembers(items: List<NewItem>, memberIds: List<String>, wee
 
 private val Whitespace = Regex("\\s+")
 
-/** A recurrence is part of the schedule's meaning; descriptions, effort and assignees are not. */
-private fun NewItem.duplicateKey() = Triple(
+/**
+ * What two duplicates share, here and in [suggestRemovals]. A recurrence is part of the schedule's meaning;
+ * descriptions, effort and assignees are not.
+ */
+internal fun duplicateKey(title: String, modules: ItemModules) = Triple(
     title.trim().replace(Whitespace, " ").lowercase(), modules.schedule, modules.recurrence,
 )
 
