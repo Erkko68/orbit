@@ -136,16 +136,16 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithText("Split").performScrollTo().performClick()
         onNodeWithText("Custom amounts").performClick()
         onNodeWithContentDescription("Automatic share for ana").performScrollTo().performClick()
-        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Automatic share for ana").performTextInput("16")
         onNodeWithContentDescription("Make ana automatic").assertExists()
         assertEquals(mapOf("ana" to 1600L, "bea" to 1200L, "marc" to 1200L), vm.uiState.value.split)
         onNodeWithContentDescription("Automatic share for bea").performScrollTo().performTextInput("10")
         onNodeWithContentDescription("Make ana automatic").performScrollTo().performClick()
-        assertEquals(setOf("ana", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "marc"), vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Share for bea").performScrollTo().performTextInput("0")
         // Typing again in the same row retains focus and text while automatic neighbours update.
-        assertTrue("bea" !in vm.uiState.value.automatic)
+        assertTrue("bea" !in vm.uiState.value.sharesDraft.automatic)
         onNodeWithContentDescription("Share for bea").assertIsFocused()
         onNodeWithContentDescription("Share for bea").performTextReplacement("10")
         // Save is in the fixed bottom action, outside the scrolling form.
@@ -301,7 +301,7 @@ class ExpenseScreenTest : ComposeTest() {
         for (row in listOf("Paid by", "Date", "Split")) onNode(hasText(row) and hasClickAction()).assertDoesNotExist()
         onNodeWithContentDescription("bea").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(setOf("ana", "bea"), vm.uiState.value.selected)
+        assertEquals(setOf("ana", "bea"), vm.uiState.value.sharesDraft.selected)
     }
 
     @Test

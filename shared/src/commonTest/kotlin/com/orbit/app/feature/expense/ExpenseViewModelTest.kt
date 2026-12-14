@@ -13,6 +13,9 @@ import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.*
+import com.orbit.app.feature.expense.receipt.ReceiptLine
+import com.orbit.app.feature.expense.receipt.ReceiptLineDraft
+import com.orbit.app.feature.expense.receipt.ReceiptScanFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -99,8 +102,8 @@ class ExpenseViewModelTest {
         val state = vm.uiState.value
         assertEquals("Weekly shopping", state.title)
         assertEquals("ana", state.paidBy)
-        assertEquals(ExpenseSplit.EQUAL, state.mode)
-        assertEquals(setOf("ana", "bea", "marc"), state.selected)
+        assertEquals(ExpenseSplit.EQUAL, state.sharesDraft.mode)
+        assertEquals(setOf("ana", "bea", "marc"), state.sharesDraft.selected)
         assertEquals("", state.amount)
         assertFalse(state.planning)
         assertFalse(state.canSave)
@@ -135,7 +138,7 @@ class ExpenseViewModelTest {
         )
         val vm = ExpenseViewModel("space-1", id, "", "", controlled, people(), auth, items, FakeReceiptTextRecognizer())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.mode)
+        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.sharesDraft.mode)
         vm.selectSplit(ExpenseSplit.EQUAL)
         vm.onAmountChange(moneyInput(1200, locale))
         assertEquals(1000L, ledger.observeExpenses("space-1").first().single().total)
@@ -215,11 +218,11 @@ class ExpenseViewModelTest {
         vm.fill()
         vm.onAmountChange(moneyInput(4000, locale))
         vm.selectSplit(ExpenseSplit.EXACT)
-        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.sharesDraft.automatic)
         vm.onShareChange("ana", moneyInput(1600, locale))
         assertEquals(mapOf("ana" to 1600L, "bea" to 1200L, "marc" to 1200L), vm.uiState.value.split)
         vm.onShareChange("bea", moneyInput(1000, locale))
-        assertEquals(setOf("marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("marc"), vm.uiState.value.sharesDraft.automatic)
         vm.makeAutomatic("ana")
         assertEquals(mapOf("ana" to 1500L, "bea" to 1000L, "marc" to 1500L), vm.uiState.value.split)
         vm.onAmountChange(moneyInput(7000, locale))
@@ -235,20 +238,20 @@ class ExpenseViewModelTest {
         vm.selectSplit(ExpenseSplit.EXACT)
         vm.onShareChange("ana", "1")
         vm.onShareChange("ana", "")
-        assertFalse("ana" in vm.uiState.value.automatic)
-        assertEquals("", vm.uiState.value.exact["ana"])
+        assertFalse("ana" in vm.uiState.value.sharesDraft.automatic)
+        assertEquals("", vm.uiState.value.sharesDraft.exact["ana"])
         assertNull(vm.uiState.value.split)
-        assertEquals("", vm.uiState.value.shareInputs["bea"])
+        assertEquals("", vm.uiState.value.sharesDraft.inputs["bea"])
         vm.selectSplit(ExpenseSplit.PERCENTAGES)
-        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.mode)
-        assertTrue(vm.uiState.value.conversionFailed)
+        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.sharesDraft.mode)
+        assertTrue(vm.uiState.value.sharesDraft.conversionFailed)
         vm.onShareChange("ana", moneyInput(1100, locale))
         assertEquals(100L, vm.uiState.value.splitProgress?.excess)
         assertFalse(vm.uiState.value.canSave)
         vm.makeAutomatic("ana")
         assertTrue(vm.uiState.value.canSave)
         vm.onShareChange("ana", "0")
-        assertFalse("ana" in vm.uiState.value.automatic)
+        assertFalse("ana" in vm.uiState.value.sharesDraft.automatic)
         assertEquals(mapOf("bea" to 500L, "marc" to 500L), vm.uiState.value.split)
     }
 
@@ -262,13 +265,13 @@ class ExpenseViewModelTest {
         vm.toggleMember("ana")
         assertEquals(mapOf("bea" to 500L, "marc" to 500L), vm.uiState.value.split)
         vm.toggleMember("ana")
-        assertFalse("ana" in vm.uiState.value.automatic)
+        assertFalse("ana" in vm.uiState.value.sharesDraft.automatic)
         assertEquals(400L, vm.uiState.value.split?.get("ana"))
         vm.selectSplit(ExpenseSplit.EQUAL)
         vm.toggleMember("marc")
         vm.selectSplit(ExpenseSplit.PERCENTAGES)
         vm.toggleMember("marc")
-        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.sharesDraft.automatic)
         assertTrue(vm.uiState.value.canSave)
     }
 
@@ -285,11 +288,11 @@ class ExpenseViewModelTest {
         assertEquals(mapOf("ana" to 4000L, "bea" to 2000L, "marc" to 2000L), vm.uiState.value.split)
         vm.openSplitPicker()
         vm.selectSplit(ExpenseSplit.PERCENTAGES)
-        assertFalse(vm.uiState.value.pickingSplit)
-        assertFalse("ana" in vm.uiState.value.automatic)
+        assertFalse(vm.uiState.value.sharesDraft.picking)
+        assertFalse("ana" in vm.uiState.value.sharesDraft.automatic)
         vm.selectSplit(ExpenseSplit.EXACT)
-        assertEquals(moneyInput(4000, locale), vm.uiState.value.exact["ana"])
-        assertEquals(setOf("bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(moneyInput(4000, locale), vm.uiState.value.sharesDraft.exact["ana"])
+        assertEquals(setOf("bea", "marc"), vm.uiState.value.sharesDraft.automatic)
     }
 
     @Test
@@ -301,12 +304,12 @@ class ExpenseViewModelTest {
         vm.onShareChange("ana", moneyInput(400, locale))
         vm.toggleMember("ana")
         vm.toggleMember("ana")
-        assertEquals(moneyInput(400, locale), vm.uiState.value.exact["ana"])
-        assertFalse("ana" in vm.uiState.value.automatic)
+        assertEquals(moneyInput(400, locale), vm.uiState.value.sharesDraft.exact["ana"])
+        assertFalse("ana" in vm.uiState.value.sharesDraft.automatic)
         vm.toggleMember("ana")
         vm.selectSplit(ExpenseSplit.PERCENTAGES)
         vm.toggleMember("ana")
-        assertTrue("ana" in vm.uiState.value.automatic)
+        assertTrue("ana" in vm.uiState.value.sharesDraft.automatic)
         assertTrue(vm.uiState.value.canSave)
     }
 
@@ -324,7 +327,7 @@ class ExpenseViewModelTest {
         assertEquals(mapOf("ana" to 10L, "bea" to 99990L), vm.uiState.value.split)
         vm.selectSplit(ExpenseSplit.EXACT)
         assertEquals(mapOf("ana" to 10L, "bea" to 99990L), vm.uiState.value.split)
-        assertTrue(vm.uiState.value.automatic.isEmpty())
+        assertTrue(vm.uiState.value.sharesDraft.automatic.isEmpty())
     }
 
     @Test
@@ -339,8 +342,8 @@ class ExpenseViewModelTest {
             )
         )
         val vm = open(id)
-        assertEquals(allocation.keys, vm.uiState.value.selected)
-        assertEquals(setOf("bea", "marc"), vm.uiState.value.automatic)
+        assertEquals(allocation.keys, vm.uiState.value.sharesDraft.selected)
+        assertEquals(setOf("bea", "marc"), vm.uiState.value.sharesDraft.automatic)
         vm.onTitleChange("Renamed")
         vm.selectPayer("bea")
         vm.pickDate(LocalDate(2026, 11, 5))
@@ -363,15 +366,15 @@ class ExpenseViewModelTest {
             )
         )
         val vm = open(id)
-        assertEquals(setOf("ana"), vm.uiState.value.selected)
-        assertTrue(vm.uiState.value.automatic.isEmpty())
+        assertEquals(setOf("ana"), vm.uiState.value.sharesDraft.selected)
+        assertTrue(vm.uiState.value.sharesDraft.automatic.isEmpty())
         vm.selectSplit(ExpenseSplit.EQUAL)
         vm.save()
         assertNull(ledger.observeExpenses("space-1").first().single().customAllocation)
         val weights = open(id)
         weights.selectSplit(ExpenseSplit.WEIGHTS)
         weights.selectSplit(ExpenseSplit.EXACT)
-        assertTrue(weights.uiState.value.automatic.isEmpty())
+        assertTrue(weights.uiState.value.sharesDraft.automatic.isEmpty())
         weights.selectSplit(ExpenseSplit.WEIGHTS)
         weights.save()
         assertNull(ledger.observeExpenses("space-1").first().single().customAllocation)
@@ -392,8 +395,8 @@ class ExpenseViewModelTest {
         )
         val vm = open(id, spaces)
         assertEquals("Former", vm.uiState.value.people.first { it.id == "former" }.name)
-        assertEquals(moneyInput(0, locale), vm.uiState.value.exact["former"])
-        assertFalse("former" in vm.uiState.value.automatic)
+        assertEquals(moneyInput(0, locale), vm.uiState.value.sharesDraft.exact["former"])
+        assertFalse("former" in vm.uiState.value.sharesDraft.automatic)
         assertTrue(vm.uiState.value.canSave)
     }
 
@@ -402,7 +405,7 @@ class ExpenseViewModelTest {
         signIn()
         val vm = open()
         assertEquals("ana", vm.uiState.value.paidBy)
-        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.selected)
+        assertEquals(setOf("ana", "bea", "marc"), vm.uiState.value.sharesDraft.selected)
         vm.fill()
         assertTrue(vm.uiState.value.canSave)
         assertEquals(0, controlled.writes)
@@ -479,13 +482,13 @@ class ExpenseViewModelTest {
         assertEquals("1.234,5", vm.uiState.value.amount)
         vm.selectSplit(ExpenseSplit.EXACT)
         vm.onShareChange("ana", "x")
-        assertFalse("x" in vm.uiState.value.exact["ana"].orEmpty())
+        assertFalse("x" in vm.uiState.value.sharesDraft.exact["ana"].orEmpty())
         vm.selectSplit(ExpenseSplit.WEIGHTS)
         vm.onShareChange("ana", "1,5")
         vm.onShareChange("ana", "-2")
-        assertEquals("1", vm.uiState.value.shareInputs["ana"])
+        assertEquals("1", vm.uiState.value.sharesDraft.inputs["ana"])
         vm.onShareChange("ana", "3")
-        assertEquals("3", vm.uiState.value.shareInputs["ana"])
+        assertEquals("3", vm.uiState.value.sharesDraft.inputs["ana"])
     }
 
     @Test
@@ -507,7 +510,7 @@ class ExpenseViewModelTest {
         vm.onShareChange("bea", "40")
         assertEquals(mapOf("ana" to 600L, "bea" to 400L), vm.uiState.value.shares)
         vm.selectSplit(ExpenseSplit.EXACT)
-        assertEquals(moneyInput(600, locale), vm.uiState.value.exact["ana"])
+        assertEquals(moneyInput(600, locale), vm.uiState.value.sharesDraft.exact["ana"])
         vm.save()
         assertEquals(mapOf("ana" to 600L, "bea" to 400L), ledger.observeExpenses("space-1").first().single().split)
     }
@@ -519,14 +522,14 @@ class ExpenseViewModelTest {
         vm.fill()
         vm.openSplitPicker()
         vm.selectSplit(ExpenseSplit.EQUAL)
-        assertFalse(vm.uiState.value.pickingSplit)
+        assertFalse(vm.uiState.value.sharesDraft.picking)
         vm.openSplitPicker()
-        assertTrue(vm.uiState.value.pickingSplit)
+        assertTrue(vm.uiState.value.sharesDraft.picking)
         vm.dismissSplitPicker()
-        assertFalse(vm.uiState.value.pickingSplit)
+        assertFalse(vm.uiState.value.sharesDraft.picking)
         vm.openSplitPicker()
         vm.selectSplit(ExpenseSplit.WEIGHTS)
-        assertFalse(vm.uiState.value.pickingSplit)
+        assertFalse(vm.uiState.value.sharesDraft.picking)
         assertEquals(mapOf("ana" to 334L, "bea" to 333L, "marc" to 333L), vm.uiState.value.shares)
         vm.onShareChange("ana", "2")
         assertEquals(mapOf("ana" to 500L, "bea" to 250L, "marc" to 250L), vm.uiState.value.shares)
@@ -537,7 +540,7 @@ class ExpenseViewModelTest {
         vm.selectSplit(ExpenseSplit.EQUAL)
         vm.onShareChange("ana", "9")
         vm.selectSplit(ExpenseSplit.WEIGHTS)
-        assertEquals(mapOf("ana" to "2", "bea" to "0", "marc" to "1"), vm.uiState.value.shareInputs)
+        assertEquals(mapOf("ana" to "2", "bea" to "0", "marc" to "1"), vm.uiState.value.sharesDraft.inputs)
         vm.save()
         assertEquals(mapOf("ana" to 667L, "marc" to 333L), ledger.observeExpenses("space-1").first().single().split)
     }
@@ -645,7 +648,7 @@ class ExpenseViewModelTest {
     fun editPreservesStoredSharesAndReportsAFailedEdit() = runTest {
         val id = stored()
         val vm = open(id)
-        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.mode)
+        assertEquals(ExpenseSplit.EXACT, vm.uiState.value.sharesDraft.mode)
         assertEquals(mapOf("ana" to 333L, "bea" to 667L), vm.uiState.value.split)
         vm.onTitleChange("Edited")
         controlled.failWrites = true
@@ -798,7 +801,7 @@ class ExpenseViewModelTest {
         val state = vm.uiState.value
         assertEquals(
             listOf(ExpenseSplit.EXACT, "bea", setOf("ana", "bea"), setOf("bea")),
-            listOf(state.mode, state.paidBy, state.selected, state.automatic)
+            listOf(state.sharesDraft.mode, state.paidBy, state.sharesDraft.selected, state.sharesDraft.automatic)
         )
         assertEquals(planned.split, state.split)
         assertTrue(state.canSave)
@@ -899,10 +902,10 @@ class ExpenseViewModelTest {
             scanOnOpen = true,
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
-        assertTrue(vm.uiState.value.choosingReceipt)
+        assertTrue(vm.uiState.value.receiptDraft.choosing)
 
         // Elsewhere it waits for the user to ask.
-        assertFalse(open().uiState.value.choosingReceipt)
+        assertFalse(open().uiState.value.receiptDraft.choosing)
     }
 
     @Test
@@ -913,13 +916,13 @@ class ExpenseViewModelTest {
         assertTrue(vm.uiState.value.canScan)
 
         vm.scanReceipt()
-        assertTrue(vm.uiState.value.choosingReceipt)
+        assertTrue(vm.uiState.value.receiptDraft.choosing)
         vm.onReceiptPick(ReceiptPick.Picked(receiptImage))
 
         val state = vm.uiState.value
-        assertFalse(state.choosingReceipt)
-        assertFalse(state.scanning)
-        assertNull(state.scanFailure)
+        assertFalse(state.receiptDraft.choosing)
+        assertFalse(state.receiptDraft.scanning)
+        assertNull(state.receiptDraft.failure)
         assertEquals("MERCADONA S.A.", state.title)
         assertEquals(moneyInput(1240, locale), state.amount)
         assertEquals(1240L, state.cents)
@@ -959,10 +962,10 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = emptyList()))
         vm.onTitleChange("Lunch")
         vm.scan()
-        assertEquals(ReceiptScanFailure.NO_TEXT, vm.uiState.value.scanFailure)
+        assertEquals(ReceiptScanFailure.NO_TEXT, vm.uiState.value.receiptDraft.failure)
         assertEquals("Lunch", vm.uiState.value.title)
         assertEquals("", vm.uiState.value.amount)
-        assertFalse(vm.uiState.value.scanning)
+        assertFalse(vm.uiState.value.receiptDraft.scanning)
     }
 
     @Test
@@ -970,7 +973,7 @@ class ExpenseViewModelTest {
         signIn()
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = listOf("MERCADONA S.A.", "PAN 1,20", "LECHE 0,95")))
         vm.scan()
-        assertEquals(ReceiptScanFailure.NO_TOTAL, vm.uiState.value.scanFailure)
+        assertEquals(ReceiptScanFailure.NO_TOTAL, vm.uiState.value.receiptDraft.failure)
         assertEquals("MERCADONA S.A.", vm.uiState.value.title)
         assertEquals("", vm.uiState.value.amount)
         assertFalse(vm.uiState.value.canSave)
@@ -982,12 +985,12 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(failure = IllegalStateException("No model")))
         vm.onTitleChange("Lunch")
         vm.scan()
-        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
-        assertFalse(vm.uiState.value.scanning)
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.receiptDraft.failure)
+        assertFalse(vm.uiState.value.receiptDraft.scanning)
         assertEquals("Lunch", vm.uiState.value.title)
 
         vm.onTitleChange("Lunch with Bea")
-        assertNull(vm.uiState.value.scanFailure)
+        assertNull(vm.uiState.value.receiptDraft.failure)
     }
 
     @Test
@@ -996,12 +999,12 @@ class ExpenseViewModelTest {
         val receipts = FakeReceiptTextRecognizer(failure = IllegalStateException("No model"))
         val vm = open(receipts = receipts)
         vm.scan()
-        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.receiptDraft.failure)
 
         receipts.failure = null
         receipts.lines = receiptLines
         vm.scan()
-        assertNull(vm.uiState.value.scanFailure)
+        assertNull(vm.uiState.value.receiptDraft.failure)
         assertEquals(1240L, vm.uiState.value.cents)
     }
 
@@ -1012,14 +1015,14 @@ class ExpenseViewModelTest {
         val vm = open(receipts = receipts)
         vm.scanReceipt()
         vm.onReceiptPick(ReceiptPick.Cancelled)
-        assertFalse(vm.uiState.value.choosingReceipt)
-        assertNull(vm.uiState.value.scanFailure)
+        assertFalse(vm.uiState.value.receiptDraft.choosing)
+        assertNull(vm.uiState.value.receiptDraft.failure)
         assertEquals("", vm.uiState.value.amount)
         assertTrue(receipts.recognised.isEmpty())
 
         vm.scanReceipt()
         vm.dismissScan()
-        assertFalse(vm.uiState.value.choosingReceipt)
+        assertFalse(vm.uiState.value.receiptDraft.choosing)
     }
 
     @Test
@@ -1028,11 +1031,11 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = receiptLines))
         vm.scanReceipt()
         vm.onReceiptPick(ReceiptPick.NoCamera)
-        assertFalse(vm.uiState.value.choosingReceipt)
-        assertEquals(ReceiptScanFailure.NO_CAMERA, vm.uiState.value.scanFailure)
+        assertFalse(vm.uiState.value.receiptDraft.choosing)
+        assertEquals(ReceiptScanFailure.NO_CAMERA, vm.uiState.value.receiptDraft.failure)
 
         vm.onAmountChange(moneyInput(100, locale))
-        assertNull(vm.uiState.value.scanFailure)
+        assertNull(vm.uiState.value.receiptDraft.failure)
     }
 
     @Test
@@ -1041,18 +1044,18 @@ class ExpenseViewModelTest {
         val receipts = FakeReceiptTextRecognizer(lines = receiptLines).apply { hold = CompletableDeferred() }
         val vm = open(receipts = receipts)
         vm.scan()
-        assertTrue(vm.uiState.value.scanning)
+        assertTrue(vm.uiState.value.receiptDraft.scanning)
         assertFalse(vm.uiState.value.canScan)
 
         vm.scanReceipt()
-        assertFalse(vm.uiState.value.choosingReceipt)
+        assertFalse(vm.uiState.value.receiptDraft.choosing)
         vm.onReceiptPick(ReceiptPick.Picked(ReceiptImage("file:///second.jpg")))
         assertEquals(listOf(receiptImage), receipts.recognised)
 
         vm.onTitleChange("Dinner")
         receipts.hold?.complete(Unit)
 
-        assertFalse(vm.uiState.value.scanning)
+        assertFalse(vm.uiState.value.receiptDraft.scanning)
         assertEquals("Dinner", vm.uiState.value.title)
         assertEquals(1240L, vm.uiState.value.cents)
     }
@@ -1064,7 +1067,7 @@ class ExpenseViewModelTest {
         val phone = open(receipts = unavailable)
         assertFalse(phone.uiState.value.canScan)
         phone.scanReceipt()
-        assertFalse(phone.uiState.value.choosingReceipt)
+        assertFalse(phone.uiState.value.receiptDraft.choosing)
         phone.onReceiptPick(ReceiptPick.Picked(receiptImage))
         assertTrue(unavailable.recognised.isEmpty())
 
@@ -1082,8 +1085,8 @@ class ExpenseViewModelTest {
         vm.onTitleChange("Lunch")
         vm.scanReceipt()
         vm.onReceiptPick(ReceiptPick.Failed)
-        assertFalse(vm.uiState.value.choosingReceipt)
-        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.scanFailure)
+        assertFalse(vm.uiState.value.receiptDraft.choosing)
+        assertEquals(ReceiptScanFailure.FAILED, vm.uiState.value.receiptDraft.failure)
         assertEquals("Lunch", vm.uiState.value.title)
     }
 
@@ -1117,9 +1120,9 @@ class ExpenseViewModelTest {
         val state = vm.uiState.value
         assertEquals(
             listOf(ReceiptLine(1, "LECHE", 2, 198), ReceiptLine(2, "PAN", 1, 60), ReceiptLine(3, "DTO PAN", 1, -10)),
-            state.receiptLines,
+            state.receiptDraft.lines,
         )
-        assertEquals(248L, state.receiptLinesTotal)
+        assertEquals(248L, state.receiptDraft.total)
         assertNull(state.receiptDifference)
     }
 
@@ -1129,16 +1132,16 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
         vm.scan()
         vm.openReceiptLine(1)
-        assertEquals(ReceiptLineDraft(1, "LECHE", moneyInput(198, locale), 2), vm.uiState.value.lineDraft)
+        assertEquals(ReceiptLineDraft(1, "LECHE", moneyInput(198, locale), 2), vm.uiState.value.receiptDraft.line)
         vm.onLineNameChange("LECHE ENTERA")
         vm.onLineAmountChange("abc")
-        assertEquals(moneyInput(198, locale), vm.uiState.value.lineDraft?.amount)
+        assertEquals(moneyInput(198, locale), vm.uiState.value.receiptDraft.line?.amount)
         vm.onLineAmountChange(moneyInput(148, locale))
         vm.saveReceiptLine()
 
         val state = vm.uiState.value
-        assertNull(state.lineDraft)
-        assertEquals(ReceiptLine(1, "LECHE ENTERA", 2, 148), state.receiptLines.first())
+        assertNull(state.receiptDraft.line)
+        assertEquals(ReceiptLine(1, "LECHE ENTERA", 2, 148), state.receiptDraft.lines.first())
         assertEquals(50L, state.receiptDifference)
         // A difference is a line to check, never a reason not to save.
         vm.pickDate(LocalDate(2026, 11, 4))
@@ -1151,10 +1154,10 @@ class ExpenseViewModelTest {
         val vm = open(receipts = FakeReceiptTextRecognizer(lines = itemisedReceipt))
         vm.scan()
         vm.openReceiptLine(3)
-        assertEquals(moneyInput(10, locale), vm.uiState.value.lineDraft?.amount)
+        assertEquals(moneyInput(10, locale), vm.uiState.value.receiptDraft.line?.amount)
         vm.onLineAmountChange(moneyInput(20, locale))
         vm.saveReceiptLine()
-        assertEquals(-20L, vm.uiState.value.receiptLines.last().amount)
+        assertEquals(-20L, vm.uiState.value.receiptDraft.lines.last().amount)
         assertEquals(10L, vm.uiState.value.receiptDifference)
     }
 
@@ -1170,13 +1173,13 @@ class ExpenseViewModelTest {
         vm.onLineAmountChange(moneyInput(15, locale))
         assertTrue(vm.uiState.value.canSaveLine)
         vm.saveReceiptLine()
-        assertEquals(ReceiptLine(4, "BOLSA", 1, 15), vm.uiState.value.receiptLines.last())
+        assertEquals(ReceiptLine(4, "BOLSA", 1, 15), vm.uiState.value.receiptDraft.lines.last())
         assertEquals(-15L, vm.uiState.value.receiptDifference)
 
         vm.openReceiptLine(4)
         vm.removeReceiptLine()
-        assertEquals(3, vm.uiState.value.receiptLines.size)
-        assertNull(vm.uiState.value.lineDraft)
+        assertEquals(3, vm.uiState.value.receiptDraft.lines.size)
+        assertNull(vm.uiState.value.receiptDraft.line)
     }
 
     @Test
@@ -1187,10 +1190,10 @@ class ExpenseViewModelTest {
         vm.openReceiptLine(2)
         vm.onLineNameChange("PAN INTEGRAL")
         vm.dismissReceiptLine()
-        assertNull(vm.uiState.value.lineDraft)
-        assertEquals("PAN", vm.uiState.value.receiptLines[1].name)
+        assertNull(vm.uiState.value.receiptDraft.line)
+        assertEquals("PAN", vm.uiState.value.receiptDraft.lines[1].name)
         vm.openReceiptLine(99)
-        assertNull(vm.uiState.value.lineDraft)
+        assertNull(vm.uiState.value.receiptDraft.line)
     }
 
     @Test
@@ -1201,11 +1204,11 @@ class ExpenseViewModelTest {
         vm.scan()
         receipts.failure = IllegalStateException("No model")
         vm.scan()
-        assertEquals(3, vm.uiState.value.receiptLines.size)
+        assertEquals(3, vm.uiState.value.receiptDraft.lines.size)
         receipts.failure = null
         receipts.lines = receiptLines
         vm.scan()
-        assertEquals(listOf(ReceiptLine(1, "PAN", 1, 120)), vm.uiState.value.receiptLines)
+        assertEquals(listOf(ReceiptLine(1, "PAN", 1, 120)), vm.uiState.value.receiptDraft.lines)
         assertEquals(1120L, vm.uiState.value.receiptDifference)
     }
 
@@ -1233,12 +1236,12 @@ class ExpenseViewModelTest {
         assertFalse(vm.uiState.value.canSaveLine)
         vm.onLineQuantityChange(2)
         vm.saveReceiptLine()
-        assertEquals(listOf(ReceiptLine(1, "Pizza", 2, 1200)), vm.uiState.value.receiptLines)
+        assertEquals(listOf(ReceiptLine(1, "Pizza", 2, 1200)), vm.uiState.value.receiptDraft.lines)
 
         vm.openReceiptLine(1)
         vm.onLineQuantityChange(3)
         vm.saveReceiptLine()
-        assertEquals(3, vm.uiState.value.receiptLines.single().quantity)
+        assertEquals(3, vm.uiState.value.receiptDraft.lines.single().quantity)
     }
 
     @Test
@@ -1248,8 +1251,8 @@ class ExpenseViewModelTest {
         vm.fill()
         vm.openSplitPicker()
         vm.selectSplit(ExpenseSplit.LINES)
-        assertFalse(vm.uiState.value.sharesTyped)
-        assertFalse(vm.uiState.value.splitsByPerson)
+        assertFalse(vm.uiState.value.sharesDraft.typed)
+        assertFalse(vm.uiState.value.sharesDraft.byPerson)
         // No lines yet: the whole amount is to check against them, so it cannot be saved.
         assertEquals(1000L, vm.uiState.value.receiptDifference)
         assertFalse(vm.uiState.value.canSave)
@@ -1258,7 +1261,7 @@ class ExpenseViewModelTest {
         vm.onLineNameChange("Wine")
         vm.onLineAmountChange(moneyInput(400, locale))
         vm.toggleLineMember("marc")
-        assertEquals(setOf("ana", "bea"), vm.uiState.value.lineDraft?.members)
+        assertEquals(setOf("ana", "bea"), vm.uiState.value.receiptDraft.line?.members)
         vm.toggleLineMember("bea")
         vm.toggleLineMember("ana")
         assertFalse(vm.uiState.value.canSaveLine)
@@ -1270,8 +1273,8 @@ class ExpenseViewModelTest {
         vm.saveReceiptLine()
 
         val state = vm.uiState.value
-        assertEquals(listOf("ana"), state.linePeople(state.receiptLines.first()).map { it.id })
-        assertEquals(3, state.linePeople(state.receiptLines.last()).size)
+        assertEquals(listOf("ana"), state.linePeople(state.receiptDraft.lines.first()).map { it.id })
+        assertEquals(3, state.linePeople(state.receiptDraft.lines.last()).size)
         assertEquals(mapOf("ana" to 600L, "bea" to 200L, "marc" to 200L), state.split)
         assertTrue(state.canSave)
         vm.save()
@@ -1290,7 +1293,7 @@ class ExpenseViewModelTest {
         // Leaving someone out and putting them back is everyone again.
         vm.toggleLineMember("bea")
         vm.toggleLineMember("bea")
-        assertNull(vm.uiState.value.lineDraft?.members)
+        assertNull(vm.uiState.value.receiptDraft.line?.members)
         vm.saveReceiptLine()
         vm.toggleMember("marc")
         assertEquals(mapOf("ana" to 500L, "bea" to 500L), vm.uiState.value.split)
