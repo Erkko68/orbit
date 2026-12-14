@@ -18,7 +18,7 @@ import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.member_role_failed
 import orbit.shared.generated.resources.transfer_acknowledge
 import orbit.shared.generated.resources.transfer_body
-import orbit.shared.generated.resources.transfer_cancel
+import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.transfer_confirm
 import orbit.shared.generated.resources.transfer_title
 import org.jetbrains.compose.resources.stringResource
@@ -34,7 +34,7 @@ internal fun TransferDialog(
     val acknowledge = stringResource(Res.string.transfer_acknowledge, member.name)
     OrbitDialog(
         title = stringResource(Res.string.transfer_title, spaceName, member.name),
-        dismissText = stringResource(Res.string.transfer_cancel),
+        dismissText = stringResource(Res.string.cancel),
         onDismiss = viewModel::cancelTransfer,
         confirmText = stringResource(Res.string.transfer_confirm),
         onConfirm = viewModel::transferOwnership,

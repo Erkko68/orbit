@@ -10,7 +10,7 @@ import com.orbit.app.feature.member.SpaceMembersUiState
 import com.orbit.app.feature.member.SpaceMembersViewModel
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.member_remove_body
-import orbit.shared.generated.resources.member_remove_cancel
+import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.member_remove_confirm
 import orbit.shared.generated.resources.member_remove_failed
 import orbit.shared.generated.resources.member_remove_title
@@ -29,7 +29,7 @@ internal fun RemoveMemberDialog(
 ) {
     OrbitDialog(
         title = stringResource(Res.string.member_remove_title, member.name),
-        dismissText = stringResource(Res.string.member_remove_cancel),
+        dismissText = stringResource(Res.string.cancel),
         onDismiss = viewModel::cancelRemove,
         confirmText = stringResource(Res.string.member_remove_confirm),
         onConfirm = viewModel::removeMember,
