@@ -33,6 +33,29 @@ export function buildSpace({ uid, displayName, name = 'Performance pass (#124)' 
   };
 }
 
+// Kinds 0 to 7 have a date, the odd ones also a time. `next` is called in the same order as before, so the documents
+// stay the same as those already seeded.
+function schedule(kind, today, next) {
+  const result = { date: day(today, Math.floor(next() * 181) - 30) };
+  if (kind % 2 === 1) result.time = `${String(7 + Math.floor(next() * 14)).padStart(2, '0')}:${next() < 0.5 ? '00' : '30'}`;
+  return result;
+}
+
+const STEPS = Object.fromEntries([0, 1, 2].map((n) => [`e${n}`, { text: `Step ${n + 1}`, checked: false, order: n }]));
+
+function modulesFor(kind, today, uid, next) {
+  const modules = {};
+  if (kind <= 7) modules.schedule = schedule(kind, today, next);
+  if (kind === 4) modules.recurrence = { unit: 'week', every: 1, weekdays: [1, 3] };
+  if (kind === 5) {
+    modules.assignment = { mode: 'member', assigneeIds: [uid] };
+    modules.checklist = { entries: structuredClone(STEPS) };
+  }
+  if (kind === 6) modules.effort = { points: 1 + Math.floor(next() * 5) };
+  if (kind === 7) modules.reminder = { offsetsMinutes: [60] };
+  return modules;
+}
+
 // `today` is { y, m, d }. Dates fall from 30 days before it to 150 after: the Calendar has busy and empty days, a
 // month's agenda holds a realistic share of the items, and only about a sixth of them are overdue.
 export function buildItems({ spaceId, uid, count = 1000, today }) {
@@ -41,22 +64,7 @@ export function buildItems({ spaceId, uid, count = 1000, today }) {
   for (let i = 0; i < count; i++) {
     const kind = i % 10;
     const title = `${WORDS[i % WORDS.length]} ${String(i + 1).padStart(4, '0')}`;
-    const modules = {};
-    const scheduled = kind <= 7;
-    if (scheduled) {
-      const schedule = { date: day(today, Math.floor(next() * 181) - 30) };
-      if (kind % 2 === 1) schedule.time = `${String(7 + Math.floor(next() * 14)).padStart(2, '0')}:${next() < 0.5 ? '00' : '30'}`;
-      modules.schedule = schedule;
-    }
-    if (kind === 4) modules.recurrence = { unit: 'week', every: 1, weekdays: [1, 3] };
-    if (kind === 5) {
-      modules.assignment = { mode: 'member', assigneeIds: [uid] };
-      modules.checklist = {
-        entries: Object.fromEntries([0, 1, 2].map((n) => [`e${n}`, { text: `Step ${n + 1}`, checked: false, order: n }])),
-      };
-    }
-    if (kind === 6) modules.effort = { points: 1 + Math.floor(next() * 5) };
-    if (kind === 7) modules.reminder = { offsetsMinutes: [60] };
+    const modules = modulesFor(kind, today, uid, next);
     const data = { spaceId, title, status: 'open', createdBy: uid, createdAt: SERVER_TIME, modules };
     if (kind === 9) data.description = 'A longer note, as an item that carries its own text.';
     items.push({ id: `perf-${String(i + 1).padStart(4, '0')}`, data });
