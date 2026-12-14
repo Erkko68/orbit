@@ -58,4 +58,4 @@ One run froze: after typing an answer in the interview, a screenshot showed the 
 - If it cannot resolve names after a network change (`ping` to an IP works, to a host does not), start it with `-dns-server 8.8.8.8`.
 - Signing in from a development PC needs that PC's debug-keystore SHA-1 in the Firebase app and in the Android restriction of the project's API key; otherwise the sign-in fails with `Permission denied on the service`.
 
-What is slow is fixed in the same pull request, or gets its own issue linked here. Tasks (and the month change) have none yet, nor does the consent text above.
+What is slow is fixed in the same pull request, or gets its own issue linked here. Tasks and the month change: [#386](https://github.com/Erkko68/orbit/issues/386), to be done with or after #385, which rewrites that list. The consent text: [#387](https://github.com/Erkko68/orbit/issues/387).
