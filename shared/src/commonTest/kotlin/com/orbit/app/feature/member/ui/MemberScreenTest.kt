@@ -37,6 +37,7 @@ class MemberScreenTest : ComposeTest() {
     private val spaces = InMemorySpaceRepository(auth)
     private val items = InMemoryItemRepository(auth)
     private val opened = mutableListOf<String>()
+    private var wentBack = 0
 
     /**
      * Ana owns Flat 4B. Ben is an admin of it and Cy a plain member, who has the bins. What a member has resolves its
@@ -59,7 +60,7 @@ class MemberScreenTest : ComposeTest() {
                 MemberScreen(
                     "space-1",
                     userId,
-                    onBack = {},
+                    onBack = { wentBack++ },
                     onOpenItem = { opened += it },
                     viewModel = SpaceMembersViewModel("space-1", repository, auth),
                 )
@@ -198,6 +199,43 @@ class MemberScreenTest : ComposeTest() {
             listOf("ana@orbit.app", "ben@orbit.app"),
             runBlocking { spaces.observeMembers("space-1").first().map { it.userId } },
         )
+    }
+
+    @Test
+    fun goesBackOnceTheMemberIsRemoved() = runComposeUiTest {
+        showMemberAs("ana@orbit.app", "cy@orbit.app")
+
+        onNodeWithText("Remove Cy").performScrollTo().performClick()
+        onNodeWithText("Remove").performClick()
+        waitForIdle()
+
+        assertEquals(1, wentBack)
+    }
+
+    @Test
+    fun staysWhenTheRemovalFails() = runComposeUiTest {
+        val offline = object : SpaceRepository by spaces {
+            override suspend fun removeMember(spaceId: String, userId: String, displayName: String) =
+                error("Could not reach the server")
+        }
+        showMemberAs("ana@orbit.app", "cy@orbit.app", offline)
+
+        onNodeWithText("Remove Cy").performScrollTo().performClick()
+        onNodeWithText("Remove").performClick()
+        waitForIdle()
+
+        assertEquals(0, wentBack)
+    }
+
+    @Test
+    fun saysNotFoundAndStaysWhenSomeoneElseRemovesTheMember() = runComposeUiTest {
+        showMemberAs("ana@orbit.app", "cy@orbit.app")
+
+        runBlocking { spaces.removeMember("space-1", "cy@orbit.app", "Cy") }
+        waitForIdle()
+
+        onNodeWithText("Member not found").assertIsDisplayed()
+        assertEquals(0, wentBack)
     }
 
     @Test

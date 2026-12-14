@@ -96,7 +96,7 @@ class InviteViewModel(
         form.update { it.copy(open = true, failure = null) }
         viewModelScope.launch {
             val loaded = uiState.first { !it.loading }
-            if (loaded.open && loaded.invitation == null) createInvitation()
+            if (form.value.open && loaded.invitation == null) createInvitation()
         }
     }
 

@@ -18,7 +18,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.members_members
 import orbit.shared.generated.resources.role_admin
 import orbit.shared.generated.resources.role_member
 import orbit.shared.generated.resources.role_owner
@@ -113,12 +112,11 @@ class SpaceMembersViewModelTest {
 
         val state = SpaceMembersViewModel("space-1", repository, auth).uiState.first { it.members.isNotEmpty() }
 
-        assertEquals(listOf(Res.string.role_owner, Res.string.members_members), state.byRole.map { it.title })
         assertEquals(
-            listOf("zoe@orbit.app", "bo@orbit.app", "cy@orbit.app"),
-            state.byRole.last().members.map { it.id },
+            listOf("ana@orbit.app", "zoe@orbit.app", "bo@orbit.app", "cy@orbit.app"),
+            state.sortedByRole.map { it.id },
         )
-        // Their place in the space keeps their colour, whichever section lists them.
+        // Their place in the space keeps their colour, wherever the list puts them.
         assertEquals(
             mapOf("cy@orbit.app" to 0, "ana@orbit.app" to 1, "bo@orbit.app" to 2, "zoe@orbit.app" to 3),
             state.members.associate { it.id to it.index },
@@ -279,7 +277,7 @@ class SpaceMembersViewModelTest {
         viewModel.askTransfer("ben@orbit.app")
         viewModel.acknowledgeTransfer(true)
 
-        viewModel.cancelTransfer()
+        viewModel.dismiss()
 
         val state = viewModel.uiState.value
         assertNull(state.transferTo)
@@ -323,6 +321,51 @@ class SpaceMembersViewModelTest {
     }
 
     @Test
+    fun saysWhichMemberWasJustRemovedUntilTheScreenHasHandledIt() = runTest {
+        val spaces = InMemorySpaceRepository(auth)
+        auth.register("ana@orbit.app", "secret", displayName = "Ana")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+        val viewModel = membersViewModel(spaces)
+        assertNull(viewModel.uiState.value.removedMemberId)
+
+        viewModel.askRemove("cy@orbit.app")
+        viewModel.removeMember()
+        assertEquals("cy@orbit.app", viewModel.uiState.value.removedMemberId)
+
+        viewModel.onRemovalHandled()
+        assertNull(viewModel.uiState.value.removedMemberId)
+    }
+
+    @Test
+    fun aFailedRemovalAndARoleChangeAreNotARemoval() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val failing = membersViewModel(team(writeFailure = IllegalStateException("Could not reach the server")))
+        failing.askRemove("cy@orbit.app")
+        failing.removeMember()
+        assertNull(failing.uiState.value.removedMemberId)
+
+        val working = membersViewModel(team())
+        working.openRoles("cy@orbit.app")
+        working.changeRole("cy@orbit.app", Role.ADMIN)
+        assertNull(working.uiState.value.removedMemberId)
+    }
+
+    @Test
+    fun aMemberRemovedByAnotherDeviceIsNotAJustMadeRemoval() = runTest {
+        val spaces = InMemorySpaceRepository(auth)
+        auth.register("ana@orbit.app", "secret", displayName = "Ana")
+        val id = spaces.createSpace("Flat 4B", accent = 0)
+        spaces.addMember(id, Member("cy@orbit.app", "Cy", photoUrl = null, role = Role.MEMBER))
+        val viewModel = membersViewModel(spaces)
+
+        spaces.removeMember(id, "cy@orbit.app", "Cy")
+
+        assertEquals(listOf("ana@orbit.app"), viewModel.uiState.value.members.map { it.id })
+        assertNull(viewModel.uiState.value.removedMemberId)
+    }
+
+    @Test
     fun keepsTheDialogOpenAndSaysSoWhenRemovingFails() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         val viewModel = membersViewModel(team(writeFailure = IllegalStateException("Could not reach the server")))
@@ -363,7 +406,7 @@ class SpaceMembersViewModelTest {
         val viewModel = membersViewModel(team(writeFailure = IllegalStateException("Must not be called")))
 
         viewModel.askRemove("cy@orbit.app")
-        viewModel.cancelRemove()
+        viewModel.dismiss()
 
         assertNull(viewModel.uiState.value.removing)
         assertEquals(3, viewModel.uiState.value.members.size)

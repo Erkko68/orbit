@@ -13,10 +13,9 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.domain.model.Role
-import com.orbit.app.feature.item.label
-import com.orbit.app.feature.member.SpaceMember
 import com.orbit.app.feature.member.SpaceMembersUiState
 import com.orbit.app.feature.member.SpaceMembersViewModel
+import com.orbit.app.feature.member.label
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.close
 import orbit.shared.generated.resources.member_role
@@ -26,15 +25,16 @@ import orbit.shared.generated.resources.or
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Picks [member]'s role, for the owner: member or admin, a tap saving it. Under a divider an admin can be made the
- * owner, which the handover dialog asks about first.
+ * Picks the role of the member the state names, for the owner: member or admin, a tap saving it. Under a divider an
+ * admin can be made the owner, which the handover dialog asks about first.
  */
 @Composable
-internal fun RoleSheet(member: SpaceMember, state: SpaceMembersUiState, viewModel: SpaceMembersViewModel) {
+internal fun RoleSheet(state: SpaceMembersUiState, viewModel: SpaceMembersViewModel) {
+    val member = state.pickingRole ?: return
     OrbitSheet(
         title = stringResource(Res.string.member_role),
         closeDescription = stringResource(Res.string.close),
-        onDismiss = viewModel::dismissRoles,
+        onDismiss = viewModel::dismiss,
     ) {
         OrbitGroup(listOf(Role.MEMBER, Role.ADMIN), key = { it }, modifier = Modifier.fillMaxWidth()) { role ->
             val name = stringResource(role.label)

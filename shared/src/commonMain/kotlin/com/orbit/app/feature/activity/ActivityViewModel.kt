@@ -155,7 +155,6 @@ class ActivityViewModel(
         return ActivityEntry(
             id = id,
             action = action,
-            target = target,
             title = title,
             actor = names[actorId],
             byYou = actorId == userId,

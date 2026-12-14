@@ -14,6 +14,7 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ class NewSpaceViewModel(
         NewSpaceUiState(currency = deviceCurrency(), joinCode = pendingInvitation.code.value.orEmpty()),
     )
 
-    val uiState: StateFlow<NewSpaceUiState> = form
+    val uiState: StateFlow<NewSpaceUiState> = form.asStateFlow()
 
     init {
         pendingInvitation.consume()

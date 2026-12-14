@@ -2,6 +2,7 @@ package com.orbit.app.feature.member.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,15 +100,13 @@ fun MemberScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (state.roleFailed(member.id) && state.pickingRole == null && state.transferTo == null &&
-                    state.removing == null
-                ) {
+                if (state.roleFailedOnScreen(member.id)) {
                     OrbitErrorText(stringResource(Res.string.member_role_failed))
                 }
                 MemberActivity(spaceId, userId, onOpenItem)
                 OrbitSectionHeader(stringResource(Res.string.fairness_period), Modifier.fillMaxWidth())
                 FairnessStatus(fairness, fairnessViewModel::retry)
-                fairness.share(userId)?.takeIf { fairness.hasPoints }?.let { MemberEffort(it) }
+                fairness.share(userId)?.let { MemberEffort(it) }
             }
 
             state.loading -> OrbitLoadingState(stringResource(Res.string.member_loading), Modifier.fillMaxWidth())
@@ -126,9 +125,16 @@ fun MemberScreen(
             )
         }
     }
-    state.pickingRole?.let { RoleSheet(it, state, viewModel) }
-    state.removing?.let { RemoveMemberDialog(it, state.spaceName, state, viewModel) }
-    state.transferTo?.let { TransferDialog(it, state.spaceName, state, viewModel) }
+    RoleSheet(state, viewModel)
+    RemoveMemberDialog(state, viewModel)
+    TransferDialog(state, viewModel)
+    // A removal the user just made: their screen has nothing left to show. Someone else's shows "not found".
+    state.removedMemberId?.let {
+        LaunchedEffect(it) {
+            onBack()
+            viewModel.onRemovalHandled()
+        }
+    }
 }
 
 /** Shows who it is, in their colour: nothing in it is edited. */

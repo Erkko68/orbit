@@ -14,7 +14,6 @@ import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
-import com.orbit.app.feature.item.label
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,10 +74,12 @@ class SpaceMembersViewModel(
             changing = change.memberId,
             busy = change.busy,
             failed = change.failed,
-            pickingRole = shown.firstOrNull { it.id == change.memberId && it.canChangeRole }?.takeIf { change.picking },
-            removing = shown.firstOrNull { it.id == change.memberId && it.canRemove }?.takeIf { change.confirmingRemoval },
-            transferTo = shown.firstOrNull { it.id == change.memberId && it.canTakeOwnership }?.takeIf { change.confirmingTransfer },
+            pickingRole = shown.firstOrNull { it.id == change.memberId && it.canChangeRole }?.takeIf { change.step == Step.ROLE },
+            removing = shown.firstOrNull { it.id == change.memberId && it.canRemove }?.takeIf { change.step == Step.REMOVE },
+            transferTo = shown.firstOrNull { it.id == change.memberId && it.canTakeOwnership }
+                ?.takeIf { change.step == Step.TRANSFER },
             transferAcknowledged = change.acknowledged,
+            removedMemberId = change.removed,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceMembersUiState(loading = true))
 
@@ -87,12 +88,16 @@ class SpaceMembersViewModel(
     }
 
     /** Opens the sheet that picks the role of [memberId], when the user may change it. */
-    fun openRoles(memberId: String) {
-        if (change.value.busy || uiState.value.members.none { it.id == memberId && it.canChangeRole }) return
-        change.value = RoleChange(memberId, picking = true)
-    }
+    fun openRoles(memberId: String) = ask(memberId, Step.ROLE) { it.canChangeRole }
 
-    fun dismissRoles() {
+    /** Asks before taking [memberId] out of the space, when the user may: the question names them. */
+    fun askRemove(memberId: String) = ask(memberId, Step.REMOVE) { it.canRemove }
+
+    /** Asks before handing the space to [memberId], an admin: the user cannot take it back. */
+    fun askTransfer(memberId: String) = ask(memberId, Step.TRANSFER) { it.canTakeOwnership }
+
+    /** Closes the open sheet or dialog, unless its write is still running. */
+    fun dismiss() {
         if (!change.value.busy) change.value = RoleChange()
     }
 
@@ -101,20 +106,10 @@ class SpaceMembersViewModel(
         val member = uiState.value.members.firstOrNull { it.id == memberId && it.canChangeRole } ?: return
         if (role == Role.OWNER) return
         if (role == member.currentRole) {
-            dismissRoles()
+            dismiss()
             return
         }
         submit(memberId, "Changing the role of $memberId") { spaces.changeRole(spaceId, memberId, role) }
-    }
-
-    /** Asks before taking [memberId] out of the space, when the user may: the question names them. */
-    fun askRemove(memberId: String) {
-        if (change.value.busy || uiState.value.members.none { it.id == memberId && it.canRemove }) return
-        change.value = RoleChange(memberId, confirmingRemoval = true)
-    }
-
-    fun cancelRemove() {
-        if (!change.value.busy) change.value = RoleChange()
     }
 
     /** Takes the member the dialog asked about out of the space. The dialog stays open if it fails. */
@@ -125,17 +120,10 @@ class SpaceMembersViewModel(
         }
     }
 
-    /** Asks before handing the space to [memberId], an admin: the user cannot take it back. */
-    fun askTransfer(memberId: String) {
-        if (change.value.busy || uiState.value.members.none { it.id == memberId && it.canTakeOwnership }) return
-        change.value = RoleChange(memberId, confirmingTransfer = true)
-    }
+    /** The screen of the member just removed has gone back. */
+    fun onRemovalHandled() = change.update { it.copy(removed = null) }
 
     fun acknowledgeTransfer(acknowledged: Boolean) = change.update { it.copy(acknowledged = acknowledged, failed = false) }
-
-    fun cancelTransfer() {
-        if (!change.value.busy) change.value = RoleChange()
-    }
 
     /** Once acknowledged, makes the member in the dialog the owner and the user an admin. */
     fun transferOwnership() {
@@ -144,23 +132,35 @@ class SpaceMembersViewModel(
         submit(member.id, "Handing space $spaceId to ${member.id}") { spaces.transferOwnership(spaceId, member.id) }
     }
 
+    private fun ask(memberId: String, step: Step, allowed: (SpaceMember) -> Boolean) {
+        if (change.value.busy || uiState.value.members.none { it.id == memberId && allowed(it) }) return
+        change.value = RoleChange(memberId, step)
+    }
+
     private fun submit(memberId: String, what: String, write: suspend () -> Unit) {
         if (change.value.busy) return
+        val removing = change.value.step == Step.REMOVE
         change.update { it.copy(memberId = memberId, busy = true, failed = false) }
         viewModelScope.launch {
             val result = attempt(what) { write() }
-            change.value = if (result.isSuccess) RoleChange() else change.value.copy(busy = false, failed = true)
+            change.value = if (result.isSuccess) {
+                RoleChange(removed = memberId.takeIf { removing })
+            } else {
+                change.value.copy(busy = false, failed = true)
+            }
         }
     }
 
+    /** What the user is deciding about a member: their role, taking them out, or handing the space over. */
+    private enum class Step { ROLE, REMOVE, TRANSFER }
+
     private data class RoleChange(
         val memberId: String? = null,
+        val step: Step? = null,
         val busy: Boolean = false,
         val failed: Boolean = false,
-        val picking: Boolean = false,
-        val confirmingRemoval: Boolean = false,
-        val confirmingTransfer: Boolean = false,
         val acknowledged: Boolean = false,
+        val removed: String? = null,
     )
 }
 

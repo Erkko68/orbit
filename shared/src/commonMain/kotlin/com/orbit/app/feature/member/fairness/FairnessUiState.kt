@@ -10,7 +10,8 @@ data class FairnessUiState(
 ) {
     val loadFailed: Boolean get() = historyFailed || membersFailed
     val hasPoints: Boolean get() = shares.any { it.totalPoints > 0 }
-    fun share(memberId: String): EffortShare? = shares.firstOrNull { it.memberId == memberId }
+    /** The share of [memberId], once anyone has points: without any there is nothing to compare. */
+    fun share(memberId: String): EffortShare? = shares.firstOrNull { it.memberId == memberId }?.takeIf { hasPoints }
 }
 
 /** Display-only rounding; exact point totals remain available to the calculation and future callers. */

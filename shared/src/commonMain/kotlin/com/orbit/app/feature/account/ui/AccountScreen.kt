@@ -10,6 +10,8 @@ import orbit.shared.generated.resources.account_export
 import orbit.shared.generated.resources.account_export_body
 import orbit.shared.generated.resources.ic_download
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.app.core.designsystem.component.OrbitAction
+import com.orbit.app.core.designsystem.component.OrbitActionGroup
 import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
@@ -51,20 +53,8 @@ import orbit.shared.generated.resources.ic_link
 import orbit.shared.generated.resources.ic_lock
 import orbit.shared.generated.resources.ic_logout
 import orbit.shared.generated.resources.ic_sparkle
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
-
-/** One thing the user can do with their account. */
-private class AccountAction(
-    val title: String,
-    val supporting: String,
-    val icon: DrawableResource,
-    val shape: OrbitShape,
-    val onClick: () -> Unit,
-    val danger: Boolean = false,
-    val wrapText: Boolean = false,
-)
 
 /**
  * The signed-in user's account: a colour block with who they are, then what they can do, as connected groups. Each row
@@ -98,66 +88,68 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
     ) {
         // An account that only signs in with Google sets a password instead of changing one, and one without
         // Google can connect it: both ways in reach the same account (#293).
-        AccountGroup(
-            *listOfNotNull(
-                AccountAction(
+        OrbitActionGroup(
+            listOfNotNull(
+                OrbitAction(
                     title = stringResource(Res.string.account_edit_name),
                     supporting = stringResource(Res.string.account_edit_name_body),
                     icon = Res.drawable.ic_edit,
                     shape = OrbitShape.Cookie,
                     onClick = viewModel::openEditName,
                 ),
-                if (state.hasPassword) {
-                    AccountAction(
-                        title = stringResource(Res.string.account_change_password),
-                        supporting = stringResource(Res.string.account_change_password_body),
-                        icon = Res.drawable.ic_lock,
-                        shape = OrbitShape.Clover,
-                        onClick = viewModel::openChangePassword,
-                    )
-                } else {
-                    AccountAction(
-                        title = stringResource(Res.string.account_set_password),
-                        supporting = stringResource(Res.string.account_set_password_body),
-                        icon = Res.drawable.ic_lock,
-                        shape = OrbitShape.Clover,
-                        onClick = viewModel::openChangePassword,
-                    )
-                },
-                AccountAction(
+                OrbitAction(
+                    title = stringResource(
+                        if (state.hasPassword) Res.string.account_change_password else Res.string.account_set_password,
+                    ),
+                    supporting = stringResource(
+                        if (state.hasPassword) {
+                            Res.string.account_change_password_body
+                        } else {
+                            Res.string.account_set_password_body
+                        },
+                    ),
+                    icon = Res.drawable.ic_lock,
+                    shape = OrbitShape.Clover,
+                    onClick = viewModel::openChangePassword,
+                ),
+                OrbitAction(
                     title = stringResource(Res.string.account_connect_google),
                     supporting = stringResource(Res.string.account_connect_google_body),
                     icon = Res.drawable.ic_link,
                     shape = OrbitShape.Flower,
                     onClick = viewModel::openConnectGoogle,
                 ).takeIf { !state.signsInWithGoogle },
-            ).toTypedArray(),
+            ),
+            Modifier.fillMaxWidth(),
         )
         AssistantGroup(state, viewModel)
-        AccountGroup(
-            AccountAction(
-                title = stringResource(Res.string.account_export),
-                supporting = stringResource(Res.string.account_export_body),
-                icon = Res.drawable.ic_download,
-                shape = OrbitShape.Cookie,
-                onClick = viewModel::openExport,
-                wrapText = true,
+        OrbitActionGroup(
+            listOf(
+                OrbitAction(
+                    title = stringResource(Res.string.account_export),
+                    supporting = stringResource(Res.string.account_export_body),
+                    icon = Res.drawable.ic_download,
+                    shape = OrbitShape.Cookie,
+                    onClick = viewModel::openExport,
+                    wrapText = true,
+                ),
+                OrbitAction(
+                    title = stringResource(Res.string.account_sign_out),
+                    supporting = stringResource(Res.string.account_sign_out_body),
+                    icon = Res.drawable.ic_logout,
+                    shape = OrbitShape.Sunny,
+                    onClick = viewModel::openSignOut,
+                ),
+                OrbitAction(
+                    title = stringResource(Res.string.account_delete),
+                    supporting = stringResource(Res.string.account_delete_body),
+                    icon = Res.drawable.ic_delete,
+                    shape = OrbitShape.Burst,
+                    onClick = viewModel::openDeleteAccount,
+                    danger = true,
+                ),
             ),
-            AccountAction(
-                title = stringResource(Res.string.account_sign_out),
-                supporting = stringResource(Res.string.account_sign_out_body),
-                icon = Res.drawable.ic_logout,
-                shape = OrbitShape.Sunny,
-                onClick = viewModel::openSignOut,
-            ),
-            AccountAction(
-                title = stringResource(Res.string.account_delete),
-                supporting = stringResource(Res.string.account_delete_body),
-                icon = Res.drawable.ic_delete,
-                shape = OrbitShape.Burst,
-                onClick = viewModel::openDeleteAccount,
-                danger = true,
-            ),
+            Modifier.fillMaxWidth(),
         )
     }
     when (state.dialog) {
@@ -204,20 +196,4 @@ private fun AssistantGroup(state: AccountUiState, viewModel: AccountViewModel) {
         }
     }
     state.assistantError?.let { OrbitErrorText(stringResource(it)) }
-}
-
-@Composable
-private fun AccountGroup(vararg actions: AccountAction) {
-    OrbitGroup(actions.toList(), key = { it.title }, modifier = Modifier.fillMaxWidth()) { action ->
-        OrbitActionRow(
-            title = action.title,
-            supporting = action.supporting,
-            icon = action.icon,
-            shape = action.shape,
-            danger = action.danger,
-            wrapText = action.wrapText,
-            onClick = action.onClick,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }

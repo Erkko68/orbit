@@ -46,10 +46,9 @@ class SpaceCardViewModel(
             name = space.name,
             accent = space.accent,
             memberCount = space.memberIds.size,
-            // A member's photo is copied when they join, so the user's own is taken from their account, which is current.
-            faces = members.map { member ->
-                val photoUrl = if (member.userId == user?.id) user.photoUrl ?: member.photoUrl else member.photoUrl
-                SpaceCardFace(member.userId, member.displayName, initialsOf(member.displayName), photoUrl, isYou = member.userId == user?.id)
+            // The user's own face is not on the card: it tells the space apart by who else is in it.
+            faces = members.filter { it.userId != user?.id }.map { member ->
+                SpaceCardFace(member.userId, member.displayName, initialsOf(member.displayName), member.photoUrl)
             },
             dueToday = loaded?.count { item -> user != null && item.isDueFor(user.id, today) },
             openCount = loaded?.count { it.status is ItemStatus.Open },
