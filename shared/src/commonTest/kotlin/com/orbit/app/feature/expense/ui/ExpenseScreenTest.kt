@@ -21,6 +21,7 @@ import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.Role
@@ -276,6 +277,31 @@ class ExpenseScreenTest : ComposeTest() {
         onNodeWithContentDescription("marc").performScrollTo().performClick()
         onAllNodesWithText(formatMoney(500, "EUR")).onFirst().performScrollTo().assertIsDisplayed()
         onNodeWithText(formatMoney(0, "EUR")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aMemberWithoutExpensesReadsTheEntryWithNothingToChange() = runComposeUiTest {
+        val auth = InMemoryAuthRepository()
+        val spaces = FakeSpaceRepository.withMembers(
+            "ana" to Role.OWNER, "bea" to Role.MEMBER, permissions = Permissions(expenses = false),
+        )
+        val ledger = InMemoryExpenseRepository(auth)
+        val id = runBlocking {
+            auth.register("bea", "secret", "Bea")
+            ledger.add("space-1", NewExpense("Dinner", "ana", mapOf("ana" to 500L, "bea" to 500L), LocalDate(2026, 11, 1)))
+        }
+        val vm = ExpenseViewModel("space-1", id, "", "", ledger, spaces, auth, InMemoryItemRepository(auth), FakeReceiptTextRecognizer())
+        setContent { OrbitTheme { ExpenseScreen("space-1", id, {}, viewModel = vm) } }
+
+        onNodeWithText("Dinner").assertIsDisplayed()
+        onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        onNodeWithText("Save").assertDoesNotExist()
+        onNodeWithContentDescription("Amount").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Paid by").performScrollTo().assertIsDisplayed()
+        for (row in listOf("Paid by", "Date", "Split")) onNode(hasText(row) and hasClickAction()).assertDoesNotExist()
+        onNodeWithContentDescription("bea").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(setOf("ana", "bea"), vm.uiState.value.selected)
     }
 
     @Test

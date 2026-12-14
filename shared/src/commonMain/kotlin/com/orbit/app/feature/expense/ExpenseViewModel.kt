@@ -110,7 +110,6 @@ class ExpenseViewModel(
         val currency = space?.currency ?: DEFAULT_CURRENCY
         val decimals = currencyDecimals(currency)
         ExpenseUiState(
-            loading = false,
             missing = space == null || member == null || (expenseId.isNotEmpty() && original == null) ||
                     (itemId.isNotEmpty() && item == null) ||
                     (sourceItemId.isNotEmpty() && item?.modules?.checklist == null),
@@ -131,7 +130,6 @@ class ExpenseViewModel(
             locale = locale,
             original = original,
             saved = saved,
-            planning = planning,
             sourceItemId = original?.itemId ?: sourceItemId.takeIf { it.isNotEmpty() },
             sourceItemTitle = spaceItems.firstOrNull { it.id == (original?.itemId ?: sourceItemId) }?.title,
             member = member,
@@ -170,9 +168,15 @@ class ExpenseViewModel(
         }
     }
 
+    /** A change to what the form holds, only by who can write it (ADR 0022). */
     private fun edit(change: (ExpenseUiState) -> ExpenseUiState) {
+        if (uiState.value.canWrite) update(change)
+    }
+
+    /** A change to the form that is not an edit: asking to delete is open to whoever may delete. */
+    private fun update(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value
-        if (!current.submitting && !current.loading && !current.loadFailed && !current.closed && current.bought == null) {
+        if (current.idle && current.bought == null) {
             form.value = change(current.copy(conversionFailed = false, scanFailure = null)).copy(failed = false)
         }
     }
@@ -185,17 +189,17 @@ class ExpenseViewModel(
     }
 
     fun openPayerPicker() = edit { it.copy(pickingPayer = true) }
-    fun dismissPayerPicker() = edit { it.copy(pickingPayer = false) }
+    fun dismissPayerPicker() = update { it.copy(pickingPayer = false) }
     fun selectPayer(id: String) = edit { it.copy(paidBy = id, pickingPayer = false) }
     fun openSplitPicker() = edit { it.copy(pickingSplit = true) }
-    fun dismissSplitPicker() = edit { it.copy(pickingSplit = false) }
+    fun dismissSplitPicker() = update { it.copy(pickingSplit = false) }
     fun openDatePicker() = edit { it.copy(pickingDate = true) }
-    fun dismissDatePicker() = edit { it.copy(pickingDate = false) }
+    fun dismissDatePicker() = update { it.copy(pickingDate = false) }
 
     fun pickDate(day: LocalDate) = edit { it.copy(date = day, pickingDate = false) }
 
     fun scanReceipt() = edit { if (it.canScan) it.copy(choosingReceipt = true, scanFailure = null) else it }
-    fun dismissScan() = edit { it.copy(choosingReceipt = false) }
+    fun dismissScan() = update { it.copy(choosingReceipt = false) }
 
     /**
      * The camera or the gallery answered. A photo is read on the phone (ADR 0024), and what is found only fills in the
@@ -268,7 +272,7 @@ class ExpenseViewModel(
         state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.selected }))
     }
 
-    fun dismissReceiptLine() = edit { it.copy(lineDraft = null) }
+    fun dismissReceiptLine() = update { it.copy(lineDraft = null) }
 
     /** The sheet's line replaces the one it opened, keeping whether it is a discount, or joins the end. */
     fun saveReceiptLine() = edit { state ->
@@ -354,10 +358,10 @@ class ExpenseViewModel(
     }
 
     fun requestDelete() {
-        if (uiState.value.canDelete) edit { it.copy(deleteOpen = true) }
+        if (uiState.value.canDelete) update { it.copy(deleteOpen = true) }
     }
 
-    fun dismissDelete() = edit { it.copy(deleteOpen = false) }
+    fun dismissDelete() = update { it.copy(deleteOpen = false) }
     fun retry() {
         if (uiState.value.loadFailed) retries.trySend(Unit)
     }
