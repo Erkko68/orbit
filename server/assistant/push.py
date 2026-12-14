@@ -90,7 +90,7 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
     if (
         not isinstance(assigned, list)
         or len(assigned) > MAX_ASSIGNEES
-        or any(not isinstance(uid, str) or not uid or len(uid) > MAX_ID_LENGTH for uid in assigned)
+        or not all(_is_uid(uid) for uid in assigned)
         or not isinstance(data.get("turn", False), bool)
         or (assigned and change_id is None)
     ):
@@ -99,14 +99,22 @@ def assignment_data(data: dict, actor: str) -> dict[str, str]:
     if recipients:
         result["assignedIds"] = json.dumps(recipients, separators=(",", ":"))
         result["turn"] = "true" if data.get("turn", False) else "false"
-    declined_to = data.get("declinedTo")
-    if declined_to is not None:
-        # Whoever assigned the item, told that its assignee declined it (ADR 0026). Never the actor themselves.
-        if not isinstance(declined_to, str) or not declined_to or len(declined_to) > MAX_ID_LENGTH or change_id is None:
-            raise AssistantError("INVALID_ARGUMENT", "Expected declinedTo as a uid, with a changeId.")
-        if declined_to != actor:
-            result["declinedTo"] = declined_to
+    declined_to = _declined_to(data, change_id)
+    if declined_to is not None and declined_to != actor:
+        result["declinedTo"] = declined_to
     return result
+
+
+def _declined_to(data: dict, change_id: str | None) -> str | None:
+    """Whoever assigned the item, told that its assignee declined it (ADR 0026)."""
+    declined_to = data.get("declinedTo")
+    if declined_to is not None and (not _is_uid(declined_to) or change_id is None):
+        raise AssistantError("INVALID_ARGUMENT", "Expected declinedTo as a uid, with a changeId.")
+    return declined_to
+
+
+def _is_uid(value: object) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= MAX_ID_LENGTH
 
 
 def members(project: str, space: str, id_token: str, get: Get) -> set[str]:

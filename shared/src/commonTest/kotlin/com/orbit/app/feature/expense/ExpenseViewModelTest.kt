@@ -437,6 +437,38 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun aMemberWithoutExpensesReadsAnEntryChangesNothingAndStillDeletesWhatTheyMay() = runTest {
+        val strict = FakeSpaceRepository.withMembers(
+            "ana" to Role.OWNER, "bea" to Role.MEMBER, permissions = Permissions(expenses = false),
+        )
+        val vm = open(stored("bea"), strict)
+        val before = vm.uiState.first { !it.loading }
+        assertFalse(before.canWrite)
+        assertFalse(before.showsLines)
+
+        vm.onTitleChange("Changed")
+        vm.onAmountChange(moneyInput(5000, locale))
+        vm.pickDate(LocalDate(2026, 11, 4))
+        vm.openPayerPicker()
+        vm.openSplitPicker()
+        vm.openDatePicker()
+        vm.selectSplit(ExpenseSplit.EQUAL)
+        vm.toggleMember("bea")
+        vm.addReceiptLine()
+        assertEquals(before, vm.uiState.value)
+
+        assertTrue(before.canDelete)
+        vm.requestDelete()
+        assertTrue(vm.uiState.value.deleteOpen)
+        vm.dismissDelete()
+        assertFalse(vm.uiState.value.deleteOpen)
+        vm.requestDelete()
+        vm.delete()
+        assertTrue(ledger.observeExpenses("space-1").first().isEmpty())
+        assertTrue(vm.uiState.value.closed)
+    }
+
+    @Test
     fun moneyFieldsTakeOnlyDigitsAndSeparatorsAndWeightsOnlyDigits() = runTest {
         signIn()
         val vm = open()

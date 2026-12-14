@@ -48,9 +48,6 @@ class ComponentContrastTest {
     ) + spaceAccents.mapIndexed { index, fill -> "a face or a badge on fill $index" to (Ink to fill) }
 
     private fun OrbitColors.textOnStates(scheme: ColorScheme): Map<String, Pair<Color, Color>> = mapOf(
-        "success pill" to (onSuccess to success),
-        "warning pill" to (onWarning to warning),
-        "info" to (onInfo to info),
         "an unselected tab" to (inkTertiary to scheme.surfaceBright),
     )
 

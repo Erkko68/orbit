@@ -5,14 +5,14 @@ import com.orbit.app.domain.model.Item
 
 /** Person and kind combine; they only select rows and never change an item. */
 data class ItemFilters(
-    val member: ItemMemberFilter = ItemMemberFilter.All,
+    val member: MemberFilter = MemberFilter.All,
     val kind: ItemKindFilter = ItemKindFilter.ALL,
 ) {
     fun matches(item: Item, userId: String?): Boolean {
         val personMatches = when (val person = member) {
-            ItemMemberFilter.All -> true
-            ItemMemberFilter.Mine -> userId != null && item.modules.isAssignedTo(userId)
-            is ItemMemberFilter.Member -> item.modules.isAssignedTo(person.id)
+            MemberFilter.All -> true
+            MemberFilter.Mine -> userId != null && item.modules.isAssignedTo(userId)
+            is MemberFilter.Member -> item.modules.isAssignedTo(person.id)
         }
         val kindMatches = when (kind) {
             ItemKindFilter.ALL -> true
@@ -24,10 +24,11 @@ data class ItemFilters(
     }
 }
 
-sealed interface ItemMemberFilter {
-    data object All : ItemMemberFilter
-    data object Mine : ItemMemberFilter
-    data class Member(val id: String) : ItemMemberFilter
+/** Whose things a list shows: everyone's, the user's, or one member's. Items and expenses filter by it alike. */
+sealed interface MemberFilter {
+    data object All : MemberFilter
+    data object Mine : MemberFilter
+    data class Member(val id: String) : MemberFilter
 }
 
 enum class ItemKindFilter { ALL, LISTS, CHORES, BILLS }

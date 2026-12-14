@@ -5,11 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.Load
 import com.orbit.app.core.asLoad
 import com.orbit.app.core.attempt
-import com.orbit.app.core.orOnFailure
+import com.orbit.app.core.decorating
 import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.model.Activity
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.ActivityRepository
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -63,9 +63,8 @@ class ActivityViewModel(
     private class Roster(val names: Map<String, String>, val members: List<Member>, val permissions: Permissions)
 
     private val roster: Flow<Roster> = combine(
-        spaces.observeMembers(spaceId).orOnFailure("Loading the members of $spaceId", emptyList())
-            .onStart { emit(emptyList()) },
-        spaces.observeSpaces().orOnFailure("Loading the spaces", emptyList()).onStart { emit(emptyList()) },
+        spaces.observeMembers(spaceId).decorating("Loading the members of $spaceId", emptyList()),
+        spaces.observeSpaces().decorating("Loading the spaces", emptyList()),
     ) { members, all ->
         val space = all.firstOrNull { it.id == spaceId }
         Roster(
@@ -85,7 +84,7 @@ class ActivityViewModel(
         val today = Clock.System.todayIn(zone)
         val now = Clock.System.now()
         val history = load.valueOrNull.orEmpty().sortedByDescending { it.at }
-        val role = roster.members.firstOrNull { it.userId == user?.id }?.role
+        val role = roster.members.roleOf(user?.id)
         fun undo(entry: Activity) = undoOf(entry, history, now, user?.id, role, roster.permissions)
         // One row per confirmation offers to undo all of it: its newest entry.
         val plans = history.filter { it.planId != null }.distinctBy { it.planId }
@@ -156,7 +155,6 @@ class ActivityViewModel(
         return ActivityEntry(
             id = id,
             action = action,
-            target = target,
             title = title,
             actor = names[actorId],
             byYou = actorId == userId,

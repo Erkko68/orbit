@@ -4,18 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.PlanDraft
 import com.orbit.app.core.attempt
-import com.orbit.app.domain.model.AssistantError
-import com.orbit.app.domain.model.AssistantException
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.repository.AssistantRepository
+import com.orbit.app.feature.assistant.asAssistantFailure
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * Quick add in [spaceId] (#93): one line the assistant turns into items. They go into the [plan] under review, as the
@@ -55,11 +52,8 @@ class QuickAddViewModel(
                     }
                 },
                 onFailure = { failure ->
-                    val refusal = failure as? AssistantException
-                    val resetsOn = refusal?.resetsAt?.toLocalDateTime(TimeZone.currentSystemDefault())?.date
-                    state.update {
-                        it.copy(sending = false, error = refusal?.error ?: AssistantError.UNKNOWN, quotaResetsOn = resetsOn)
-                    }
+                    val (error, resetsOn) = failure.asAssistantFailure()
+                    state.update { it.copy(sending = false, error = error, quotaResetsOn = resetsOn) }
                 },
             )
         }

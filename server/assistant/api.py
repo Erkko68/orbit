@@ -36,6 +36,9 @@ SECURITY_HEADERS = {
 }
 
 
+# How the Authorization header carries the caller's ID token.
+BEARER = "Bearer "
+
 # What asks the model: switched off by the kill switch, and counted against the caller's quota.
 ASSISTANT = {
     ("POST", "/interview"): next_step,
@@ -51,10 +54,10 @@ def assistant_enabled(env: Mapping[str, str]) -> bool:
 
 def caller(authorization: str, verify_token: auth.VerifyToken) -> str | None:
     """The signed-in caller's uid from the Authorization header, or None without a valid ID token."""
-    if not authorization.startswith("Bearer "):
+    if not authorization.startswith(BEARER):
         return None
     try:
-        return verify_token(authorization.removeprefix("Bearer "))
+        return verify_token(authorization.removeprefix(BEARER))
     except Exception:
         logging.info("Rejected a call with an invalid ID token")
         return None
@@ -93,7 +96,7 @@ def respond(
             uid = caller(authorization, verify_token)
             if uid is None:
                 raise AssistantError("UNAUTHENTICATED", "Sign in to push a change.")
-            notify(uid, authorization.removeprefix("Bearer "), call_data(body))
+            notify(uid, authorization.removeprefix(BEARER), call_data(body))
             return 200, {"result": {}}
         except AssistantError as e:
             return error(e)

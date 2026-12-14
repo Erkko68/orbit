@@ -6,6 +6,7 @@ import com.orbit.app.core.attempt
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.DEFAULT_CURRENCY
 import com.orbit.app.domain.model.Permissions
+import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +35,7 @@ class SpaceSettingsViewModel(
     ) { all, members, user, form ->
         val space = all.firstOrNull { it.id == spaceId }
         form.copy(
-            role = members.firstOrNull { it.userId == user?.id }?.role,
+            role = members.roleOf(user?.id),
             spaceName = space?.name.orEmpty(),
             currency = space?.currency ?: DEFAULT_CURRENCY,
             permissions = space?.permissions ?: Permissions(),

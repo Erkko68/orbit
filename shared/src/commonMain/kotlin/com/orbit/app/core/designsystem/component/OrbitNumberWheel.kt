@@ -1,6 +1,5 @@
 package com.orbit.app.core.designsystem.component
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -10,5 +9,5 @@ import androidx.compose.ui.Modifier
  */
 @Composable
 fun OrbitNumberWheel(value: Int, onValueChange: (Int) -> Unit, description: String, modifier: Modifier = Modifier) {
-    Box(modifier) { Wheel(value, description, onValueChange, showLabel = false) }
+    Wheel(value, description, onValueChange, modifier, showLabel = false)
 }

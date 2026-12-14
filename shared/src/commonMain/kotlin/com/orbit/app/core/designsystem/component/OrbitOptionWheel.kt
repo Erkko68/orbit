@@ -1,6 +1,5 @@
 package com.orbit.app.core.designsystem.component
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,15 +13,14 @@ private val OptionWheelWidth = 120.dp
  */
 @Composable
 fun OrbitOptionWheel(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier) {
-        Wheel(
-            value = selected,
-            label = "",
-            onValueChange = onSelect,
-            words = options,
-            showLabel = false,
-            width = OptionWheelWidth,
-            style = MaterialTheme.typography.titleMedium,
-        )
-    }
+    Wheel(
+        value = selected,
+        label = "",
+        onValueChange = onSelect,
+        modifier = modifier,
+        words = options,
+        showLabel = false,
+        width = OptionWheelWidth,
+        style = MaterialTheme.typography.titleMedium,
+    )
 }

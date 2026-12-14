@@ -112,10 +112,9 @@ private fun Month(
     viewModel: SpaceCalendarViewModel,
     onOpen: (String) -> Unit,
 ) {
-    val month = state.month ?: return
-    val selected = state.selected ?: return
+    val selected = state.selected
     OrbitMonth(
-        month = month,
+        month = state.month,
         today = state.today,
         selected = selected,
         marked = state.marked,

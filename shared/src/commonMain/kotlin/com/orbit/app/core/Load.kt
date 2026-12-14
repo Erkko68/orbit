@@ -35,6 +35,9 @@ fun <T> Flow<T>.asLoad(what: String, retry: ReceiveChannel<Unit>): Flow<Load<T>>
         }
         .onStart { emit(Load.Loading) }
 
+/** [orOnFailure] that also starts on [fallback], so a slow read holds nothing back. */
+fun <T> Flow<T>.decorating(what: String, fallback: T): Flow<T> = onStart { emit(fallback) }.orOnFailure(what, fallback)
+
 /** A read the screen can do without, such as a name in a header: a failure is logged as [what] and reads as [fallback]. */
 fun <T> Flow<T>.orOnFailure(what: String, fallback: T): Flow<T> = catch { cause ->
     Logger.e(cause) { "$what failed" }

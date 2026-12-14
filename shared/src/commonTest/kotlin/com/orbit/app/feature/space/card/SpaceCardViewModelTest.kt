@@ -3,7 +3,9 @@ package com.orbit.app.feature.space.card
 import com.orbit.app.testing.FlakySpaceRepository
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.NewItem
+import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -47,13 +49,15 @@ class SpaceCardViewModelTest {
         auth.signIn("ana@orbit.app", "secret")
         spaces.createSpace("Garage", accent = 1)
         val id = spaces.createSpace("Flat 4B", accent = 2)
+        spaces.addMember(id, Member("ben@orbit.app", "Ben", photoUrl = null, role = Role.MEMBER))
 
         val state = SpaceCardViewModel(id, spaces, items, auth).uiState.first { it.name.isNotEmpty() }
 
         assertEquals("Flat 4B", state.name)
         assertEquals(2, state.accent)
-        assertEquals(1, state.memberCount)
-        assertEquals(listOf("A"), state.faces.map { it.initials })
+        assertEquals(2, state.memberCount)
+        // The user's own face is not drawn: the others tell the space apart.
+        assertEquals(listOf("B"), state.faces.map { it.initials })
     }
 
     @Test

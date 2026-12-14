@@ -116,6 +116,7 @@ internal fun Wheel(
     value: Int,
     label: String,
     onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
     words: List<String>? = null,
     showLabel: Boolean = true,
     width: Dp = WheelWidth,
@@ -134,7 +135,7 @@ internal fun Wheel(
         if (value != pager.settledPage) pager.scrollToPage(value)
     }
     val turning = pager.isScrollInProgress
-    Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+    Column(modifier.width(width), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
         Box(Modifier.fillMaxWidth().height(WheelHeight), contentAlignment = Alignment.Center) {
             Box(
                 Modifier

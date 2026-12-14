@@ -42,6 +42,7 @@ import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.feature.item.schedule.RepeatUnit
 import com.orbit.app.feature.item.schedule.ScheduleDate
 import com.orbit.app.feature.item.schedule.ScheduleDraft
+import com.orbit.app.feature.item.schedule.ScheduleStep
 import kotlinx.datetime.DayOfWeek
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.back
@@ -90,8 +91,6 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val DURATION = "duration"
 
-private enum class ScheduleStep { FORM, DATE, TIME, REPEAT, CUSTOM_REPEAT }
-
 private class ScheduleRow(
     val title: String,
     val icon: DrawableResource,
@@ -106,13 +105,7 @@ private class ScheduleRow(
  */
 @Composable
 internal fun ScheduleEditorSheet(editor: ScheduleDraft, state: ItemUiState, viewModel: ItemViewModel) {
-    val step = when {
-        editor.picking != null -> ScheduleStep.DATE
-        editor.pickingTime -> ScheduleStep.TIME
-        editor.customRepeat -> ScheduleStep.CUSTOM_REPEAT
-        editor.editingRepeat -> ScheduleStep.REPEAT
-        else -> ScheduleStep.FORM
-    }
+    val step = editor.step
     OrbitSheet(
         title = stringResource(
             when (step) {
@@ -187,10 +180,10 @@ private fun ScheduleForm(editor: ScheduleDraft, state: ItemUiState, viewModel: I
             )
         } else {
             ScheduleRow(
-                title = editor.time.ifBlank { stringResource(Res.string.schedule_add_time) },
+                title = editor.time?.toString() ?: stringResource(Res.string.schedule_add_time),
                 icon = Res.drawable.ic_clock,
                 shape = OrbitShape.Sunny,
-                set = editor.time.isNotBlank(),
+                set = editor.time != null,
                 onClick = viewModel::pickScheduleTime,
             )
         },

@@ -174,7 +174,7 @@ private fun ExpenseHeader(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             null
         },
         detail = if (state.planning) stringResource(Res.string.cost_hint) else null,
-        onTitleChange = viewModel::onTitleChange.takeUnless { state.planning },
+        onTitleChange = viewModel::onTitleChange.takeUnless { state.planning || !state.canWrite },
         titleDescription = stringResource(Res.string.expense_title),
         titlePlaceholder = stringResource(Res.string.expense_title_placeholder),
         focusTitle = !state.editing && !state.planning && !state.focusAmount,
@@ -204,7 +204,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         label = stringResource(Res.string.expense_amount),
         placeholder = state.amountPlaceholder,
         modifier = Modifier.fillMaxWidth(),
-        enabled = !state.submitting,
+        enabled = state.editable,
         isError = state.amountInvalid,
         errorText = stringResource(Res.string.expense_amount_invalid),
         prefix = state.currencyPrefix,
@@ -219,7 +219,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
                 title = stringResource(Res.string.expense_paid_by),
                 supporting = state.payer?.name,
                 icon = Res.drawable.ic_wallet,
-                onClick = viewModel::openPayerPicker,
+                onClick = viewModel::openPayerPicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 trailing = state.payer?.let { payer -> { OrbitFaceStack(listOf(payer.face())) } },
             )
@@ -228,7 +228,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
                 title = stringResource(Res.string.expense_date),
                 supporting = state.date?.let { formatDate(it, Locale.current.toLanguageTag()) },
                 icon = Res.drawable.ic_event,
-                onClick = viewModel::openDatePicker,
+                onClick = viewModel::openDatePicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Sunny,
             )
@@ -237,7 +237,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
                 title = stringResource(Res.string.expense_split_mode),
                 supporting = stringResource(state.mode.label),
                 icon = Res.drawable.ic_tune,
-                onClick = viewModel::openSplitPicker,
+                onClick = viewModel::openSplitPicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Clover,
             )
@@ -297,7 +297,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
     val selected = person.id in state.selected
     val typed = selected && state.sharesTyped
     val toggle = { viewModel.toggleMember(person.id) }
-    OrbitGroupRow(Modifier.fillMaxWidth(), onClick = if (state.submitting) null else toggle) {
+    OrbitGroupRow(Modifier.fillMaxWidth(), onClick = if (state.editable) toggle else null) {
         val face = person.face()
         OrbitAvatar(
             face.initials,
@@ -347,7 +347,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                     weight -> "0"
                     else -> moneyInput(0, state.locale)
                 },
-                enabled = !state.submitting,
+                enabled = state.editable,
                 isError = person.id in state.invalidShareIds,
                 prefix = state.currencyPrefix.takeIf { state.mode == ExpenseSplit.EXACT },
                 suffix = when (state.mode) {
@@ -355,7 +355,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                     ExpenseSplit.PERCENTAGES -> stringResource(Res.string.expense_percent_sign)
                     else -> null
                 },
-                onReset = if (state.custom && !automatic) ({ viewModel.makeAutomatic(person.id) }) else null,
+                onReset = if (state.custom && !automatic && state.editable) ({ viewModel.makeAutomatic(person.id) }) else null,
                 resetDescription = stringResource(Res.string.expense_make_automatic_person, person.name),
             )
         } else {
@@ -366,7 +366,7 @@ private fun SplitRow(person: ItemFace, state: ExpenseUiState, viewModel: Expense
                 softWrap = false,
             )
         }
-        OrbitCheck(selected, { toggle() }, person.name, enabled = !state.submitting, compact = true)
+        OrbitCheck(selected, { toggle() }, person.name, enabled = state.editable, compact = true)
     }
 }
 

@@ -39,7 +39,7 @@ internal fun SpaceCard(
         detail = spaceDetail(state),
         badge = OrbitTheme.colors.spaceAccent(state.accent),
         shape = memberShape(state.accent),
-        faces = state.others.mapIndexed { index, face ->
+        faces = state.faces.mapIndexed { index, face ->
             OrbitFace(face.id, face.name, face.initials, Ink, memberShape(index), face.photoUrl, accent.vivid)
         },
         onClick = onClick,

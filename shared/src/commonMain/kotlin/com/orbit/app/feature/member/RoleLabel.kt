@@ -1,4 +1,4 @@
-package com.orbit.app.feature.item
+package com.orbit.app.feature.member
 
 import com.orbit.app.domain.model.Role
 import orbit.shared.generated.resources.Res

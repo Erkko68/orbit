@@ -5,6 +5,7 @@ import com.orbit.app.feature.item.checklist.ChecklistDraft
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.Permissions
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
 import kotlin.test.Test
@@ -15,11 +16,11 @@ import kotlin.test.assertTrue
 class ItemUiStateTest {
     @Test
     fun onlyAnExistingAvailableChecklistCanBeAddedAsExpense() {
-        val ready = ItemUiState(loading = false, may = Permissions(), modules = listOf(Checklist(emptyList())))
+        val ready = ItemUiState(loading = false, may = Permissions(), modules = ItemModules(checklist = Checklist(emptyList())))
         assertTrue(ready.canAddExpense)
         for (state in listOf(
             ready.copy(isNew = true), ready.copy(loading = true), ready.copy(loadFailed = true),
-            ready.copy(notFound = true), ready.copy(submitting = true), ready.copy(modules = emptyList()),
+            ready.copy(notFound = true), ready.copy(submitting = true), ready.copy(modules = ItemModules()),
         )) assertFalse(state.canAddExpense)
     }
 
@@ -52,8 +53,8 @@ class ItemUiStateTest {
     fun markDoneShowsOnAWrittenItemWithoutEntries() {
         val written = ItemUiState(loading = false)
         assertTrue(written.showsDone)
-        assertFalse(written.copy(modules = listOf(Checklist(listOf(ChecklistEntry("a", "Milk"))))).showsDone)
-        assertTrue(written.copy(modules = listOf(Checklist(emptyList()))).showsDone)
+        assertFalse(written.copy(modules = ItemModules(checklist = Checklist(listOf(ChecklistEntry("a", "Milk"))))).showsDone)
+        assertTrue(written.copy(modules = ItemModules(checklist = Checklist(emptyList()))).showsDone)
     }
 
     @Test
@@ -62,15 +63,15 @@ class ItemUiStateTest {
         val state = ItemUiState(members = members)
 
         assertTrue(state.assigneeFaces.isEmpty())
-        assertEquals(listOf("ana", "mika"), state.copy(modules = listOf(Assignment.Anyone)).assigneeFaces.map { it.id })
-        val both = state.copy(modules = listOf(Assignment.ToMembers(setOf("mika", "ana", "gone"))))
+        assertEquals(listOf("ana", "mika"), state.copy(modules = ItemModules(assignment = Assignment.Anyone)).assigneeFaces.map { it.id })
+        val both = state.copy(modules = ItemModules(assignment = Assignment.ToMembers(setOf("mika", "ana", "gone"))))
         assertEquals(listOf("ana", "mika"), both.assigneeFaces.map { it.id })
     }
 
     @Test
     fun anythingWithAChecklistShowsItsEntriesAndProgress() {
         val entries = listOf(ChecklistEntry("a", "Milk", checked = true), ChecklistEntry("b", "Bread"))
-        val state = ItemUiState(modules = listOf(Checklist(entries)))
+        val state = ItemUiState(modules = ItemModules(checklist = Checklist(entries)))
 
         assertTrue(state.hasEntries)
         assertEquals(listOf("b", "a"), state.shownEntries.map { it.id })
@@ -81,7 +82,7 @@ class ItemUiStateTest {
     @Test
     fun anEntryJustTickedKeepsItsPlaceButCountsAsTicked() {
         val entries = listOf(ChecklistEntry("a", "Milk", checked = true), ChecklistEntry("b", "Bread"))
-        val state = ItemUiState(modules = listOf(Checklist(entries)), checklistDraft = ChecklistDraft(settling = mapOf("a" to false)))
+        val state = ItemUiState(modules = ItemModules(checklist = Checklist(entries)), checklistDraft = ChecklistDraft(settling = mapOf("a" to false)))
 
         assertEquals(listOf("a", "b"), state.shownEntries.map { it.id })
         assertEquals(1, state.checkedCount)

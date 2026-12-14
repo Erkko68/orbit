@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import com.orbit.app.core.designsystem.component.OrbitFilterButton
 import com.orbit.app.core.designsystem.component.OrbitSegmentedButtons
-import com.orbit.app.domain.usecase.ItemMemberFilter
+import com.orbit.app.domain.usecase.MemberFilter
 import orbit.shared.generated.resources.filter_all
 import orbit.shared.generated.resources.filter_mine
 import orbit.shared.generated.resources.items_filters
@@ -75,11 +75,11 @@ internal fun SpaceItemsTab(
             OrbitSegmentedButtons(
                 options = listOf(stringResource(Res.string.filter_mine), stringResource(Res.string.filter_all)),
                 selectedIndex = when (state.filters.selection.member) {
-                    ItemMemberFilter.Mine -> 0
-                    ItemMemberFilter.All -> 1
-                    is ItemMemberFilter.Member -> null
+                    MemberFilter.Mine -> 0
+                    MemberFilter.All -> 1
+                    is MemberFilter.Member -> null
                 },
-                onSelect = { viewModel.selectMemberFilter(if (it == 0) ItemMemberFilter.Mine else ItemMemberFilter.All) },
+                onSelect = { viewModel.selectMemberFilter(if (it == 0) MemberFilter.Mine else MemberFilter.All) },
                 modifier = Modifier.weight(1f),
             )
             OrbitFilterButton(

@@ -15,8 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -122,6 +124,23 @@ class InviteViewModelTest {
         assertEquals("https://orbit-app-dev-ee2d7.web.app/join/${invitation.code}", invitation.link)
         assertFalse(viewModel.uiState.value.busy)
         assertNull(viewModel.uiState.value.failure)
+    }
+
+    @Test
+    fun openingMakesACodeEvenWhenTheStateIsStillCatchingUpWithTheClick() = runTest {
+        // Every coroutine waits its turn, as on a device: the state has not yet seen the sheet open when open() looks.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val spaces = ownedSpace()
+        val invitations = InMemoryInvitationRepository(auth)
+        val viewModel = InviteViewModel("space-1", invitations, spaces, auth)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.open()
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.invitation)
+        assertEquals(1, invitations.observeInvitations("space-1").first().size)
     }
 
     @Test

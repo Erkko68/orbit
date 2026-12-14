@@ -8,8 +8,7 @@ import com.orbit.app.domain.repository.ExportCategory
 import com.orbit.app.domain.repository.PersonalDataRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -19,7 +18,7 @@ class ExportDataViewModel(
     private val sharer: JsonFileSharer,
 ) : ViewModel() {
     private val state = MutableStateFlow(ExportDataUiState())
-    val uiState = state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportDataUiState())
+    val uiState = state.asStateFlow()
     private var job: Job? = null
 
     fun toggle(category: ExportCategory) = state.update {

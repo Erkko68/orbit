@@ -500,7 +500,7 @@ class ItemViewModelTest {
         viewModel.saveAssignment()
         assertTrue(viewModel.uiState.value.failed)
         assertFalse(viewModel.uiState.value.submitting)
-        assertEquals(1, viewModel.uiState.value.modules.size)
+        assertEquals(1, viewModel.uiState.value.modules.all.size)
         assertEquals(listOf("remove:ASSIGNMENT"), controlled.writes)
     }
 
@@ -519,7 +519,7 @@ class ItemViewModelTest {
         viewModel.toggleAnyone()
         viewModel.saveAssignment()
         assertFalse(viewModel.uiState.value.failed)
-        assertEquals(ModuleType.ASSIGNMENT, viewModel.uiState.value.modules.single().type)
+        assertEquals(ModuleType.ASSIGNMENT, viewModel.uiState.value.modules.all.single().type)
     }
 
     @Test
@@ -535,7 +535,7 @@ class ItemViewModelTest {
         viewModel.removeSchedule()
         assertTrue(viewModel.uiState.value.failed)
         assertEquals(listOf("remove:REMINDER"), controlled.writes)
-        assertEquals(2, viewModel.uiState.value.modules.size)
+        assertEquals(2, viewModel.uiState.value.modules.all.size)
     }
 
     @Test
@@ -552,7 +552,7 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         viewModel.removeSchedule()
         assertTrue(viewModel.uiState.value.failed)
-        assertEquals(listOf(ModuleType.SCHEDULE), viewModel.uiState.value.modules.map { it.type })
+        assertEquals(listOf(ModuleType.SCHEDULE), viewModel.uiState.value.modules.all.map { it.type })
         assertEquals(listOf("remove:REMINDER", "remove:SCHEDULE"), controlled.writes)
     }
 
@@ -567,7 +567,7 @@ class ItemViewModelTest {
         viewModel.saveAssignment()
         assertFalse(viewModel.uiState.value.failed)
         assertFalse(viewModel.uiState.value.submitting)
-        assertTrue(viewModel.uiState.value.modules.isEmpty())
+        assertTrue(viewModel.uiState.value.modules.all.isEmpty())
     }
 
     @Test
@@ -645,7 +645,7 @@ class ItemViewModelTest {
         val failed = model.uiState.value
         assertTrue(failed.failed)
         assertFalse(failed.submitting)
-        assertEquals("08:00", failed.scheduleDraft?.time)
+        assertEquals(LocalTime(8, 0), failed.scheduleDraft?.time)
 
         model.onScheduleTimePicked(8, 15)
         assertFalse(model.uiState.value.failed)
@@ -802,7 +802,7 @@ class ItemViewModelTest {
 
         assertEquals("Book plumber", state.title)
         assertEquals("Kitchen leak", state.shownDescription)
-        assertEquals(listOf(schedule), state.modules)
+        assertEquals(ItemModules(schedule = schedule), state.modules)
         assertFalse(state.isNew)
     }
 
@@ -879,7 +879,7 @@ class ItemViewModelTest {
 
         model.onNewEntryChange(" Bread ")
         model.addNewEntry()
-        val added = model.uiState.value.modules.filterIsInstance<Checklist>().single().entries.last()
+        val added = model.uiState.value.entries.last()
         assertEquals("Bread", added.text)
 
         model.editChecklistEntry(added.id)
@@ -887,7 +887,7 @@ class ItemViewModelTest {
         model.onChecklistQuantityChange("2")
         model.saveChecklistEntry()
         assertNull(model.uiState.value.checklistDraft.editing)
-        val changed = model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
+        val changed = model.uiState.value.entries
         assertEquals(ChecklistEntry(added.id, "Rolls", quantity = 2, order = 1), changed.last())
         assertEquals(ChecklistEntry("first", "Milk"), changed.first())
 
@@ -895,8 +895,33 @@ class ItemViewModelTest {
         model.removeChecklistEntry()
         assertEquals(
             listOf(ChecklistEntry("first", "Milk")),
-            model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
+            model.uiState.value.entries
         )
+    }
+
+    @Test
+    fun anEntryTypedWhileAWriteRunsStaysTypedAndIsAddedAfterwards() = runTest {
+        val id = createItem(ItemModules(checklist = Checklist(listOf(ChecklistEntry("first", "Milk")))))
+        val waiting = CompletableDeferred<Unit>()
+        val controlled = ControlledItemRepository(items).apply { beforeWrite = { waiting.await() } }
+        val model = track(ItemViewModel("space-1", id, "", controlled, spaces, auth, PlanDraft()))
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        model.uiState.first { !it.loading }
+        model.openEffort()
+        model.selectEffort(3)
+        model.saveEffort()
+        assertTrue(model.uiState.value.submitting)
+
+        model.onNewEntryChange("Bread")
+        model.addNewEntry()
+        assertEquals("Bread", model.uiState.value.checklistDraft.newEntry)
+        assertEquals(1, controlled.writes.size)
+
+        waiting.complete(Unit)
+        model.uiState.first { !it.submitting }
+        model.addNewEntry()
+        assertEquals("", model.uiState.value.checklistDraft.newEntry)
+        assertEquals("Bread", model.uiState.value.entries.last().text)
     }
 
     @Test
@@ -941,7 +966,7 @@ class ItemViewModelTest {
         assertEquals(listOf("updateEntry", "removeEntry"), controlled.writes)
         assertEquals(
             listOf(ChecklistEntry("first", "Milk")),
-            model.uiState.value.modules.filterIsInstance<Checklist>().single().entries
+            model.uiState.value.entries
         )
     }
 
@@ -1545,10 +1570,10 @@ class ItemViewModelTest {
 
         model.onScheduleTimePicked(7, 5)
         assertFalse(model.uiState.value.scheduleDraft!!.pickingTime)
-        assertEquals("07:05", model.uiState.value.scheduleDraft!!.time)
+        assertEquals(LocalTime(7, 5), model.uiState.value.scheduleDraft!!.time)
 
         model.clearScheduleTime()
-        assertEquals("", model.uiState.value.scheduleDraft!!.time)
+        assertNull(model.uiState.value.scheduleDraft!!.time)
     }
 
     @Test
@@ -1734,10 +1759,10 @@ class ItemViewModelTest {
         val state = ItemUiState(loading = false, members = members)
 
         assertTrue(state.assigneeFaces.isEmpty())
-        assertEquals(2, state.copy(modules = listOf(Assignment.Anyone)).assigneeFaces.size)
+        assertEquals(2, state.copy(modules = ItemModules(assignment = Assignment.Anyone)).assigneeFaces.size)
         assertEquals(
             listOf("mika"),
-            state.copy(modules = listOf(Assignment.ToMembers(setOf("mika")))).assigneeFaces.map { it.id })
+            state.copy(modules = ItemModules(assignment = Assignment.ToMembers(setOf("mika")))).assigneeFaces.map { it.id })
     }
 
     @Test

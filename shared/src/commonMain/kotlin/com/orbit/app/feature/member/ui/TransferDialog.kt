@@ -11,31 +11,26 @@ import com.orbit.app.core.designsystem.component.OrbitCheck
 import com.orbit.app.core.designsystem.component.OrbitDialog
 import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
-import com.orbit.app.feature.member.SpaceMember
 import com.orbit.app.feature.member.SpaceMembersUiState
 import com.orbit.app.feature.member.SpaceMembersViewModel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.member_role_failed
 import orbit.shared.generated.resources.transfer_acknowledge
 import orbit.shared.generated.resources.transfer_body
-import orbit.shared.generated.resources.transfer_cancel
 import orbit.shared.generated.resources.transfer_confirm
 import orbit.shared.generated.resources.transfer_title
 import org.jetbrains.compose.resources.stringResource
 
-/** Asks before handing the space over, which the user cannot take back: they tick that only [member] can give it back. */
+/** Asks before handing the space over, which the user cannot take back: they tick that only the new owner can undo it. */
 @Composable
-internal fun TransferDialog(
-    member: SpaceMember,
-    spaceName: String,
-    members: SpaceMembersUiState,
-    viewModel: SpaceMembersViewModel,
-) {
+internal fun TransferDialog(members: SpaceMembersUiState, viewModel: SpaceMembersViewModel) {
+    val member = members.transferTo ?: return
     val acknowledge = stringResource(Res.string.transfer_acknowledge, member.name)
     OrbitDialog(
-        title = stringResource(Res.string.transfer_title, spaceName, member.name),
-        dismissText = stringResource(Res.string.transfer_cancel),
-        onDismiss = viewModel::cancelTransfer,
+        title = stringResource(Res.string.transfer_title, members.spaceName, member.name),
+        dismissText = stringResource(Res.string.cancel),
+        onDismiss = viewModel::dismiss,
         confirmText = stringResource(Res.string.transfer_confirm),
         onConfirm = viewModel::transferOwnership,
         confirmEnabled = members.canTransfer,

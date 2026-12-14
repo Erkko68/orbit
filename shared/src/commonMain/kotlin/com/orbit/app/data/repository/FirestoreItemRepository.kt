@@ -1,6 +1,7 @@
 package com.orbit.app.data.repository
 
 import co.touchlab.kermit.Logger
+import com.orbit.app.core.today
 import com.orbit.app.data.mapper.ACTION_REOPEN
 import com.orbit.app.data.mapper.AssignmentDocument
 import com.orbit.app.data.mapper.ChecklistDocument
@@ -61,9 +62,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -143,10 +141,12 @@ class FirestoreItemRepository(
     }
 
     override suspend fun rename(spaceId: String, itemId: String, title: String) =
-        update(spaceId, itemId, pushed = true, { mapOf(it.previous<String>("title")) }, title) { FieldPath("title") to title }
+        update(spaceId, itemId, { mapOf(it.previous<String>("title")) }, change = { ItemPushChange(itemId) }, title) {
+            FieldPath("title") to title
+        }
 
     override suspend fun setDescription(spaceId: String, itemId: String, description: String?) =
-        update(spaceId, itemId, pushed = false, { before ->
+        update(spaceId, itemId, { before ->
             listOfNotNull(
                 before.previous<String>("description"),
                 before.previous<String>("details").takeIf { before.field<String>("details") != null },
@@ -162,9 +162,8 @@ class FirestoreItemRepository(
         update(
             spaceId,
             itemId,
-            pushed = true,
             { mapOf(it.previousModule(module.type)) },
-            assignment = module as? Assignment
+            change = { before -> assignmentPushChange(itemId, before, module as? Assignment) },
         ) {
             val path = FieldPath(MODULES, moduleKey(module.type))
             when (module) {
@@ -192,7 +191,7 @@ class FirestoreItemRepository(
     }
 
     override suspend fun removeModule(spaceId: String, itemId: String, type: ModuleType) =
-        update(spaceId, itemId, pushed = true, { mapOf(it.previousModule(type)) }) {
+        update(spaceId, itemId, { mapOf(it.previousModule(type)) }, change = { ItemPushChange(itemId) }) {
             FieldPath(MODULES, moduleKey(type)) to FieldValue.delete
         }
 
@@ -200,7 +199,7 @@ class FirestoreItemRepository(
         val userId = auth.requireUser().id
         val item = checkNotNull(toItem(items(spaceId).document(itemId).get(Source.CACHE))) { "No item $itemId" }
         check(item.mustReply(userId)) { "Item $itemId asks nothing of the signed-in user" }
-        update(spaceId, itemId, pushed = false, { mapOf(it.previousModule(ModuleType.ASSIGNMENT)) }) {
+        update(spaceId, itemId, { mapOf(it.previousModule(ModuleType.ASSIGNMENT)) }) {
             FieldPath(MODULES, moduleKey(ModuleType.ASSIGNMENT), "acceptedBy") to FieldValue.arrayUnion(userId)
         }
     }
@@ -216,7 +215,7 @@ class FirestoreItemRepository(
         val assignment = checkNotNull(item.modules.assignment) { "Item $itemId has no assignment" }
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
             val members = firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE)
-            nextTurn(rotation, members.documents.map { it.toMember() }, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+            nextTurn(rotation, members.documents.map { it.toMember() }, today())
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, _) = declined(assignment, item.assignmentRecord, userId, turn)
@@ -224,10 +223,8 @@ class FirestoreItemRepository(
         update(
             spaceId,
             itemId,
-            pushed = true,
             { mapOf(it.previousModule(ModuleType.ASSIGNMENT)) },
-            assignment = after,
-            declinedTo = toldAssigner,
+            change = { before -> assignmentPushChange(itemId, before, after).copy(declinedTo = toldAssigner) },
         ) {
             val module = moduleKey(ModuleType.ASSIGNMENT)
             if (turn != null) {
@@ -243,19 +240,19 @@ class FirestoreItemRepository(
     }
 
     override suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean) =
-        update(spaceId, itemId, pushed = false, { mapOf(it.previous<Boolean>("${entryKey(entryId)}.checked")) }) {
+        update(spaceId, itemId, { mapOf(it.previous<Boolean>("${entryKey(entryId)}.checked")) }) {
             FieldPath(MODULES, moduleKey(ModuleType.CHECKLIST), "entries", entryId, "checked") to checked
         }
 
     override suspend fun addEntry(spaceId: String, itemId: String, text: String, quantity: Int?, order: Int) {
         val entryId = items(spaceId).document.id
-        update(spaceId, itemId, pushed = false, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
+        update(spaceId, itemId, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
             entryPath(entryId).to(EntryDocument.serializer(), EntryDocument(text, false, quantity, order))
         }
     }
 
     override suspend fun updateEntry(spaceId: String, itemId: String, entryId: String, text: String, quantity: Int?) =
-        update(spaceId, itemId, pushed = false, { before ->
+        update(spaceId, itemId, { before ->
             mapOf(
                 before.previous<String>("${entryKey(entryId)}.text"),
                 before.previous<Int>("${entryKey(entryId)}.quantity"),
@@ -267,7 +264,7 @@ class FirestoreItemRepository(
         }
 
     override suspend fun removeEntry(spaceId: String, itemId: String, entryId: String) =
-        update(spaceId, itemId, pushed = false, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
+        update(spaceId, itemId, { mapOf(it.previous<EntryDocument>(entryKey(entryId))) }) {
             entryPath(entryId) to FieldValue.delete
         }
 
@@ -309,7 +306,7 @@ class FirestoreItemRepository(
         val expense = item.modules.cost?.let {
             val space = firestore.collection(SPACES).document(spaceId).get(Source.CACHE)
             val members = checkNotNull(space.field<List<String>>("memberIds")) { "No members in $spaceId" }
-            itemCostExpense(item, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+            itemCostExpense(item, members, today())
         }
         // A rotation passes the item on with the roll-forward, to whoever is not away on the next occurrence.
         val rotation = item.modules.assignment as? Assignment.Rotation
@@ -419,16 +416,14 @@ class FirestoreItemRepository(
     /**
      * One narrow edit and its entry in the history, in one batch (#83). The entry keeps the [changes] the write makes,
      * read from the item as the cache holds it before the write, and its title as the write leaves it. A description
-     * or a checklist entry moves no reminder, so it is not [pushed].
+     * or a checklist entry moves no reminder, so it has no [change] to push.
      */
     private suspend fun update(
         spaceId: String,
         itemId: String,
-        pushed: Boolean,
         changes: (DocumentSnapshot) -> Map<String, String>,
+        change: ((before: Assignment?) -> ItemPushChange)? = null,
         title: String? = null,
-        assignment: Assignment? = null,
-        declinedTo: String? = null,
         fields: FieldsAndValuesUpdateDSL.() -> Unit,
     ) {
         val userId = auth.requireUser().id
@@ -446,8 +441,8 @@ class FirestoreItemRepository(
             ),
         )
         val what = "A change to item $itemId"
-        val change = assignmentPushChange(itemId, toItem(before)?.modules?.assignment, assignment).copy(declinedTo = declinedTo)
-        if (pushed) push.writePushed(what, spaceId, listOf(change)) { batch.commit() }
+        val pushed = change?.invoke(toItem(before)?.modules?.assignment)
+        if (pushed != null) push.writePushed(what, spaceId, listOf(pushed)) { batch.commit() }
         else writeLocally(what) { batch.commit() }
     }
 

@@ -2,6 +2,7 @@ package com.orbit.app.feature.member.activity
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbit.app.core.decorating
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Item
@@ -10,7 +11,6 @@ import com.orbit.app.domain.repository.ItemRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -29,8 +29,7 @@ class MemberActivityViewModel(spaceId: String, private val userId: String, items
     val uiState: StateFlow<MemberActivityUiState> = combine(
         items.observeItems(spaceId).orOnFailure("Loading the items of $spaceId", emptyList()),
         items.observeMemberCompletions(spaceId, userId)
-            .orOnFailure("Loading what $userId completed in $spaceId", emptyList())
-            .onStart { emit(emptyList()) },
+            .decorating("Loading what $userId completed in $spaceId", emptyList()),
     ) { all, completions ->
         MemberActivityUiState(
             today = Clock.System.todayIn(zone),

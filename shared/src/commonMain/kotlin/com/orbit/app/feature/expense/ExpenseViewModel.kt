@@ -1,5 +1,7 @@
 package com.orbit.app.feature.expense
 
+import com.orbit.app.core.decorating
+import com.orbit.app.core.today
 import com.orbit.app.domain.usecase.ExpenseSplit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,7 +13,6 @@ import com.orbit.app.core.isMoneyInput
 import com.orbit.app.core.moneyInput
 import com.orbit.app.core.navigation.decodePlannedCost
 import com.orbit.app.core.navigation.encodePlannedCost
-import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.receipt.ReceiptImage
 import com.orbit.app.core.receipt.ReceiptPick
 import com.orbit.app.core.receipt.ReceiptTextRecognizer
@@ -33,21 +34,18 @@ import com.orbit.app.domain.usecase.HUNDRED_PERCENT
 import com.orbit.app.domain.usecase.matchBoughtEntries
 import com.orbit.app.domain.usecase.readReceipt
 import com.orbit.app.domain.usecase.splitByWeights
+import com.orbit.app.feature.item.faces
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import com.orbit.app.feature.item.ItemFace
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import kotlin.math.absoluteValue
-import kotlin.time.Clock
 
 /**
  * One explicit Save writes a new entry or edits the existing one. Nothing is persisted while typing. With an [itemId]
@@ -76,7 +74,7 @@ class ExpenseViewModel(
     private val form = MutableStateFlow<ExpenseUiState?>(null)
     private val locale = deviceMoneyLocale()
     private val scanAvailable = receipts.isAvailable()
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today = today()
     private val loaded = combine(
         spaces.observeSpaces(),
         spaces.observeMembers(spaceId),
@@ -86,8 +84,8 @@ class ExpenseViewModel(
             // The item whose cost this is, or whose checklist it buys: what the screen is about.
             itemId.isNotEmpty() || sourceItemId.isNotEmpty() -> items.observeItems(spaceId)
             // Only names the item an expense came from.
-            expenseId.isNotEmpty() -> items.observeItems(spaceId).onStart { emit(emptyList()) }
-                .orOnFailure("Loading the item of expense $expenseId", emptyList())
+            expenseId.isNotEmpty() -> items.observeItems(spaceId)
+                .decorating("Loading the item of expense $expenseId", emptyList())
 
             else -> flowOf(emptyList<Item>())
         },
@@ -105,14 +103,13 @@ class ExpenseViewModel(
         val allocation = (original?.customAllocation ?: cost?.customAllocation)
             ?.takeIf { it.keys.all { id -> id in knownIds } }
         val formerIds = (saved.orEmpty().keys + listOfNotNull(savedPayer) + allocation.orEmpty().keys) - currentIds
-        val people = members.mapIndexed { index, it -> ItemFace(it.userId, it.displayName, index, it.photoUrl) } +
+        val people = members.faces() +
                 formerIds.sorted().mapIndexed { index, it ->
                     ItemFace(it, space?.formerMembers?.get(it) ?: it, members.size + index, null)
                 }
         val currency = space?.currency ?: DEFAULT_CURRENCY
         val decimals = currencyDecimals(currency)
         ExpenseUiState(
-            loading = false,
             missing = space == null || member == null || (expenseId.isNotEmpty() && original == null) ||
                     (itemId.isNotEmpty() && item == null) ||
                     (sourceItemId.isNotEmpty() && item?.modules?.checklist == null),
@@ -133,7 +130,6 @@ class ExpenseViewModel(
             locale = locale,
             original = original,
             saved = saved,
-            planning = planning,
             sourceItemId = original?.itemId ?: sourceItemId.takeIf { it.isNotEmpty() },
             sourceItemTitle = spaceItems.firstOrNull { it.id == (original?.itemId ?: sourceItemId) }?.title,
             member = member,
@@ -172,9 +168,15 @@ class ExpenseViewModel(
         }
     }
 
+    /** A change to what the form holds, only by who can write it (ADR 0022). */
     private fun edit(change: (ExpenseUiState) -> ExpenseUiState) {
+        if (uiState.value.canWrite) update(change)
+    }
+
+    /** A change to the form that is not an edit: asking to delete is open to whoever may delete. */
+    private fun update(change: (ExpenseUiState) -> ExpenseUiState) {
         val current = uiState.value
-        if (!current.submitting && !current.loading && !current.loadFailed && !current.closed && current.bought == null) {
+        if (current.idle && current.bought == null) {
             form.value = change(current.copy(conversionFailed = false, scanFailure = null)).copy(failed = false)
         }
     }
@@ -187,17 +189,17 @@ class ExpenseViewModel(
     }
 
     fun openPayerPicker() = edit { it.copy(pickingPayer = true) }
-    fun dismissPayerPicker() = edit { it.copy(pickingPayer = false) }
+    fun dismissPayerPicker() = update { it.copy(pickingPayer = false) }
     fun selectPayer(id: String) = edit { it.copy(paidBy = id, pickingPayer = false) }
     fun openSplitPicker() = edit { it.copy(pickingSplit = true) }
-    fun dismissSplitPicker() = edit { it.copy(pickingSplit = false) }
+    fun dismissSplitPicker() = update { it.copy(pickingSplit = false) }
     fun openDatePicker() = edit { it.copy(pickingDate = true) }
-    fun dismissDatePicker() = edit { it.copy(pickingDate = false) }
+    fun dismissDatePicker() = update { it.copy(pickingDate = false) }
 
     fun pickDate(day: LocalDate) = edit { it.copy(date = day, pickingDate = false) }
 
     fun scanReceipt() = edit { if (it.canScan) it.copy(choosingReceipt = true, scanFailure = null) else it }
-    fun dismissScan() = edit { it.copy(choosingReceipt = false) }
+    fun dismissScan() = update { it.copy(choosingReceipt = false) }
 
     /**
      * The camera or the gallery answered. A photo is read on the phone (ADR 0024), and what is found only fills in the
@@ -270,7 +272,7 @@ class ExpenseViewModel(
         state.copy(lineDraft = draft.copy(members = members.takeUnless { it == state.selected }))
     }
 
-    fun dismissReceiptLine() = edit { it.copy(lineDraft = null) }
+    fun dismissReceiptLine() = update { it.copy(lineDraft = null) }
 
     /** The sheet's line replaces the one it opened, keeping whether it is a discount, or joins the end. */
     fun saveReceiptLine() = edit { state ->
@@ -356,10 +358,10 @@ class ExpenseViewModel(
     }
 
     fun requestDelete() {
-        if (uiState.value.canDelete) edit { it.copy(deleteOpen = true) }
+        if (uiState.value.canDelete) update { it.copy(deleteOpen = true) }
     }
 
-    fun dismissDelete() = edit { it.copy(deleteOpen = false) }
+    fun dismissDelete() = update { it.copy(deleteOpen = false) }
     fun retry() {
         if (uiState.value.loadFailed) retries.trySend(Unit)
     }

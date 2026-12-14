@@ -56,7 +56,7 @@ class SpaceCalendarTabTest : ComposeTest() {
         }
         val selected = Clock.System.todayIn(TimeZone.currentSystemDefault()).plus(1, DateTimeUnit.DAY)
         runOnIdle {
-            if (selected.month != viewModel.uiState.value.selected?.month) viewModel.nextMonth()
+            if (selected.month != viewModel.uiState.value.selected.month) viewModel.nextMonth()
             viewModel.selectDay(selected)
         }
         onNodeWithText("Nothing on this day").performScrollTo().assertIsDisplayed()

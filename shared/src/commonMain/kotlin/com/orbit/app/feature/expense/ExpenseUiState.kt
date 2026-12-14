@@ -176,8 +176,14 @@ data class ExpenseUiState(
     val canWrite: Boolean
         get() = may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
 
+    /** What is typed here can change: the user may write the expense and it is not being saved. */
+    val editable: Boolean get() = canWrite && !submitting
+
+    /** The form is on screen and nothing is being written: it is neither loading, failed, missing nor done. */
+    val idle: Boolean get() = !loading && !loadFailed && !missing && !submitting && !closed
+
     val canSave: Boolean
-        get() = canWrite && !loading && !loadFailed && !missing && !submitting && !scanning && !closed && bought == null && member != null && date != null &&
+        get() = canWrite && idle && !scanning && bought == null && member != null && date != null &&
                 split?.let {
                     validateExpense(
                         title,
@@ -192,11 +198,10 @@ data class ExpenseUiState(
 
     /** A new entry can start from a photo of its receipt: not an edit, and not a cost an item plans. */
     val canScan: Boolean
-        get() = scanAvailable && canWrite && !editing && !planning && !scanning && !loading && !loadFailed &&
-                !missing && !submitting && !closed
+        get() = scanAvailable && canWrite && idle && !editing && !planning && !scanning
 
-    /** The receipt's lines: anything but a settlement, which is one payment. */
-    val showsLines: Boolean get() = original?.kind != ExpenseKind.SETTLEMENT
+    /** The receipt's lines: they are typed in, so only for who can write, and not for a settlement, which is one payment. */
+    val showsLines: Boolean get() = canWrite && original?.kind != ExpenseKind.SETTLEMENT
 
     /** The faces of who has [line], shown on it while the split goes by line. */
     fun linePeople(line: ReceiptLine): List<ItemFace> =
@@ -227,6 +232,5 @@ data class ExpenseUiState(
                 } else {
                     original?.let { it.createdBy == member.userId || member.role.managesSpace } == true
                 }
-                ) &&
-                !loading && !loadFailed && !missing && !submitting && !closed
+                ) && idle
 }

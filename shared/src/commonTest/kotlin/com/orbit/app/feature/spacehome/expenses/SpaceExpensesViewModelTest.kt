@@ -8,6 +8,7 @@ import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.testing.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         val paid = ledger.add("space-1", NewExpense("Paid", "bea", mapOf("ana" to 10L), month, ExpenseKind.SETTLEMENT))
         val balances = vm.uiState.value.balances
         val payments = vm.uiState.value.payments
-        vm.selectMine()
+        vm.selectMemberFilter(MemberFilter.Mine)
         assertEquals(setOf(mine, shared, paid), vm.uiState.value.shownEntries.map { it.id }.toSet())
         vm.selectFilter(ExpenseFilter.EXPENSES)
         assertEquals(setOf(mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
@@ -132,15 +133,15 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.nextMonth()
         vm.openFilters()
         assertTrue(vm.uiState.value.filtering)
-        vm.selectMember("cam")
+        vm.selectMemberFilter(MemberFilter.Member("cam"))
         assertTrue(vm.uiState.value.filtering)
-        assertEquals("cam", vm.uiState.value.selectedMemberName)
+        assertEquals(MemberFilter.Member("cam"), vm.uiState.value.memberFilter)
         assertEquals(listOf(other), vm.uiState.value.shownEntries.map { it.id })
         assertEquals(balances, vm.uiState.value.balances)
         assertEquals(payments, vm.uiState.value.payments)
         ledger.edit("space-1", other, "Changed", "bea", mapOf("ana" to 20L), month, null)
         assertTrue(vm.uiState.value.shownEntries.isEmpty())
-        vm.selectAllMembers()
+        vm.selectMemberFilter(MemberFilter.All)
         assertEquals(setOf(mine, shared, other), vm.uiState.value.shownEntries.map { it.id }.toSet())
         ledger.delete("space-1", other)
         assertEquals(setOf(mine, shared), vm.uiState.value.shownEntries.map { it.id }.toSet())
@@ -164,7 +165,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         assertEquals(listOf(100L, 600L), days.map { it.spent })
         assertEquals(150L, vm.uiState.value.myBalance?.cents)
         assertEquals(0, vm.uiState.value.filterCount)
-        vm.selectMine()
+        vm.selectMemberFilter(MemberFilter.Mine)
         vm.selectFilter(ExpenseFilter.EXPENSES)
         assertEquals(2, vm.uiState.value.filterCount)
 
@@ -182,7 +183,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         var collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
         val month = vm.uiState.value.month
         vm.previousMonth()
-        vm.selectMine()
+        vm.selectMemberFilter(MemberFilter.Mine)
         vm.selectFilter(ExpenseFilter.REIMBURSEMENTS)
         vm.openFilters()
         collector.cancel()
@@ -193,7 +194,7 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.retry()
         assertFalse(vm.uiState.value.loadFailed)
         assertEquals(month.minus(1, DateTimeUnit.MONTH), vm.uiState.value.month)
-        assertEquals(ExpenseMemberFilter.Mine, vm.uiState.value.memberFilter)
+        assertEquals(MemberFilter.Mine, vm.uiState.value.memberFilter)
         assertEquals(ExpenseFilter.REIMBURSEMENTS, vm.uiState.value.filter)
         assertTrue(vm.uiState.value.filtering)
         collector.cancel()
@@ -217,16 +218,16 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.openFilters()
         vm.dismissFilters()
         assertFalse(vm.uiState.value.filtering)
-        assertEquals(ExpenseMemberFilter.All, vm.uiState.value.memberFilter)
+        assertEquals(MemberFilter.All, vm.uiState.value.memberFilter)
         vm.openFilters()
-        vm.selectMember("missing")
+        vm.selectMemberFilter(MemberFilter.Member("missing"))
         assertTrue(vm.uiState.value.filtering)
-        assertEquals(ExpenseMemberFilter.All, vm.uiState.value.memberFilter)
-        vm.selectMember("bea")
-        assertEquals("Beatrice", vm.uiState.value.selectedMemberName)
+        assertEquals(MemberFilter.All, vm.uiState.value.memberFilter)
+        vm.selectMemberFilter(MemberFilter.Member("bea"))
+        assertEquals(MemberFilter.Member("bea"), vm.uiState.value.memberFilter)
         assertEquals(listOf("Ana", "Beatrice"), vm.uiState.value.filterMembers.map { it.name })
         assertEquals("Zero", vm.uiState.value.shownEntries.single().title)
-        vm.selectMine()
+        vm.selectMemberFilter(MemberFilter.Mine)
         assertEquals("Zero", vm.uiState.value.shownEntries.single().title)
         auth.signOut()
         assertTrue(vm.uiState.value.shownEntries.isEmpty())

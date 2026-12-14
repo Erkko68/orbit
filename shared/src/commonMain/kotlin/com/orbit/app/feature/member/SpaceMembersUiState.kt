@@ -1,10 +1,6 @@
 package com.orbit.app.feature.member
 
 import com.orbit.app.domain.model.Role
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.members_admins
-import orbit.shared.generated.resources.members_members
-import orbit.shared.generated.resources.role_owner
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 
@@ -31,6 +27,8 @@ data class SpaceMembersUiState(
     val transferTo: SpaceMember? = null,
     /** The user ticked that only the new owner can give the space back. */
     val transferAcknowledged: Boolean = false,
+    /** The member the user just removed, until their screen has gone back. */
+    val removedMemberId: String? = null,
 ) {
     val hasNoOtherMembers: Boolean get() = !loading && !loadFailed && members.none { !it.isYou }
 
@@ -40,24 +38,17 @@ data class SpaceMembersUiState(
     fun roleFailed(memberId: String): Boolean = failed && changing == memberId
 
     /** The members under their role, the owner first. Within a role the user comes first, then by name. */
-    val byRole: List<RoleSection>
-        get() = Role.entries.mapNotNull { role ->
-            members.filter { it.currentRole == role }
-                .sortedWith(compareByDescending<SpaceMember> { it.isYou }.thenBy { it.name.lowercase() })
-                .takeIf { it.isNotEmpty() }
-                ?.let { RoleSection(role.sectionTitle, it) }
-        }
+    val sortedByRole: List<SpaceMember>
+        get() = members.sortedWith(
+            compareBy<SpaceMember> { it.currentRole }.thenByDescending { it.isYou }.thenBy { it.name.lowercase() },
+        )
+
+    /** The sheet or a dialog of a role change is open, and says a failure itself. */
+    private val dialogOpen: Boolean get() = pickingRole != null || removing != null || transferTo != null
+
+    /** Changing the role of [memberId] failed with no sheet or dialog open to say so, so their screen does. */
+    fun roleFailedOnScreen(memberId: String): Boolean = roleFailed(memberId) && !dialogOpen
 }
-
-/** The members who have one role, under its [title]. */
-data class RoleSection(val title: StringResource, val members: List<SpaceMember>)
-
-private val Role.sectionTitle: StringResource
-    get() = when (this) {
-        Role.OWNER -> Res.string.role_owner
-        Role.ADMIN -> Res.string.members_admins
-        Role.MEMBER -> Res.string.members_members
-    }
 
 data class SpaceMember(
     val id: String,

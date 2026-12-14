@@ -5,12 +5,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.orbit.app.core.designsystem.component.OrbitDialog
 import com.orbit.app.core.designsystem.component.OrbitErrorText
-import com.orbit.app.feature.member.SpaceMember
 import com.orbit.app.feature.member.SpaceMembersUiState
 import com.orbit.app.feature.member.SpaceMembersViewModel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.cancel
 import orbit.shared.generated.resources.member_remove_body
-import orbit.shared.generated.resources.member_remove_cancel
 import orbit.shared.generated.resources.member_remove_confirm
 import orbit.shared.generated.resources.member_remove_failed
 import orbit.shared.generated.resources.member_remove_title
@@ -21,22 +20,18 @@ import org.jetbrains.compose.resources.stringResource
  * row is caught before anyone loses their space.
  */
 @Composable
-internal fun RemoveMemberDialog(
-    member: SpaceMember,
-    spaceName: String,
-    members: SpaceMembersUiState,
-    viewModel: SpaceMembersViewModel,
-) {
+internal fun RemoveMemberDialog(members: SpaceMembersUiState, viewModel: SpaceMembersViewModel) {
+    val member = members.removing ?: return
     OrbitDialog(
         title = stringResource(Res.string.member_remove_title, member.name),
-        dismissText = stringResource(Res.string.member_remove_cancel),
-        onDismiss = viewModel::cancelRemove,
+        dismissText = stringResource(Res.string.cancel),
+        onDismiss = viewModel::dismiss,
         confirmText = stringResource(Res.string.member_remove_confirm),
         onConfirm = viewModel::removeMember,
         confirmEnabled = !members.busy,
     ) {
         Text(
-            stringResource(Res.string.member_remove_body, member.name, spaceName),
+            stringResource(Res.string.member_remove_body, member.name, members.spaceName),
             style = MaterialTheme.typography.bodyLarge,
         )
         if (members.roleFailed(member.id)) {
