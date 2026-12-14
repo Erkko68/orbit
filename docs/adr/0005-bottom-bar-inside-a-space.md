@@ -1,6 +1,6 @@
 # ADR 0005: The bottom bar lives inside a space, and the title switches spaces
 
-- Status: Accepted
+- Status: Accepted, its destinations superseded by [ADR 0027](0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)
 - Date: 2026-11-02
 - Issues: #238 (roadmap), #239 (the bar)
 
