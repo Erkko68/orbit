@@ -37,7 +37,7 @@ import com.orbit.app.feature.tidyup.TidyUpSheet
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
-import orbit.shared.generated.resources.ic_tune
+import orbit.shared.generated.resources.ic_settings
 import orbit.shared.generated.resources.space_back
 import orbit.shared.generated.resources.space_settings
 import org.jetbrains.compose.resources.stringResource
@@ -74,7 +74,7 @@ fun SpaceHomeScreen(
             actions = {
                 val settings = stringResource(Res.string.space_settings)
                 OrbitFaceStack(state.faces.map { it.face() }, onClick = onOpenSettings, clickLabel = settings)
-                OrbitIconButton(Res.drawable.ic_tune, settings, onOpenSettings, raised = true)
+                OrbitIconButton(Res.drawable.ic_settings, settings, onOpenSettings)
                 OrbitAvatarButton(
                     initials = state.userInitials,
                     photoUrl = state.userPhotoUrl,
