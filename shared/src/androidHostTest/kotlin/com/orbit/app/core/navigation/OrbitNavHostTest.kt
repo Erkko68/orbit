@@ -1,10 +1,13 @@
 package com.orbit.app.core.navigation
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -20,8 +23,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.core.deviceMoneyLocale
-import com.orbit.app.core.moneyInput
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.ReminderSync
 import com.orbit.app.core.notification.SpaceTopicSync
@@ -34,6 +35,7 @@ import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.SpaceProposal
@@ -66,6 +68,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -75,6 +78,8 @@ import org.koin.mp.KoinPlatform
  * The whole shell through Koin, as the app runs it. Android only: it drives a real NavHost, which
  * needs the activity's back dispatcher and view model store.
  */
+private const val FRAME = 16L
+
 @OptIn(ExperimentalTestApi::class)
 class OrbitNavHostTest : ComposeTest() {
     private val auth = InMemoryAuthRepository()
@@ -116,11 +121,85 @@ class OrbitNavHostTest : ComposeTest() {
         stopKoin()
     }
 
+    /** Signs in with one space, opens it from the list and returns the test to the space's home. */
+    private fun ComposeUiTest.openTheFlat() {
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        setContent { OrbitTheme { OrbitNavHost() } }
+        onNodeWithText("Flat 4B").performScrollTo().performClick()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    private fun tab(name: String) =
+        hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+
+    /** Runs [taps] with the clock still, so each lands while the last one's transition is under way. */
+    private fun ComposeUiTest.quickly(taps: ComposeUiTest.() -> Unit) {
+        mainClock.autoAdvance = false
+        taps()
+        mainClock.autoAdvance = true
+        waitForIdle()
+    }
+
+    @Test
+    fun aTapOnTheBarWhileTheLastOneStillSlidesIsNotLost() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNode(tab("Expenses")).performClick()
+            // Past halfway: a slide cut short here stops nearer Expenses than Tasks.
+            mainClock.advanceTimeBy(FRAME * 12)
+            onNode(tab("Tasks")).performClick()
+        }
+        onNode(tab("Tasks")).assertIsSelected()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOnBackLeavesOneScreen() = runComposeUiTest {
+        openTheFlat()
+        onNodeWithContentDescription("Completed").performClick()
+        quickly {
+            mainClock.advanceTimeBy(FRAME * 30)
+            onNodeWithContentDescription("Back").performClick()
+            mainClock.advanceTimeBy(FRAME)
+            onNodeWithContentDescription("Back").performClick()
+        }
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOpensOneScreen() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNodeWithContentDescription("Completed").performClick()
+            mainClock.advanceTimeBy(FRAME)
+            onNodeWithContentDescription("Completed").performClick()
+        }
+        onNodeWithContentDescription("Back").performClick()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun backWhileTheScreenStillSlidesInIsNotLost() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNodeWithContentDescription("Completed").performClick()
+            mainClock.advanceTimeBy(FRAME * 2)
+            onNodeWithContentDescription("Back").performClick()
+        }
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+        onNodeWithContentDescription("Back").assertDoesNotExist()
+    }
+
     @Test
     fun theEmptyListOpensTheAssistantAndClosingReturnsToIt() = runComposeUiTest {
         runBlocking { auth.signIn("ana@orbit.app", "secret") }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Set up with the assistant").performScrollTo().performClick()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Accept").performClick()
         onNodeWithText("What are you planning?").assertExists()
         assertEquals(0, assistant.calls.size)
         onNodeWithContentDescription("Close").performClick()
@@ -145,12 +224,14 @@ class OrbitNavHostTest : ComposeTest() {
     fun savingAPlanCreatesItsSpaceWithTheItemsAndOpensIt() = runComposeUiTest {
         val plan = Plan(SpaceProposal("New flat", accent = 0), listOf(NewItem("Bins")))
         assistant = ScriptedAssistantRepository(listOf(InterviewStep.PlanReady(plan)))
-        runBlocking { auth.signIn("ana@orbit.app", "secret") }
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            auth.acceptAiConsent()
+        }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Set up with the assistant").performScrollTo().performClick()
         onNode(hasSetTextAction()).performTextInput("A flat for three")
         onNodeWithContentDescription("Send").performClick()
-        onNodeWithText("Accept").performScrollTo().performClick()
 
         assertEquals(emptyList(), runBlocking { spaces.observeSpaces().first() })
         onNodeWithText("Save to New flat").performClick()
@@ -178,8 +259,8 @@ class OrbitNavHostTest : ComposeTest() {
     }
 
     @Test
-    fun aChecklistOpensANewExpenseSavesItAndLinksBack() = runComposeUiTest {
-        val (spaceId, itemId) = runBlocking {
+    fun anExpenseFromAnItemLinksBackToIt() = runComposeUiTest {
+        runBlocking {
             auth.signIn("ana@orbit.app", "secret")
             val spaceId = spaces.createSpace("Flat 4B", accent = 0)
             val itemId = items.create(
@@ -189,25 +270,13 @@ class OrbitNavHostTest : ComposeTest() {
                     )
                 )
             )
-            spaceId to itemId
+            ledger.add(
+                spaceId,
+                NewExpense("Weekly shopping", "ana", mapOf("ana" to 1000L), LocalDate(2026, 11, 13), itemId = itemId),
+            )
         }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Flat 4B").performScrollTo().performClick()
-        onNodeWithText("Weekly shopping").performScrollTo().performClick()
-        onNodeWithText("Open the list").performScrollTo().performClick()
-        onNode(hasScrollAction()).performScrollToNode(hasText("Add as expense"))
-        onNodeWithText("Add as expense").performClick()
-        onNodeWithText("Save").assertIsNotEnabled()
-        onNodeWithText("Date").performScrollTo().assertIsDisplayed()
-        assertEquals(0, runBlocking { ledger.observeExpenses(spaceId).first().size })
-        onNode(hasSetTextAction() and hasContentDescription("Amount"))
-            .performScrollTo().performTextInput(moneyInput(1000, deviceMoneyLocale()))
-        onNodeWithText("Save").performClick()
-        waitForIdle()
-        val saved = runBlocking { ledger.observeExpenses(spaceId).first().single() }
-        assertEquals(itemId, saved.itemId)
-        assertEquals("Weekly shopping", saved.title)
-        onNodeWithContentDescription("Back to space").performClick()
         onNodeWithText("Expenses").performClick()
         onNodeWithText("Weekly shopping").performScrollTo().performClick()
         onNodeWithText("Source activity").performScrollTo().performClick()

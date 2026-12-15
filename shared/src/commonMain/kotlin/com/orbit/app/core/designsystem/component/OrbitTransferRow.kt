@@ -19,9 +19,9 @@ private val ActionHeight = 44.dp
 
 /**
  * A payment that settles a balance: the [faces] of who pays and who gets it, the [sentence] ("You owe Ana") over its
- * [amount]. When the user is the one who pays, a small ink [action] ("Mark as paid") sits at the end; without one the
- * row only says what is coming. [onPaid] only asks: the payment is recorded once it is confirmed. [actionDescription]
- * names the action for screen readers.
+ * [amount]. When the user is the one who pays, a small ink [action] ("Mark as paid") sits under the amount; without
+ * one the row only says what is coming. [onPaid] only asks: the payment is recorded once it is confirmed.
+ * [actionDescription] names the action for screen readers.
  */
 @Composable
 fun OrbitTransferRow(
@@ -39,15 +39,19 @@ fun OrbitTransferRow(
         Column(Modifier.weight(1f).padding(vertical = OrbitSpacing.xs)) {
             Text(sentence, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(amount, style = OrbitTheme.data.large, color = MaterialTheme.colorScheme.onSurface)
-        }
-        if (action != null) {
-            Button(
-                onClick = onPaid,
-                modifier = Modifier.heightIn(min = ActionHeight).semantics { contentDescription = actionDescription ?: action },
-                enabled = enabled,
-                shape = MaterialTheme.shapes.medium,
-                contentPadding = PaddingValues(horizontal = OrbitSpacing.md),
-            ) { Text(action, style = MaterialTheme.typography.labelLarge) }
+            // Under the amount, not beside it: beside it the button took the width the sentence needs.
+            if (action != null) {
+                Button(
+                    onClick = onPaid,
+                    modifier = Modifier
+                        .padding(top = OrbitSpacing.sm)
+                        .heightIn(min = ActionHeight)
+                        .semantics { contentDescription = actionDescription ?: action },
+                    enabled = enabled,
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(horizontal = OrbitSpacing.md),
+                ) { Text(action, style = MaterialTheme.typography.labelLarge) }
+            }
         }
     }
 }

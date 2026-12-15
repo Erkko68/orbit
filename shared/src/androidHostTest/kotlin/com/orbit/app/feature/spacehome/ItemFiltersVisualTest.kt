@@ -11,8 +11,6 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,6 +37,7 @@ import com.orbit.app.testing.ControlledItemRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.hasVerticalScrollToNode
 import com.orbit.app.testing.startTestKoin
 import java.io.File
 import kotlin.test.AfterTest
@@ -211,7 +210,7 @@ class ItemFiltersVisualTest : ComposeTest() {
             aboveAddButton("Shopping list")
             save("$name-calendar")
             onNodeWithText("Weekly cleaning").assertDoesNotExist()
-            onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(runBlocking { getString(Res.string.items_filters_active, 1) }))
+            onNode(hasVerticalScrollToNode()).performScrollToNode(hasContentDescription(runBlocking { getString(Res.string.items_filters_active, 1) }))
             filters(1).performClick()
             onNodeWithText(bills).performScrollTo().performClick()
             onNodeWithText(done).performScrollTo().performClick()
@@ -222,7 +221,7 @@ class ItemFiltersVisualTest : ComposeTest() {
 
     /** A filter must not leave the result reachable only underneath the floating add action. */
     private fun ComposeUiTest.aboveAddButton(text: String) {
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        onNode(hasVerticalScrollToNode()).performScrollToNode(hasText(text))
         val target = onNodeWithText(text)
         val addOn = runBlocking { getString(Res.string.space_add_on_day, "") }
         val newTask = runBlocking { getString(Res.string.space_new_task) }
@@ -230,7 +229,7 @@ class ItemFiltersVisualTest : ComposeTest() {
             .fetchSemanticsNode().boundsInRoot
         val overlap = target.fetchSemanticsNode().boundsInRoot.bottom - button.top
         if (overlap >= 0f) {
-            onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, overlap + 1f) }
+            onNode(hasVerticalScrollToNode()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, overlap + 1f) }
         }
         assertTrue(
             target.fetchSemanticsNode().boundsInRoot.bottom <= button.top,

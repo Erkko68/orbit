@@ -41,7 +41,7 @@ class NewSpaceViewModelJoinTest {
     }
 
     private fun newSpaceViewModel(repository: SpaceRepository = spaces) =
-        NewSpaceViewModel(repository, pending, FakeConnectivity(), auth)
+        NewSpaceViewModel(repository, pending, FakeConnectivity())
 
     /** Ana owns Flat 4B and made an invitation to it. Ben is signed in, outside the space. */
     private suspend fun invitationFromAna(): Pair<String, String> {

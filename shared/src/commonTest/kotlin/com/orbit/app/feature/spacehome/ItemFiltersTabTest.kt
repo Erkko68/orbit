@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
@@ -33,6 +32,7 @@ import com.orbit.app.feature.spacehome.ui.SpaceHomeScreen
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemorySpaceRepository
+import com.orbit.app.testing.hasVerticalScrollToNode
 import com.orbit.app.testing.startTestKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -49,7 +49,7 @@ class ItemFiltersTabTest : ComposeTest() {
 
     /** The list only composes what is on screen. */
     private fun ComposeUiTest.scrollTo(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        onNode(hasVerticalScrollToNode()).performScrollToNode(matcher)
         return onNode(matcher)
     }
 

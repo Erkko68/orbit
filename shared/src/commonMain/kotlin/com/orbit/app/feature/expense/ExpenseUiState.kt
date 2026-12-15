@@ -65,9 +65,6 @@ data class ExpenseUiState(
     val bought: BoughtOffer? = null,
 ) {
     val editing: Boolean get() = original != null
-
-    /** A checklist already supplies the title: the first thing to enter is the purchase amount. */
-    val focusAmount: Boolean get() = !editing && !planning && sourceItemId != null
     private val numbers: SplitDraft
         get() = sharesDraft.numbers(
             total = cents,

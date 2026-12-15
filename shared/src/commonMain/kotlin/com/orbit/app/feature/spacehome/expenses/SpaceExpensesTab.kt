@@ -1,5 +1,10 @@
 package com.orbit.app.feature.spacehome.expenses
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +43,8 @@ import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTransferRow
 import com.orbit.app.core.designsystem.component.orbitGroup
+import com.orbit.app.core.designsystem.component.orbitItem
+import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatMoney
@@ -50,6 +57,7 @@ import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
+import com.orbit.app.feature.spacehome.RangeFilter
 import kotlin.math.absoluteValue
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.close
@@ -107,13 +115,11 @@ import org.koin.core.parameter.parametersOf
  * Expenses, as Tricount splits them: the user's own balance over the ledger by day, newest first. Its buttons switch to
  * the balances, the payments that would settle the group and then everyone's balance, and open the ledger's filters. A
  * payment is recorded only after its confirmation sheet. The add button starts an expense through [onNewExpense], or
- * from a receipt through [onScanReceipt], each null when the user cannot. [topBar] and [bottomBar] are the space's.
+ * from a receipt through [onScanReceipt], each null when the user cannot.
  */
 @Composable
 internal fun SpaceExpensesTab(
     spaceId: String,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit,
     onOpenExpense: (String) -> Unit,
     onNewExpense: (() -> Unit)?,
     onScanReceipt: (() -> Unit)?,
@@ -121,8 +127,6 @@ internal fun SpaceExpensesTab(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     OrbitScreen(
-        topBar = topBar,
-        bottomBar = bottomBar,
         floatingActionButton = onNewExpense?.let { add ->
             {
                 OrbitAddButton(
@@ -177,13 +181,12 @@ private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMo
                 OrbitAmount(formatMoney(balance.cents.absoluteValue, state.currency), balance.sign())
             }
         }
-        OrbitIconButton(
-            if (state.onBalances) Res.drawable.ic_list else Res.drawable.ic_balance,
-            stringResource(if (state.onBalances) Res.string.filter_expenses else Res.string.expenses_balances),
-            viewModel::switchView,
-            raised = true,
-        )
-        if (!state.onBalances) {
+        // The filters only change the ledger, so they leave with it.
+        AnimatedVisibility(
+            !state.onBalances,
+            enter = fadeIn(OrbitMotion.effects()) + scaleIn(OrbitMotion.spatial()),
+            exit = fadeOut(OrbitMotion.effects()) + scaleOut(OrbitMotion.spatial()),
+        ) {
             OrbitFilterButton(
                 activeCount = state.filterCount,
                 contentDescription = if (state.filterCount == 0) stringResource(Res.string.items_filters)
@@ -191,11 +194,17 @@ private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMo
                 onClick = viewModel::openFilters,
             )
         }
+        OrbitIconButton(
+            if (state.onBalances) Res.drawable.ic_list else Res.drawable.ic_balance,
+            stringResource(if (state.onBalances) Res.string.filter_expenses else Res.string.expenses_balances),
+            viewModel::switchView,
+            raised = true,
+        )
     }
 }
 
 private fun LazyListScope.balances(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) -> Unit) {
-    item(key = "payments") { OrbitDayLabel(stringResource(Res.string.expenses_payments), Modifier.fillMaxWidth()) }
+    item(key = "payments") { OrbitDayLabel(stringResource(Res.string.expenses_payments), orbitItem(Modifier.fillMaxWidth())) }
     if (state.payments.isEmpty()) {
         item(key = "settled") {
             Text(
@@ -208,7 +217,7 @@ private fun LazyListScope.balances(state: SpaceExpensesUiState, onRequest: (Sugg
         item(key = "tip") { ContextualTipCard(ContextualTip.SETTLEMENT) }
     }
     orbitGroup(state.payments, key = { "${it.paidBy}-${it.paidTo}" }) { PaymentRow(it, state, onRequest) }
-    item(key = "everyone") { OrbitDayLabel(stringResource(Res.string.filter_everyone), Modifier.fillMaxWidth()) }
+    item(key = "everyone") { OrbitDayLabel(stringResource(Res.string.filter_everyone), orbitItem(Modifier.fillMaxWidth())) }
     orbitGroup(state.balanceRows, key = { it.memberId }) { BalanceRow(it, state) }
 }
 
@@ -301,13 +310,13 @@ private fun LazyListScope.ledger(state: SpaceExpensesUiState, onOpenExpense: (St
     }
     for ((day, entries) in state.days) {
         item(key = "day-$day") {
-            OrbitDayLabel(itemDueLabel(day, state.today), Modifier.fillMaxWidth(), strong = day == state.today)
+            OrbitDayLabel(itemDueLabel(day, state.today), orbitItem(Modifier.fillMaxWidth()), strong = day == state.today)
         }
         orbitGroup(entries, key = { it.id }) { LedgerRow(it, state, onOpenExpense) }
     }
 }
 
-/** One sheet for the ledger's filters: whose entries, which kind, or one person's. */
+/** One sheet for the ledger's filters: whose entries, which kind, when, or one person's. */
 @Composable
 private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel) {
     OrbitSheet(
@@ -330,6 +339,7 @@ private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesVie
             ExpenseFilter.entries.map { OrbitFilterOption(stringResource(it.label), it == state.filter) },
             { viewModel.selectFilter(ExpenseFilter.entries[it]) },
         )
+        RangeFilter(state.range, viewModel::selectRange)
         OrbitSectionHeader(stringResource(Res.string.expenses_filter_member), Modifier.fillMaxWidth())
         OrbitGroup(state.filterMembers, key = { it.id }, Modifier.fillMaxWidth()) { person ->
             OrbitMemberRow(

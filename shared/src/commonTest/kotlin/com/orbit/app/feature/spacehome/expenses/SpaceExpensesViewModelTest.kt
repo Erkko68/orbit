@@ -8,6 +8,7 @@ import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.testing.ControlledExpenseRepository
 import com.orbit.app.testing.FakeSpaceRepository
@@ -123,6 +124,25 @@ class SpaceExpensesViewModelTest : ComposeTest() {
         vm.selectFilter(ExpenseFilter.REIMBURSEMENTS)
         assertEquals(listOf(paid), vm.uiState.value.shownEntries.map { it.id })
         assertEquals(2, vm.uiState.value.entries.size)
+    }
+
+    @Test
+    fun aTimeRangeKeepsWhatIsDatedInItWithoutChangingBalances() = runTest {
+        auth.register("ana", "secret", "Ana")
+        val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER, "bea" to Role.MEMBER)
+        val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect() }
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val now = ledger.add("space-1", NewExpense("Now", "ana", mapOf("bea" to 500L), today))
+        ledger.add("space-1", NewExpense("Old", "ana", mapOf("bea" to 300L), today.minus(2, DateTimeUnit.MONTH)))
+        val balances = vm.uiState.value.balances
+
+        vm.selectRange(DateRange.MONTH)
+        assertEquals(listOf(now), vm.uiState.value.shownEntries.map { it.id })
+        assertEquals(1, vm.uiState.value.filterCount)
+        assertEquals(balances, vm.uiState.value.balances)
+        vm.selectRange(DateRange.ANY)
+        assertEquals(2, vm.uiState.value.shownEntries.size)
     }
 
     @Test

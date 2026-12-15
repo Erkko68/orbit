@@ -64,7 +64,6 @@ class ExpenseViewModel(
     auth: AuthRepository,
     private val items: ItemRepository,
     private val receipts: ReceiptTextRecognizer,
-    private val sourceItemId: String = "",
     scanOnOpen: Boolean = false,
 ) : ViewModel() {
     private val drafting = draftCost.isNotEmpty()
@@ -81,8 +80,8 @@ class ExpenseViewModel(
         if (expenseId.isEmpty()) flowOf(emptyList<Expense>()) else expenses.observeExpenses(spaceId),
         auth.session,
         when {
-            // The item whose cost this is, or whose checklist it buys: what the screen is about.
-            itemId.isNotEmpty() || sourceItemId.isNotEmpty() -> items.observeItems(spaceId)
+            // The item whose cost this is: what the screen is about.
+            itemId.isNotEmpty() -> items.observeItems(spaceId)
             // Only names the item an expense came from.
             expenseId.isNotEmpty() -> items.observeItems(spaceId)
                 .decorating("Loading the item of expense $expenseId", emptyList())
@@ -92,7 +91,7 @@ class ExpenseViewModel(
     ) { allSpaces, members, ledger, user, spaceItems ->
         val space = allSpaces.firstOrNull { it.id == spaceId }
         val original = ledger.firstOrNull { it.id == expenseId }
-        val item = spaceItems.firstOrNull { it.id == (itemId.ifEmpty { sourceItemId }) }
+        val item = spaceItems.firstOrNull { it.id == itemId }
         val cost = if (drafting) draft else if (planning) item?.modules?.cost else null
         // What is edited: the ledger entry, or the cost the item plans in the same shape.
         val saved = original?.split ?: cost?.split
@@ -111,8 +110,7 @@ class ExpenseViewModel(
         val decimals = currencyDecimals(currency)
         ExpenseUiState(
             missing = space == null || member == null || (expenseId.isNotEmpty() && original == null) ||
-                    (itemId.isNotEmpty() && item == null) ||
-                    (sourceItemId.isNotEmpty() && item?.modules?.checklist == null),
+                    (itemId.isNotEmpty() && item == null),
             spaceName = space?.name.orEmpty(),
             currency = currency,
             title = original?.title ?: item?.title.orEmpty(),
@@ -124,8 +122,8 @@ class ExpenseViewModel(
             locale = locale,
             original = original,
             saved = saved,
-            sourceItemId = original?.itemId ?: sourceItemId.takeIf { it.isNotEmpty() },
-            sourceItemTitle = spaceItems.firstOrNull { it.id == (original?.itemId ?: sourceItemId) }?.title,
+            sourceItemId = original?.itemId,
+            sourceItemTitle = spaceItems.firstOrNull { it.id == original?.itemId }?.title,
             member = member,
             may = (space?.permissions ?: Permissions()).forRole(member?.role),
         )
@@ -292,7 +290,6 @@ class ExpenseViewModel(
                 expenseId.isEmpty() -> expenses.add(
                     spaceId, NewExpense(
                         state.title.trim(), state.paidBy, split, date,
-                        itemId = state.sourceItemId,
                         customAllocation = state.sharesDraft.customAllocation
                     )
                 )

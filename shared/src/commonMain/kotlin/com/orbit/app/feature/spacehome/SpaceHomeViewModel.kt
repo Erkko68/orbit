@@ -50,15 +50,10 @@ class SpaceHomeViewModel(
             name = space?.name.orEmpty(),
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
-            assistantEnabled = user?.assistantEnabled != false,
             faces = members.faces(),
             may = (space?.permissions ?: Permissions()).forRole(role),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceHomeUiState())
 
     fun selectTab(tab: SpaceHomeTab) = form.update { it.copy(tab = tab) }
-
-    fun openTidyUp() = form.update { it.copy(tidyUpOpen = true) }
-
-    fun closeTidyUp() = form.update { it.copy(tidyUpOpen = false) }
 }

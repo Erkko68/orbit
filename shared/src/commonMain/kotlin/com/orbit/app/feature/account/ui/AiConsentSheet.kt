@@ -18,8 +18,8 @@ import orbit.shared.generated.resources.close
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The notice the assistant asks about on first use (#71), shown in the account: accepting turns the assistant on, and
- * withdrawing a consent already given turns it off and asks again the next time (#112). A failure stays in the sheet.
+ * The notice the assistant page shows until it is accepted (#71), here too: accepting turns the assistant on, and
+ * withdrawing it turns it off, and the page asks again (#112). A failure stays in the sheet.
  */
 @Composable
 internal fun AiConsentSheet(state: AccountUiState, viewModel: AccountViewModel) {

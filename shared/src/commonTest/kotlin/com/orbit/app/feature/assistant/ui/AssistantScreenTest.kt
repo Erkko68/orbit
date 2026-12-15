@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -40,6 +41,7 @@ import com.orbit.app.testing.startTestKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
@@ -59,7 +61,6 @@ class AssistantScreenTest : ComposeTest() {
     private val items = InMemoryItemRepository(auth)
     private val spaces = InMemorySpaceRepository(auth).apply { runBlocking { createSpace("Flat 4B", accent = 0) } }
     private var saved: String? = null
-    private var tidied = 0
 
     @AfterTest
     fun tearDown() {
@@ -74,7 +75,7 @@ class AssistantScreenTest : ComposeTest() {
         startTestKoin(auth = auth, spaces = spaces, items = items, assistant = assistant, dictation = dictation)
         setContent {
             OrbitTheme {
-                AssistantScreen("space-1", {}, { saved = it }, unavailable = unavailable, onTidyUp = { tidied++ })
+                AssistantScreen("space-1", {}, { saved = it }, unavailable = unavailable)
             }
         }
     }
@@ -96,12 +97,15 @@ class AssistantScreenTest : ComposeTest() {
         show(ScriptedAssistantRepository(emptyList()))
 
         onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Stop").assertDoesNotExist()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-        assertEquals(1, tidied)
+        onNodeWithContentDescription("Stop").assertDoesNotExist()
+        onNodeWithText("Tidy up").assertDoesNotExist()
         onNodeWithText("Plan something").performScrollTo().performClick()
         onNodeWithText("What are you planning?").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Stop").performClick()
+        // While nothing is written, the send button stops the chat.
+        onNode(hasSetTextAction()).performTextInput("A trip")
+        onNodeWithContentDescription("Stop").assertDoesNotExist()
+        onNode(hasSetTextAction()).performTextClearance()
+        onNodeWithContentDescription("Stop").performClick()
         onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
     }
 
@@ -113,8 +117,7 @@ class AssistantScreenTest : ComposeTest() {
         onNodeWithContentDescription("Send").assertIsNotEnabled()
         onNodeWithText("Plan something").performScrollTo().performClick()
         onNodeWithText("What are you planning?").assertDoesNotExist()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-        assertEquals(1, tidied)
+        onNodeWithText("Tidy up").assertDoesNotExist()
     }
 
     @Test
@@ -162,7 +165,9 @@ class AssistantScreenTest : ComposeTest() {
         plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.Ask(rooms))))
 
         onNodeWithText("Who lives there?").assertIsDisplayed()
-        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        // Until a chip is picked, the button stops the chat instead.
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertIsDisplayed()
         onNodeWithText("Family").performClick()
         onNodeWithContentDescription("Send").assertIsEnabled().performClick()
 
@@ -296,21 +301,26 @@ class AssistantScreenTest : ComposeTest() {
 
         onNodeWithText("That's all for now").assertIsDisplayed()
         onNodeWithText("Try again").assertDoesNotExist()
-        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        // Nothing to send: the only way on is to stop.
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertIsEnabled()
     }
 
     @Test
-    fun decliningTheConsentSendsNothingAndKeepsWhatWasWritten() = runComposeUiTest {
+    fun withoutTheConsentThePageIsItsNoticeAndAcceptingOpensTheChat() = runComposeUiTest {
         val assistant = ScriptedAssistantRepository(listOf(InterviewStep.Ask(who)))
         val fresh = InMemoryAuthRepository().apply { runBlocking { register("bo@orbit.app", "secret", "Bo") } }
         show(assistant, auth = fresh)
-        say("pay the rent")
 
-        onNodeWithText("Before the assistant starts").assertIsDisplayed()
-        onNodeWithText("Set up by hand").performScrollTo().performClick()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithText("What needs doing?").assertDoesNotExist()
+        onNode(hasSetTextAction()).assertDoesNotExist()
+
+        onNodeWithText("Accept").performClick()
 
         onNodeWithText("Before the assistant starts").assertDoesNotExist()
-        onNodeWithText("pay the rent").assertIsDisplayed()
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
+        assertTrue(runBlocking { fresh.session.first()!!.aiConsent })
         assertEquals(0, assistant.lines.size)
     }
 

@@ -1,9 +1,6 @@
 package com.orbit.app.feature.item.ui
 
 import com.orbit.app.core.PlanDraft
-import com.orbit.app.testing.InMemoryExpenseRepository
-import com.orbit.app.feature.expense.ExpenseViewModel
-import com.orbit.app.feature.expense.ui.ExpenseScreen
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -11,7 +8,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -42,7 +38,6 @@ import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.testing.ControlledItemRepository
-import com.orbit.app.testing.FakeReceiptTextRecognizer
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -63,7 +58,6 @@ import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -131,48 +125,6 @@ class ItemScreenTest : ComposeTest() {
     fun tearDown() {
         viewModels.clear()
         stopKoin()
-    }
-
-    @Test
-    fun aChecklistOpensTheExpenseFormAndBackDiscardsThePurchase() = runComposeUiTest {
-        val id = createItem(
-            NewItem(
-                "Weekly shopping", modules = ItemModules(
-                    checklist = Checklist(listOf(ChecklistEntry("milk", "Milk"))),
-                )
-            )
-        )
-        val itemModel = model(id, items)
-        val ledger = InMemoryExpenseRepository(auth)
-        val expenseModel = ExpenseViewModel(
-            "space-1", "", "", "", ledger, spaces, auth, items, FakeReceiptTextRecognizer(), sourceItemId = id,
-        )
-        var expenseOpen by mutableStateOf(false)
-        setContent {
-            OrbitTheme {
-                if (expenseOpen) {
-                    ExpenseScreen(
-                        "space-1", "", { expenseOpen = false }, sourceItemId = id, viewModel = expenseModel,
-                    )
-                } else {
-                    ItemScreen("space-1", id, {}, viewModel = itemModel, onAddExpense = { expenseOpen = true })
-                }
-            }
-        }
-        list().performScrollToNode(hasText("Add as expense"))
-        onNodeWithText("Add as expense").performClick()
-        onNodeWithText("Save").assertIsNotEnabled()
-        onNode(hasSetTextAction() and hasContentDescription("Amount")).assertIsFocused()
-        onNode(hasSetTextAction() and hasContentDescription("Title")).assertIsDisplayed()
-        onNodeWithText("Date").performScrollTo().assertIsDisplayed()
-        onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo().performTextInput("10")
-        onNodeWithContentDescription("Back").performClick()
-        list().performScrollToNode(hasText("Milk"))
-        onNodeWithText("Milk").assertIsDisplayed()
-        assertTrue(runBlocking { ledger.observeExpenses("space-1").first().isEmpty() })
-        assertFalse(runBlocking {
-            items.observeItems("space-1").first().single().modules.checklist!!.entries.single().checked
-        })
     }
 
     @Test

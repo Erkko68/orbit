@@ -96,6 +96,7 @@ This file holds the rules. The background to them (architecture, schema, roles, 
 - No hardcoded colors: only `core/designsystem/theme/Color.kt` defines colors.
 - Brand palette only: no dynamic (wallpaper) color.
 - Contrast: every text/background pair must pass WCAG AA (4.5:1). Re-check before changing any scheme mapping.
+  - High contrast follows the phone (Android's contrast level, iOS's Increase Contrast), never an app setting: each theme has a high-contrast variant in `Color.kt` where every pair is 7:1, checked by `ComponentContrastTest`.
   - `primary` is ink (`#0E1230`) in light and paper (`#F3F4F9`) in dark, on purpose: what matters most is the strongest contrast, and text never depends on a hue.
   - Text on a vivid or partner fill is always `Ink`. Fills take no other text colour.
   - Fills are decorative on the page (under 3:1): a selected tab or a done row also changes ink or shows a tick, and a balance has its sign and words, so colour never carries the meaning alone.

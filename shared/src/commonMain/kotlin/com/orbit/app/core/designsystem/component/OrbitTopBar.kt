@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +47,8 @@ private val ChevronSize = 18.dp
  * Top of a screen, passed to [OrbitScreen]'s `topBar`. It is the page's colour, so what scrolls under it is hidden: an optional
  * [navigationIcon] (back), [title], big and after the Orbit mark when [showMark] is set, and [actions]. With [onTitleClick] the
  * title is a soft button with the mark and a chevron, which [onTitleClickLabel] names for screen readers, such as a
- * space's name that opens the list of spaces. Built on stable APIs because M3's `TopAppBar` is experimental. It pads
+ * space's name that opens the list of spaces; it then has half the bar, and [actions] the other half: give a part of
+ * them that can shrink, such as an [OrbitFaceStack], `Modifier.weight(1f, fill = false)`. Built on stable APIs because M3's `TopAppBar` is experimental. It pads
  * itself below the status bar.
  */
 @Composable
@@ -60,36 +63,46 @@ fun OrbitTopBar(
 ) {
     val insets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val page by animateColorAsState(OrbitTheme.accent.page, OrbitMotion.effects())
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(page)
-            .windowInsetsPadding(insets)
-            .heightIn(min = TopBarHeight)
-            .padding(horizontal = OrbitSpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        navigationIcon?.invoke()
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (onTitleClick != null) {
-                TitleButton(title, onTitleClick, onTitleClickLabel)
-            } else {
-                Row(
-                    modifier = if (navigationIcon == null) Modifier.padding(start = OrbitSpacing.sm) else Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (showMark) {
-                        OrbitMark(size = OrbitMarkSize.Medium)
-                        BarTitle(title, style = MaterialTheme.typography.titleLarge)
-                    } else {
-                        BarTitle(title)
+    // A plain row sets no content colour, and a screen drawn outside OrbitScreen's scaffold (a space's home) gives
+    // none either: its icons would be black on a dark page.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(page)
+                .windowInsetsPadding(insets)
+                .heightIn(min = TopBarHeight)
+                .padding(horizontal = OrbitSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigationIcon?.invoke()
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (onTitleClick != null) {
+                    TitleButton(title, onTitleClick, onTitleClickLabel)
+                } else {
+                    Row(
+                        modifier = if (navigationIcon == null) Modifier.padding(start = OrbitSpacing.sm) else Modifier,
+                        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showMark) {
+                            OrbitMark(size = OrbitMarkSize.Medium)
+                            BarTitle(title, style = MaterialTheme.typography.titleLarge)
+                        } else {
+                            BarTitle(title)
+                        }
                     }
                 }
             }
+            // A title that opens something takes half the bar and its actions the other half, so a crowd of faces
+            // among them shrinks to what is left instead of pushing the name out.
+            Row(
+                (if (onTitleClick != null) Modifier.weight(1f, fill = false) else Modifier).padding(end = OrbitSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
         }
-        Row(Modifier.padding(end = OrbitSpacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 

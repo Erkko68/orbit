@@ -29,6 +29,7 @@ import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitMonth
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.orbitGroup
+import com.orbit.app.core.designsystem.component.orbitItem
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.shortDateLabel
 import com.orbit.app.domain.model.ContextualTip
@@ -79,13 +80,11 @@ import org.koin.core.parameter.parametersOf
  * The Tasks destination: what is to do, day by day in a list or on a calendar. One row of buttons over both switches
  * between the two, opens the filters, and opens what is completed through [onOpenCompleted]. A row opens in place, and
  * only an open one can be marked as done, with an undo after. The add button starts an item through [onNewItem], on the
- * day picked in the calendar if it is shown. [topBar] and [bottomBar] are the space's.
+ * day picked in the calendar if it is shown.
  */
 @Composable
 internal fun SpaceItemsTab(
     spaceId: String,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit,
     onOpenItem: (String) -> Unit,
     onNewItem: (LocalDate?) -> Unit,
     onOpenCompleted: () -> Unit,
@@ -95,8 +94,6 @@ internal fun SpaceItemsTab(
     val snackbar = remember { SnackbarHostState() }
     DoneNotice(state.justDone, snackbar, viewModel)
     OrbitScreen(
-        topBar = topBar,
-        bottomBar = bottomBar,
         floatingActionButton = {
             OrbitAddButton(
                 label = state.pickedDay?.let { stringResource(Res.string.space_add_on_day, shortDateLabel(it, state.today)) }
@@ -129,7 +126,9 @@ internal fun SpaceItemsTab(
             }
         },
     )
-    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
+    SpaceItemFilterSheet(
+        state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::selectRange, viewModel::dismissFilters,
+    )
 }
 
 /** How much there is to do, and the buttons over the list, the most used one first. */
@@ -203,7 +202,8 @@ private fun LazyListScope.calendar(state: SpaceItemsUiState, viewModel: SpaceIte
             onPrevious = viewModel::previousMonth,
             nextLabel = stringResource(Res.string.calendar_next_month),
             onNext = viewModel::nextMonth,
-            modifier = Modifier.fillMaxWidth().padding(top = OrbitSpacing.sm),
+            // It glides in and out as the view switches, as the rows do.
+            modifier = orbitItem(Modifier.fillMaxWidth().padding(top = OrbitSpacing.sm)),
             todayLabel = stringResource(Res.string.item_due_today),
             todayHighlighted = calendar.isAwayFrom(state.today),
             onToday = viewModel::goToToday,

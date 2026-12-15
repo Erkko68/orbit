@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -39,12 +40,15 @@ fun OrbitTaskRow(
 ) {
     OrbitGroupRow(modifier, onClick = onClick, done = checked) {
         OrbitCheck(checked, onCheckedChange, checkDescription, enabled = enabled, compact = true)
-        TaskWords(title, label, done = checked, overdue, Modifier.weight(1f), summary, labelMaxLines, warnings)
-        if (faces.isNotEmpty()) OrbitFaceStack(faces)
+        TaskWords(title, label, done = checked, overdue, Modifier.weight(1f), summary, labelMaxLines, warnings, faces)
     }
 }
 
-/** What an item's row says: its title, quiet once [done], a line of [summary], its [label] and its [warnings]. */
+/**
+ * What an item's row says: its title, quiet once [done], a line of [summary], its [label] and its [warnings], then the
+ * [faces] of who has it at the end. The words are measured first: the faces take what they leave, never less than one
+ * face and its "+N", so a crowd never hides what the item is.
+ */
 @Composable
 internal fun TaskWords(
     title: String,
@@ -55,9 +59,41 @@ internal fun TaskWords(
     summary: String? = null,
     labelMaxLines: Int = 1,
     warnings: List<String> = emptyList(),
+    faces: List<OrbitFace> = emptyList(),
+) {
+    Layout(
+        content = {
+            Words(title, label, done, overdue, summary, labelMaxLines, warnings)
+            if (faces.isNotEmpty()) OrbitFaceStack(faces)
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = OrbitSpacing.md.roundToPx()
+        val reserved = if (measurables.size > 1) faceStackMinWidth().roundToPx() + gap else 0
+        val words = measurables[0].measure(loose.copy(maxWidth = (constraints.maxWidth - reserved).coerceAtLeast(0)))
+        val stack = measurables.getOrNull(1)
+            ?.measure(loose.copy(maxWidth = (constraints.maxWidth - words.width - gap).coerceAtLeast(0)))
+        val height = maxOf(words.height, stack?.height ?: 0, constraints.minHeight)
+        layout(constraints.maxWidth, height) {
+            words.place(0, (height - words.height) / 2)
+            stack?.place(constraints.maxWidth - stack.width, (height - stack.height) / 2)
+        }
+    }
+}
+
+@Composable
+private fun Words(
+    title: String,
+    label: String?,
+    done: Boolean,
+    overdue: Boolean,
+    summary: String?,
+    labelMaxLines: Int,
+    warnings: List<String>,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
+    Column(verticalArrangement = Arrangement.spacedBy(OrbitSpacing.xs)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,

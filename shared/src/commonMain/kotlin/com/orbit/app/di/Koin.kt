@@ -35,7 +35,6 @@ import com.orbit.app.feature.account.AccountViewModel
 import com.orbit.app.feature.account.export.ExportDataViewModel
 import com.orbit.app.feature.activity.ActivityViewModel
 import com.orbit.app.feature.assistant.AssistantViewModel
-import com.orbit.app.feature.assistant.consent.AiConsentViewModel
 import com.orbit.app.feature.assistant.dictation.DictationViewModel
 import com.orbit.app.feature.auth.CreateAccountViewModel
 import com.orbit.app.feature.auth.SessionViewModel
@@ -133,7 +132,6 @@ val featureModule = module {
     viewModelOf(::PlanReviewViewModel)
     viewModelOf(::SpaceTemplateViewModel)
     viewModelOf(::DictationViewModel)
-    viewModelOf(::AiConsentViewModel)
     viewModelOf(::SessionViewModel)
     viewModelOf(::SignInViewModel)
     viewModelOf(::CreateAccountViewModel)

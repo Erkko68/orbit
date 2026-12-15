@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 // Three key colours, each used as tones of one palette (#293): a cool neutral for the page, panels and text, the brand
 // blue and a warm coral. The number after a name is its tone, CIELAB L*: two tones 50 apart are at least 4.5:1, so the
 // tone alone says whether text can sit on a fill. Error and the two balance fills are the only colours outside the three.
+//
+// Each theme has a high-contrast variant, taken when the phone asks for more contrast (Android's contrast level, iOS's
+// Increase Contrast): every text pair is 7:1 (WCAG AAA) and the page, a panel and a field stand further apart.
 
 // Ink and paper: text and the primary action, whatever the space.
 val Ink = Color(0xFF0E1230)
@@ -23,12 +26,15 @@ val InkSoft = Color(0xFF2A2E4E)
 private val Neutral6 = Color(0xFF131318)
 private val Neutral17 = Color(0xFF2A292F)
 private val Neutral22 = Color(0xFF35343A)
+private val Neutral25 = Color(0xFF3B3B41)
 private val Neutral30 = Color(0xFF47464C)
 private val Neutral40 = Color(0xFF5E5E64)
 private val Neutral50 = Color(0xFF77767D)
 private val Neutral60 = Color(0xFF919097)
 private val Neutral70 = Color(0xFFABAAB2)
 private val Neutral80 = Color(0xFFC6C6CD)
+private val Neutral87 = Color(0xFFDAD9E1)
+private val Neutral90 = Color(0xFFE2E2E9)
 private val Neutral92 = Color(0xFFE8E7EF)
 private val Neutral94 = Color(0xFFEEEDF5)
 
@@ -52,8 +58,11 @@ private val Coral70 = Color(0xFFFF8B6C)
 private val Coral80 = Color(0xFFFEB5A0)
 private val Coral90 = Color(0xFFFFDBD1)
 
-private val DangerLight = Color(0xFFB3261E)
-private val DangerDark = Color(0xFFFF8A80)
+// Error is a crimson, 25 degrees of hue away from the coral, so an owed balance never reads as a failure.
+private val Crimson30 = Color(0xFF91012F)
+private val Crimson40 = Color(0xFFBC0840)
+private val Crimson70 = Color(0xFFFF8797)
+private val Crimson90 = Color(0xFFFEDADC)
 
 // Surface roles: `surface` is the flat page, `surfaceBright` a panel and `surfaceContainer` the sunk fill of a field or
 // a chip. M3 components that default to the container roles read as panels or sunk fills without further styling.
@@ -89,7 +98,7 @@ internal val LightColors = lightColorScheme(
     inverseOnSurface = White,
     outline = Neutral50,
     outlineVariant = Neutral80,
-    error = DangerLight,
+    error = Crimson40,
     onError = White,
 )
 
@@ -123,8 +132,40 @@ internal val DarkColors = darkColorScheme(
     inverseOnSurface = Ink,
     outline = Neutral60,
     outlineVariant = Neutral22,
-    error = DangerDark,
+    error = Crimson70,
     onError = Ink,
+)
+
+// More contrast: the secondary text and the error a tone further from their fills, and the page, a panel and a field
+// each a clear step apart.
+internal val LightHighContrastColors = LightColors.copy(
+    primaryContainer = Neutral90,
+    secondary = Blue30,
+    background = Neutral87,
+    surface = Neutral87,
+    surfaceVariant = Neutral90,
+    onSurfaceVariant = Neutral25,
+    surfaceContainer = Neutral90,
+    surfaceContainerHighest = Neutral90,
+    outline = Neutral30,
+    outlineVariant = Neutral50,
+    error = Crimson30,
+)
+
+internal val DarkHighContrastColors = DarkColors.copy(
+    primaryContainer = Neutral30,
+    tertiaryContainer = Neutral30,
+    surfaceVariant = Neutral30,
+    onSurfaceVariant = Neutral90,
+    surfaceContainerLowest = Neutral22,
+    surfaceContainerLow = Neutral22,
+    surfaceContainer = Neutral30,
+    surfaceContainerHigh = Neutral22,
+    surfaceContainerHighest = Neutral30,
+    surfaceBright = Neutral22,
+    outline = Neutral80,
+    outlineVariant = Neutral50,
+    error = Crimson90,
 )
 
 /**
@@ -201,3 +242,10 @@ internal val DarkOrbitColors = OrbitColors(
     credit = CreditFill,
     debit = DebitFill,
 )
+
+internal val LightHighContrastOrbitColors = LightOrbitColors.copy(
+    brand = LightOrbitColors.brand.copy(fill = Blue70, page = Neutral87),
+    inkTertiary = Neutral30,
+)
+
+internal val DarkHighContrastOrbitColors = DarkOrbitColors.copy(inkTertiary = Neutral80)

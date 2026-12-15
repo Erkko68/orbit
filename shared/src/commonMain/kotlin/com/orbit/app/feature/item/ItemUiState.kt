@@ -248,9 +248,6 @@ data class ItemUiState(
 
     val hasEntries: Boolean get() = entries.isNotEmpty()
 
-    /** A ledger expense needs an existing checklist item to link back to. */
-    val canAddExpense: Boolean get() = !isNew && loaded && !submitting && modules.checklist != null && may.expenses
-
     /** One list, what is left first. An entry just ticked keeps its place for a moment. */
     val shownEntries: List<ChecklistEntry> get() = checklistDraft.shown(entries)
 

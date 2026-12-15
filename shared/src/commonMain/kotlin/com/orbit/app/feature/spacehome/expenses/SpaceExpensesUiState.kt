@@ -7,6 +7,7 @@ import com.orbit.app.domain.model.Expense
 import com.orbit.app.domain.model.ExpenseKind
 import com.orbit.app.domain.model.MemberBalance
 import com.orbit.app.domain.model.SuggestedPayment
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.domain.usecase.filterExpenses
 import com.orbit.app.feature.item.ItemFace
@@ -33,6 +34,7 @@ data class SpaceExpensesUiState(
     val failed: Boolean = false,
     val filter: ExpenseFilter = ExpenseFilter.ALL,
     val memberFilter: MemberFilter = MemberFilter.All,
+    val range: DateRange = DateRange.ANY,
     /** The filter sheet is open. */
     val filtering: Boolean = false,
     /** Who owes whom is shown instead of the ledger. */
@@ -50,12 +52,13 @@ data class SpaceExpensesUiState(
 
     /** How many filters the sheet has on: the button that opens it shows the count. */
     val filterCount: Int
-        get() = (if (memberFilter == MemberFilter.All) 0 else 1) + (if (filter == ExpenseFilter.ALL) 0 else 1)
+        get() = (if (memberFilter == MemberFilter.All) 0 else 1) + (if (filter == ExpenseFilter.ALL) 0 else 1) +
+                (if (range == DateRange.ANY) 0 else 1)
 
     /** The filters affect the ledger alone, never balances or settlement proposals. */
     val shownEntries: List<Expense>
         get() = if (memberFilter == MemberFilter.Mine && me == null) emptyList() else
-            filterExpenses(entries, filteredMemberId).filter(filter.matches)
+            filterExpenses(entries, filteredMemberId).filter { filter.matches(it) && range.contains(it.date, today) }
 
     val filterMembers: List<ItemFace> get() = faces.values.sortedWith(compareBy({ it.name }, { it.id }))
 

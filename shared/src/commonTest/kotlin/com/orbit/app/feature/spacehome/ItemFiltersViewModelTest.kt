@@ -11,6 +11,7 @@ import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Recurrence
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.Schedule
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.spacehome.items.SpaceItemsViewModel
@@ -40,6 +41,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.todayIn
 
@@ -120,6 +122,22 @@ class ItemFiltersViewModelTest {
         vm.selectMemberFilter(MemberFilter.All)
         vm.selectKind(ItemKindFilter.ALL)
         assertEquals(4, titles().size)
+    }
+
+    @Test
+    fun aTimeRangeKeepsWhatIsDueByItsEndAndCountsAsAFilter() = runTest {
+        val id = seed()
+        items.create(id, NewItem("Undated"))
+        items.create(id, NewItem("Next year", modules = ItemModules(schedule = Schedule(today.plus(1, DateTimeUnit.YEAR)))))
+        val vm = SpaceItemsViewModel(id, items, spaces, auth)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        fun titles() = vm.uiState.value.items.map { it.title }.toSet()
+        assertEquals(6, titles().size)
+        vm.selectRange(DateRange.TODAY)
+        assertEquals(setOf("Anyone", "Ana list", "Bea chore", "Ana bill"), titles())
+        assertEquals(1, vm.uiState.value.filters.activeCount)
+        vm.selectRange(DateRange.ANY)
+        assertEquals(6, titles().size)
     }
 
     @Test

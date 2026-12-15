@@ -23,10 +23,17 @@ data class ChatMessage(
 data class RemovalRow(val itemId: String, val title: String, val reason: String, val ticked: Boolean = true)
 
 data class AssistantUiState(
-    /** The user accepted what the assistant sends (#71). Asked when they first send something. */
+    /**
+     * The user accepted what the assistant sends (#71), which is what turns it on (#112). Until then the page is the
+     * notice, with nothing to write in.
+     */
     val consented: Boolean = false,
-    /** The consent notice is shown: what the user wrote waits for it. */
-    val askingConsent: Boolean = false,
+    /** [consented] is read from the profile: until then the page shows neither the notice nor the chat. */
+    val consentKnown: Boolean = false,
+    /** Their acceptance is being saved: the button waits for it. */
+    val accepting: Boolean = false,
+    /** Saving their acceptance failed. Cleared by the next attempt. */
+    val acceptFailed: Boolean = false,
     /** The assistant asks one question at a time, towards a plan. Off, each message is a line to add. */
     val planning: Boolean = false,
     /** The chat so far, oldest first. */
@@ -93,7 +100,15 @@ data class AssistantUiState(
 
     /** Between two questions there is nothing to answer: after a failure, Try again or Back go on. */
     val canSend: Boolean
-        get() = !loading && !saving && (selected.isNotEmpty() || text.isNotBlank()) && (question != null || answered == 0)
+        get() = consented && !loading && !saving && (selected.isNotEmpty() || text.isNotBlank()) &&
+                (question != null || answered == 0)
+
+    /**
+     * A chat is going and nothing is written or picked: the send button stops it instead. Not while a plan or a
+     * removal is being saved, which must finish.
+     */
+    val canStop: Boolean
+        get() = (planning || messages.isNotEmpty()) && text.isBlank() && selected.isEmpty() && !saving && !deleting
 
     /** Asking again can help: a refusal (quota, switched off) cannot be retried. */
     val canRetry: Boolean get() = error?.retryable == true

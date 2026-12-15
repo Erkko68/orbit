@@ -49,13 +49,11 @@
     <string name="account_delete_password">Your password</string>
     <string name="account_delete_hand_over">Hand these spaces over to someone else first, or delete them: %1$s</string>
     <string name="account_assistant">Assistant</string>
-    <string name="account_assistant_body">Suggests plans for your spaces. You can always add items by hand.</string>
-    <string name="account_ai_consent">AI consent</string>
     <string name="account_ai_consent_title">AI consent</string>
-    <string name="account_ai_consent_given">You accepted what the assistant sends to Orbit's own server.</string>
-    <string name="account_ai_consent_missing">Not accepted yet. The assistant asks before it starts.</string>
+    <string name="account_ai_consent_given">On. You accepted what it sends to Orbit's own server.</string>
+    <string name="account_ai_consent_missing">Off. It turns on once you accept what it sends.</string>
     <string name="account_ai_consent_withdraw">Withdraw consent</string>
-    <string name="account_ai_consent_withdraw_warning">The assistant turns off. If you turn it on again, Orbit asks first.</string>
+    <string name="account_ai_consent_withdraw_warning">The assistant turns off. It asks again before you next use it.</string>
     <!-- Create account -->
     <string name="create_account_title">Create your account</string>
     <string name="create_account_subtitle">Get started and organize your shared spaces together.</string>
@@ -79,7 +77,6 @@
     <string name="spaces_new">New space</string>
     <string name="spaces_setup_assistant">Set up with the assistant</string>
     <string name="assistant_offline">The assistant needs a connection. You can still add items by hand.</string>
-    <string name="assistant_off">The assistant is turned off in your account. You can still add items by hand.</string>
     <string name="assistant_not_allowed">Only those who may plan for everyone can use the assistant here. You can still add your own tasks by hand.</string>
     <string name="spaces_setup_template">Start from a template</string>
     <!-- Space templates -->
@@ -137,6 +134,11 @@
     </plurals>
     <string name="filter_all">All</string>
     <string name="filter_mine">Mine</string>
+    <string name="filter_when">When</string>
+    <string name="filter_any_time">Any time</string>
+    <string name="filter_today">Today</string>
+    <string name="filter_this_week">This week</string>
+    <string name="filter_this_month">This month</string>
     <string name="filter_everyone">Everyone</string>
     <string name="filter_lists">Lists</string>
     <string name="filter_expenses">Expenses</string>
@@ -405,7 +407,6 @@
     <string name="ai_consent_body">To suggest a plan, Orbit sends your answers, and the titles of the space's items and the names of its members, to the assistant on Orbit's own server, where its AI model runs. They travel encrypted through Cloudflare, and the server does not keep them.</string>
     <string name="ai_consent_nothing_saved">Nothing is saved until you review the plan and confirm it.</string>
     <string name="ai_consent_accept">Accept</string>
-    <string name="ai_consent_manual">Set up by hand</string>
     <string name="ai_consent_failed">Could not save your answer. Try again.</string>
     <string name="member_you">You</string>
     <string name="member_role_failed">Could not change the role. Try again.</string>
@@ -522,15 +523,15 @@
     <string name="expense_lines">By line</string>
     <string name="expense_percent_sign">%</string>
     <string name="expense_percent">%1$s%</string>
-    <string name="expense_equal_hint">Everyone pays the same.</string>
-    <string name="expense_exact_hint">Type what some pay, and the rest share what is left.</string>
-    <string name="expense_percentages_hint">Percentages that add up to 100%. Changing mode can round the shares.</string>
+    <string name="expense_equal_hint">Same for everyone.</string>
+    <string name="expense_exact_hint">Set some, the rest split what is left.</string>
+    <string name="expense_percentages_hint">They add up to 100%.</string>
     <string name="expense_make_automatic_person">Make %1$s automatic</string>
     <string name="expense_automatic_share">Automatic share for %1$s</string>
     <string name="expense_conversion_failed">Complete a valid split before converting to this mode.</string>
     <string name="expense_share_unavailable">—</string>
-    <string name="expense_weights_hint">Whole numbers, such as 2 : 1 : 1.</string>
-    <string name="expense_lines_hint">Each line is paid by who had it.</string>
+    <string name="expense_weights_hint">Shares such as 2 : 1 : 1.</string>
+    <string name="expense_lines_hint">Each line, by who had it.</string>
     <string name="expense_weight_share">Weight for %1$s</string>
     <string name="expense_share">Share for %1$s</string>
     <string name="expense_exact_help">Enter a valid total and a valid share for each selected person. Use 0 if they owe nothing.</string>
@@ -620,7 +621,6 @@
     <string name="expense_bought_confirm">Mark as bought</string>
     <string name="expense_bought_failed">Some could not be ticked. Try again, or close to leave them.</string>
     <!-- Checklist to expense (#60) -->
-    <string name="checklist_add_expense">Add as expense</string>
     <!-- Plan review board (#75) -->
     <string name="plan_title">Review the plan</string>
     <string name="plan_proposed">Proposed</string>

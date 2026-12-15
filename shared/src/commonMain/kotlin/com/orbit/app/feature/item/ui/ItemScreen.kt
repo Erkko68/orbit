@@ -40,7 +40,6 @@ import com.orbit.app.feature.item.ItemUiState
 import com.orbit.app.feature.item.ItemViewModel
 import com.orbit.app.feature.item.history.ItemHistory
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.checklist_add_expense
 import orbit.shared.generated.resources.checklist_check_entry
 import orbit.shared.generated.resources.checklist_uncheck_entry
 import orbit.shared.generated.resources.cost_invalid
@@ -113,7 +112,6 @@ fun ItemScreen(
     onOpenCost: (draftCost: String) -> Unit = {},
     plannedCost: String = "",
     onPlannedCostTaken: () -> Unit = {},
-    onAddExpense: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // What the expense screen planned for a new item, kept with the rest of it until Create.
@@ -149,7 +147,7 @@ fun ItemScreen(
         },
         primaryAction = primaryAction(state, viewModel),
         collapsingTopBar = true,
-        list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense) },
+        list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost) },
     )
     state.scheduleDraft?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
     state.checklistDraft.editing?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
@@ -230,7 +228,6 @@ private fun LazyListScope.itemBody(
     spaceId: String,
     itemId: String,
     onOpenCost: (String) -> Unit,
-    onAddExpense: () -> Unit,
 ) {
     when {
         state.loading -> item {
@@ -255,7 +252,7 @@ private fun LazyListScope.itemBody(
             )
         }
 
-        else -> itemForm(state, viewModel, spaceId, itemId, onOpenCost, onAddExpense)
+        else -> itemForm(state, viewModel, spaceId, itemId, onOpenCost)
     }
 }
 
@@ -266,7 +263,6 @@ private fun LazyListScope.itemForm(
     spaceId: String,
     itemId: String,
     onOpenCost: (String) -> Unit,
-    onAddExpense: () -> Unit,
 ) {
     if (state.failed) {
         item(key = "failed") { OrbitErrorText(stringResource(Res.string.item_action_failed)) }
@@ -303,16 +299,6 @@ private fun LazyListScope.itemForm(
         )
     }
     checklist(state, viewModel)
-    if (state.canAddExpense) {
-        gap("add-expense")
-        item(key = "add-expense") {
-            OrbitTonalButton(
-                text = stringResource(Res.string.checklist_add_expense),
-                onClick = onAddExpense,
-                modifier = orbitItem(Modifier.fillMaxWidth()),
-            )
-        }
-    }
     if (!state.isNew) {
         item(key = "history") { ItemHistory(spaceId, itemId, orbitItem(Modifier.fillMaxWidth())) }
     }

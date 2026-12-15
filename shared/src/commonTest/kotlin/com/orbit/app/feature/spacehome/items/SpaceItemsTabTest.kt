@@ -72,7 +72,7 @@ class SpaceItemsTabTest : ComposeTest() {
     private fun ComposeUiTest.show() {
         startTestKoin(auth, spaces, items)
         setContent {
-            OrbitTheme { SpaceItemsTab(spaceId, {}, {}, { opened += it }, { added += it }, { history++ }) }
+            OrbitTheme { SpaceItemsTab(spaceId, { opened += it }, { added += it }, { history++ }) }
         }
     }
 

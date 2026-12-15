@@ -49,7 +49,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
     }
 
     @Test
-    fun showsFourFacesOfTheMembersAndCountsTheRest() = runComposeUiTest {
+    fun theNameComesFirstAndTheFacesCountWhoDoesNotFit() = runComposeUiTest {
         auth.signIn("Ana", "secret")
         val spaces = FakeSpaceRepository.withMembers(
             "Ana" to Role.OWNER,
@@ -78,9 +78,9 @@ class SpaceHomeWithDataTest : ComposeTest() {
             }
         }
         onNodeWithText("Flat 4B").assertIsDisplayed()
-        onNodeWithContentDescription("Di").assertExists()
-        onNodeWithContentDescription("Ed").assertDoesNotExist()
-        onNodeWithText("+2", useUnmergedTree = true).assertExists()
+        onNodeWithContentDescription("Ana").assertExists()
+        onNodeWithContentDescription("Flo").assertDoesNotExist()
+        onNodeWithText("+", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -134,7 +134,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         fun status() = runBlocking { items.observeItems(space.id).first().single { it.id == itemId } }.status
         startTestKoin(auth, spaces, items)
         val opened = mutableListOf<String>()
-        setContent { OrbitTheme { SpaceItemsTab(space.id, {}, {}, { opened += it }, {}, {}) } }
+        setContent { OrbitTheme { SpaceItemsTab(space.id, { opened += it }, {}, {}) } }
 
         onNodeWithText("Mark as done").assertDoesNotExist()
         onNodeWithText("Buy bread").performClick()

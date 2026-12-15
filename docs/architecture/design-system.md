@@ -63,7 +63,7 @@ All in `core/designsystem/component/`, each with a UI test in `commonTest`. Befo
 | `OrbitMoneyField` | The amount a form is about, such as an expense's total: its own panel with a big number in the data type. `focusOnStart` optionally focuses the amount and opens its decimal keyboard |
 | `OrbitCodeTiles` | A short code, one character per tile, coming in tile by tile when it is made |
 | `OrbitChatBubble` | One message of a chat (the assistant): the other side's on a panel at the left, the user's in blue at the right. Takes what answers it, such as chips, and a spinner while it is written |
-| `OrbitChatComposer` | The bottom of a chat, in `OrbitScreen`'s `bottomBar`: a field and a round send button, above the keyboard |
+| `OrbitChatComposer` | The bottom of a chat, in `OrbitScreen`'s `bottomBar`: a field and a round send button, above the keyboard. With a stop, the button turns into it while nothing is written |
 | `OrbitAvatar` | A member's photo or initials |
 | `OrbitFaceStack` | Who has something: up to four still faces and "+N". Tappable as one button, as in a space's top bar |
 | `OrbitShapeBadge` | An icon or the mark on an expressive shape |

@@ -91,7 +91,11 @@ fun OrbitMonth(
                 onDragEnd = {
                     if (drag <= -SwipeDistance.toPx()) toNext() else if (drag >= SwipeDistance.toPx()) toPrevious()
                 },
-            ) { _, amount -> drag += amount }
+            ) { change, amount ->
+                // Taken here, so the destinations around the month do not swipe with it.
+                change.consume()
+                drag += amount
+            }
         },
     ) {
         OrbitMonthSelector(

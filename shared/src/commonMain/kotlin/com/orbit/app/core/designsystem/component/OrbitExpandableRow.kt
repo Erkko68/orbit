@@ -66,8 +66,7 @@ fun OrbitExpandableRow(
             }
         },
     ) {
-        TaskWords(title, label, done, overdue, Modifier.weight(1f), warnings = warnings)
-        if (faces.isNotEmpty()) OrbitFaceStack(faces)
+        TaskWords(title, label, done, overdue, Modifier.weight(1f), warnings = warnings, faces = faces)
         Icon(
             painter = painterResource(Res.drawable.ic_expand_more),
             contentDescription = null,

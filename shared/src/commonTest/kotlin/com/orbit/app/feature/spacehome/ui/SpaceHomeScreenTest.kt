@@ -11,12 +11,15 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.domain.model.NewItem
 import com.orbit.app.testing.FakeConnectivity
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -27,6 +30,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
 
@@ -38,6 +43,7 @@ class SpaceHomeScreenTest : ComposeTest() {
     private val connectivity = FakeConnectivity()
     private val spaceId = runBlocking {
         auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+        auth.acceptAiConsent()
         spaces.createSpace("Flat 4B", accent = 0)
     }
     private val opened = mutableListOf<String>()
@@ -102,6 +108,20 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
+    fun aSwipeMovesToTheDestinationBesideAndTheBarFollows() = runComposeUiTest {
+        showTheSpace()
+
+        onRoot().performTouchInput { swipeLeft() }
+        onNode(tab("Expenses")).assertIsSelected()
+        onNodeWithText("You're settled up").assertIsDisplayed()
+
+        onRoot().performTouchInput { swipeRight() }
+        onRoot().performTouchInput { swipeRight() }
+        onNode(tab("Assistant")).assertIsSelected()
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun theTopBarOpensTheSpacesTheSettingsAndTheAccount() = runComposeUiTest {
         showTheSpace()
 
@@ -124,16 +144,6 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
-    fun tidyUpOpensFromTheAssistantAndProposesWhatRepeats() = runComposeUiTest {
-        runBlocking { repeat(2) { items.create(spaceId, NewItem("Bins")) } }
-        showTheSpace()
-        onNode(tab("Assistant")).performClick()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-
-        onNodeWithText("Delete 1 item").assertExists()
-    }
-
-    @Test
     fun offlineTheAssistantSaysWhyAndTasksStillAdd() = runComposeUiTest {
         connectivity.setOnline(false)
         showTheSpace()
@@ -147,11 +157,17 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
-    fun theAssistantTurnedOffSaysSo() = runComposeUiTest {
-        runBlocking { auth.setAssistantEnabled(false) }
+    fun withoutItsConsentTheAssistantIsItsNoticeUntilAccepted() = runComposeUiTest {
+        runBlocking { auth.withdrawAiConsent() }
         showTheSpace()
         onNode(tab("Assistant")).performClick()
 
-        onNodeWithText("The assistant is turned off", substring = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithText("Accept").performClick()
+
+        onNodeWithText("Before the assistant starts").assertDoesNotExist()
+        onNodeWithContentDescription("Send").assertExists()
+        assertTrue(runBlocking { auth.session.first()!!.aiConsent })
     }
 }

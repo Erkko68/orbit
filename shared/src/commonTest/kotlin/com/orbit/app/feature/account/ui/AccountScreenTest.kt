@@ -147,56 +147,30 @@ class AccountScreenTest : ComposeTest() {
     }
 
     @Test
-    fun showsTheAssistantSwitchAndItsConsent() = runComposeUiTest {
+    fun theAssistantIsOffUntilItsNoticeIsAccepted() = runComposeUiTest {
         show()
 
-        onNodeWithText("Assistant").performScrollTo().assertIsDisplayed()
-        onNodeWithText("AI consent").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Not accepted yet. The assistant asks before it starts.").assertIsDisplayed()
-    }
-
-    @Test
-    fun theSwitchTurnsTheAssistantOffAndOnAgainAfterTheNotice() = runComposeUiTest {
-        show()
-
-        onNodeWithText("Assistant").performScrollTo().performClick()
-        assertEquals(false, runBlocking { auth.session.first() }?.assistantEnabled)
-
-        // There is no consent yet, so on again asks for it first and changes nothing until it is accepted.
+        onNodeWithText("Off. It turns on once you accept what it sends.").performScrollTo().assertIsDisplayed()
         onNodeWithText("Assistant").performScrollTo().performClick()
         onNodeWithText("Nothing is saved until you review the plan and confirm it.").assertIsDisplayed()
-        assertEquals(false, runBlocking { auth.session.first() }?.assistantEnabled)
-
         dialogButton("Accept").performClick()
 
         onNodeWithText("Nothing is saved until you review the plan and confirm it.").assertDoesNotExist()
-        assertEquals(true, runBlocking { auth.session.first() }?.assistantEnabled)
         assertEquals(true, runBlocking { auth.session.first() }?.aiConsent)
+        onNodeWithText("On. You accepted what it sends to Orbit's own server.").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun withdrawsTheConsentFromItsSheet() = runComposeUiTest {
+    fun withdrawingTheConsentTurnsTheAssistantOff() = runComposeUiTest {
         runBlocking { auth.acceptAiConsent() }
         show()
 
-        onNodeWithText("You accepted what the assistant sends to Orbit's own server.").performScrollTo().assertIsDisplayed()
-        onNodeWithText("AI consent").performScrollTo().performClick()
-        onNodeWithText("The assistant turns off. If you turn it on again, Orbit asks first.").assertIsDisplayed()
+        onNodeWithText("Assistant").performScrollTo().performClick()
+        onNodeWithText("The assistant turns off. It asks again before you next use it.").assertIsDisplayed()
         dialogButton("Withdraw consent").performClick()
 
-        val user = runBlocking { auth.session.first() }
-        assertEquals(false, user?.aiConsent)
-        assertEquals(false, user?.assistantEnabled)
-        onNodeWithText("Not accepted yet. The assistant asks before it starts.").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun aFailedSwitchSaysSoUnderTheGroup() = runComposeUiTest {
-        show(FailingAuthRepository(user = User("ana", "Ana López", null)))
-
-        onNodeWithText("Assistant").performScrollTo().performClick()
-
-        onNodeWithText("Something went wrong. Try again.").performScrollTo().assertIsDisplayed()
+        assertEquals(false, runBlocking { auth.session.first() }?.aiConsent)
+        onNodeWithText("Off. It turns on once you accept what it sends.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -70,7 +70,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         var opened = ""
         setContent {
             OrbitTheme {
-                SpaceExpensesTab("space-1", {}, {}, { opened = it }, null, null, vm)
+                SpaceExpensesTab("space-1", { opened = it }, null, null, vm)
             }
         }
         scrollTo(hasText("Food") and hasText("You paid") and hasText(formatMoney(1240, "EUR"))).assertIsDisplayed()
@@ -92,7 +92,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         val controlled = ControlledExpenseRepository(ledger)
         startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
-        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, {}, {}, null, null, vm) } }
+        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, null, null, vm) } }
         onNodeWithContentDescription("Balances").performClick()
         scrollTo(hasText("Ana") and hasText("You owe")).assertIsDisplayed()
         scrollTo(hasText("Bea") and hasText("Gets back")).assertIsDisplayed()
@@ -143,7 +143,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         val controlled = ControlledExpenseRepository(ledger).apply { failWrites = true }
         startTestKoin(auth, spaces, expenses = controlled)
         val vm = SpaceExpensesViewModel("space-1", controlled, spaces, auth)
-        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, {}, {}, null, null, vm) } }
+        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, null, null, vm) } }
         onNodeWithContentDescription("Balances").performClick()
         scrollTo(hasContentDescription("Mark as paid: You owe Bea")).performClick()
         onAllNodesWithText("Mark as paid").onLast().performScrollTo().performClick()
@@ -177,7 +177,7 @@ class SpaceExpensesTabTest : ComposeTest() {
             )
         }
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
-        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, {}, {}, null, null, vm) } }
+        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, null, null, vm) } }
 
         onNodeWithContentDescription("Filters").performClick()
         onNodeWithText("Reimbursements").performScrollTo().performClick()
@@ -198,7 +198,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         var added = false
         setContent {
             OrbitTheme {
-                SpaceExpensesTab("space-1", {}, {}, {}, { added = true }, null, vm)
+                SpaceExpensesTab("space-1", {}, { added = true }, null, vm)
             }
         }
         scrollTo(hasText("No expenses yet")).assertIsDisplayed()
@@ -224,7 +224,7 @@ class SpaceExpensesTabTest : ComposeTest() {
         }
         startTestKoin(auth, spaces, expenses = ledger)
         val vm = SpaceExpensesViewModel("space-1", ledger, spaces, auth)
-        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, {}, {}, null, null, vm) } }
+        setContent { OrbitTheme { SpaceExpensesTab("space-1", {}, null, null, vm) } }
         onNodeWithContentDescription("Balances").performClick()
         scrollTo(hasText("Bea owes you")).assertIsDisplayed()
         onNodeWithContentDescription("Mark as paid", substring = true).assertDoesNotExist()

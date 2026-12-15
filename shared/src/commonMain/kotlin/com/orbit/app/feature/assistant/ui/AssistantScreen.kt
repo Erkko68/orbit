@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
@@ -20,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.dateLabel
@@ -50,7 +45,6 @@ import com.orbit.app.domain.model.ProposalChange
 import com.orbit.app.feature.assistant.AssistantUiState
 import com.orbit.app.feature.assistant.AssistantViewModel
 import com.orbit.app.feature.assistant.ChatMessage
-import com.orbit.app.feature.assistant.consent.RequireAiConsent
 import com.orbit.app.feature.assistant.dictation.DictationButton
 import com.orbit.app.feature.assistant.message
 import com.orbit.app.feature.assistant.removal.RemovalSheet
@@ -61,6 +55,11 @@ import com.orbit.app.feature.planreview.ProposalRow
 import com.orbit.app.feature.spacehome.items.SpaceItemDetails
 import com.orbit.app.feature.spacehome.items.spaceItemLabel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.ai_consent_accept
+import orbit.shared.generated.resources.ai_consent_body
+import orbit.shared.generated.resources.ai_consent_failed
+import orbit.shared.generated.resources.ai_consent_nothing_saved
+import orbit.shared.generated.resources.ai_consent_title
 import orbit.shared.generated.resources.assistant_body
 import orbit.shared.generated.resources.assistant_earlier_plan
 import orbit.shared.generated.resources.assistant_leave_out
@@ -81,7 +80,6 @@ import orbit.shared.generated.resources.assistant_write
 import orbit.shared.generated.resources.assistant_write_plan
 import orbit.shared.generated.resources.assistant_write_task
 import orbit.shared.generated.resources.back
-import orbit.shared.generated.resources.ic_broom
 import orbit.shared.generated.resources.ic_event
 import orbit.shared.generated.resources.ic_sparkle
 import orbit.shared.generated.resources.interview_back
@@ -102,8 +100,6 @@ import orbit.shared.generated.resources.removal_title
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.sanity_failed
 import orbit.shared.generated.resources.space_tab_assistant
-import orbit.shared.generated.resources.tidy_up
-import orbit.shared.generated.resources.tidy_up_supporting
 import orbit.shared.generated.resources.undo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -113,48 +109,49 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * The assistant, as one conversation about [spaceId], or a new space when it is empty. It opens on what it can do:
- * the composer takes a line to add, and in a space planning and [onTidyUp] are a row each. Then messages follow each
+ * the composer takes a line to add, and in a space planning is a row. Then messages follow each
  * other, newest at the bottom. A question carries its chips under it, and a plan is a message: its rows can be left
  * out, writing on changes it, and only its button saves it. [onOpenSaved] shows what was saved in a space, at once for
- * a new one. The consent notice comes with the first thing sent (#71). [unavailable] says why the assistant cannot be
- * used, or is null when it can; tidying up does not need it. [bottomBar] goes under the composer.
+ * a new one. Until the user accepts what it sends (#71), which turns it on (#112), the page is that notice and its
+ * button, with nothing to write in. [unavailable] says why the assistant cannot be used, or is null when it can. While
+ * a chat is going, the send button stops it.
  */
 @Composable
 fun AssistantScreen(
     spaceId: String,
     topBar: @Composable () -> Unit,
     onOpenSaved: (String) -> Unit,
-    bottomBar: (@Composable () -> Unit)? = null,
     unavailable: String? = null,
-    onTidyUp: () -> Unit = {},
     viewModel: AssistantViewModel = koinViewModel(key = "assistant-$spaceId") { parametersOf(spaceId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val newSpace = spaceId.isEmpty()
     LaunchedEffect(state.savedSpaceId) { if (newSpace) state.savedSpaceId?.let(onOpenSaved) }
-    if (state.askingConsent) RequireAiConsent(onResult = viewModel::onConsent)
+    val asking = state.consentKnown && !state.consented
     OrbitScreen(
         topBar = {
             Column {
                 topBar()
-                if (!newSpace && (state.planning || state.messages.isNotEmpty())) {
+                if (state.consented && !newSpace && (state.planning || state.messages.isNotEmpty())) {
                     OrbitSectionHeader(
                         title = stringResource(if (state.planning) Res.string.assistant_planning else Res.string.space_tab_assistant),
                         // The messages scroll under it.
                         modifier = Modifier.fillMaxWidth().background(OrbitTheme.accent.page).padding(horizontal = OrbitSpacing.md),
-                        action = stringResource(Res.string.assistant_stop),
-                        onAction = viewModel::stop,
                     )
                 }
             }
         },
-        bottomBar = { Composer(state, viewModel, unavailable, bottomBar) },
+        bottomBar = { if (state.consented) Composer(state, viewModel, unavailable, canStop = state.canStop && !newSpace) },
+        primaryAction = if (asking) ({ AcceptButton(state, viewModel) }) else null,
         verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md, Alignment.CenterVertically),
         scrollable = true,
-        chat = true,
-        list = if (state.messages.isEmpty()) null else chat(state, viewModel) { onOpenSaved(spaceId) },
+        chat = state.consented,
+        list = if (!state.consented || state.messages.isEmpty()) null else chat(state, viewModel) { onOpenSaved(spaceId) },
     ) {
-        Welcome(state, viewModel, unavailable, onTidyUp.takeUnless { newSpace })
+        when {
+            asking -> Consent(state)
+            state.consented -> Welcome(state, viewModel, unavailable, newSpace)
+        }
     }
     state.removal?.let { rows ->
         RemovalSheet(
@@ -173,47 +170,83 @@ fun AssistantScreen(
     }
 }
 
-/** The composer over the space's bar, which makes room for the keyboard while it is open. */
+/** What the assistant sends and where, before it is on: what the user accepts. */
+@Composable
+private fun Consent(state: AssistantUiState) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+    ) {
+        OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Cookie) {
+            Icon(painterResource(Res.drawable.ic_sparkle), contentDescription = null, tint = Ink)
+        }
+        Text(
+            stringResource(Res.string.ai_consent_title),
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(Res.string.ai_consent_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(Res.string.ai_consent_nothing_saved),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+        if (state.acceptFailed) OrbitErrorText(stringResource(Res.string.ai_consent_failed))
+    }
+}
+
+@Composable
+private fun AcceptButton(state: AssistantUiState, viewModel: AssistantViewModel) {
+    OrbitButton(
+        stringResource(Res.string.ai_consent_accept),
+        viewModel::acceptConsent,
+        Modifier.fillMaxWidth(),
+        enabled = !state.accepting,
+    )
+}
+
+/** The composer, which rides on the keyboard while it is open. */
 @Composable
 private fun Composer(
     state: AssistantUiState,
     viewModel: AssistantViewModel,
     unavailable: String?,
-    bar: (@Composable () -> Unit)?,
+    canStop: Boolean,
 ) {
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val barShown = bar != null && !typing
     val canType = state.canType && unavailable == null
-    Column {
-        // The bar already pads for the system's navigation.
-        OrbitChatComposer(
-            value = state.text,
-            onValueChange = viewModel::onTextChange,
-            placeholder = stringResource(
-                when {
-                    state.messages.isNotEmpty() -> Res.string.assistant_write
-                    state.planning -> Res.string.assistant_write_plan
-                    else -> Res.string.assistant_write_task
-                },
-            ),
-            sendDescription = stringResource(Res.string.interview_send),
-            onSend = viewModel::send,
-            modifier = if (barShown) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier,
-            enabled = canType,
-            canSend = state.canSend && unavailable == null,
-            trailingIcon = if (canType) {
-                { DictationButton(onStart = viewModel::onDictationStart, onTranscript = viewModel::onDictation) }
-            } else {
-                null
+    OrbitChatComposer(
+        value = state.text,
+        onValueChange = viewModel::onTextChange,
+        placeholder = stringResource(
+            when {
+                state.messages.isNotEmpty() -> Res.string.assistant_write
+                state.planning -> Res.string.assistant_write_plan
+                else -> Res.string.assistant_write_task
             },
-        )
-        if (barShown) bar.invoke()
-    }
+        ),
+        sendDescription = stringResource(Res.string.interview_send),
+        onSend = viewModel::send,
+        enabled = canType,
+        canSend = state.canSend && unavailable == null,
+        trailingIcon = if (canType) {
+            { DictationButton(onStart = viewModel::onDictationStart, onTranscript = viewModel::onDictation) }
+        } else {
+            null
+        },
+        stopDescription = stringResource(Res.string.assistant_stop).takeIf { canStop },
+        onStop = viewModel::stop,
+    )
 }
 
-/** What the assistant does, before anything is said: what to write, and in a space the two other things it offers. */
+/** What the assistant does, before anything is said: what to write, and in a space planning. */
 @Composable
-private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unavailable: String?, onTidyUp: (() -> Unit)?) {
+private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unavailable: String?, newSpace: Boolean) {
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -234,25 +267,15 @@ private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unav
             textAlign = TextAlign.Center,
         )
     }
-    if (state.planning || onTidyUp == null) return
-    OrbitGroup(listOf(true, false), key = { it }, Modifier.fillMaxWidth()) { plan ->
-        if (plan) {
-            OrbitActionRow(
-                title = stringResource(Res.string.assistant_plan),
-                icon = Res.drawable.ic_event,
-                onClick = viewModel::startPlanning.takeIf { unavailable == null },
-                modifier = Modifier.fillMaxWidth(),
-                supporting = stringResource(Res.string.assistant_plan_supporting),
-            )
-        } else {
-            OrbitActionRow(
-                title = stringResource(Res.string.tidy_up),
-                icon = Res.drawable.ic_broom,
-                onClick = onTidyUp,
-                modifier = Modifier.fillMaxWidth(),
-                supporting = stringResource(Res.string.tidy_up_supporting),
-            )
-        }
+    if (state.planning || newSpace) return
+    OrbitGroup(listOf(Unit), key = { "plan" }, Modifier.fillMaxWidth()) {
+        OrbitActionRow(
+            title = stringResource(Res.string.assistant_plan),
+            icon = Res.drawable.ic_event,
+            onClick = viewModel::startPlanning.takeIf { unavailable == null },
+            modifier = Modifier.fillMaxWidth(),
+            supporting = stringResource(Res.string.assistant_plan_supporting),
+        )
     }
 }
 

@@ -1,6 +1,7 @@
 package com.orbit.app.feature.spacehome
 
 import com.orbit.app.domain.model.Member
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.ItemFilters
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.domain.usecase.MemberFilter
@@ -16,13 +17,16 @@ data class ItemFiltersUiState(
 ) {
     val activeCount: Int
         get() = (if (selection.member == MemberFilter.All) 0 else 1) +
-                (if (selection.kind == ItemKindFilter.ALL) 0 else 1)
+                (if (selection.kind == ItemKindFilter.ALL) 0 else 1) +
+                (if (selection.range == DateRange.ANY) 0 else 1)
 
     val selectedMemberId: String? get() = (selection.member as? MemberFilter.Member)?.id
 
     internal fun selectMember(member: MemberFilter) = select(selection.copy(member = member))
 
     internal fun selectKind(kind: ItemKindFilter) = select(selection.copy(kind = kind))
+
+    internal fun selectRange(range: DateRange) = select(selection.copy(range = range))
 
     private fun select(selection: ItemFilters) = copy(selection = selection)
 }

@@ -1,7 +1,13 @@
 package com.orbit.app.core.designsystem.component
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +45,7 @@ import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.ic_send
+import orbit.shared.generated.resources.ic_stop
 import org.jetbrains.compose.resources.painterResource
 
 private val SendSize = 48.dp
@@ -51,7 +58,8 @@ private const val PRESSED_ROUND = 30
 /**
  * The bottom of a chat, for [OrbitScreen]'s `bottomBar`: one soft pill that holds the message, up to four lines, and
  * a round send button in the accent, which [canSend] lights up. It rides above the keyboard. [enabled] is the
- * field's; [trailingIcon] sits before the send button, such as a microphone.
+ * field's; [trailingIcon] sits before the send button, such as a microphone. With a [stopDescription], the send button
+ * turns into a stop that calls [onStop], as chats do while something is going and nothing is written.
  */
 @Composable
 fun OrbitChatComposer(
@@ -64,6 +72,8 @@ fun OrbitChatComposer(
     enabled: Boolean = true,
     canSend: Boolean = false,
     trailingIcon: (@Composable () -> Unit)? = null,
+    stopDescription: String? = null,
+    onStop: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.extraLarge
@@ -108,13 +118,17 @@ fun OrbitChatComposer(
                 },
             )
             trailingIcon?.invoke()
-            SendButton(sendDescription, onSend, canSend)
+            if (stopDescription == null) {
+                SendButton(sendDescription, onSend, canSend, stop = false)
+            } else {
+                SendButton(stopDescription, onStop, enabled = true, stop = true)
+            }
         }
     }
 }
 
 @Composable
-private fun SendButton(contentDescription: String, onClick: () -> Unit, enabled: Boolean) {
+private fun SendButton(contentDescription: String, onClick: () -> Unit, enabled: Boolean, stop: Boolean) {
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -138,6 +152,16 @@ private fun SendButton(contentDescription: String, onClick: () -> Unit, enabled:
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(Res.drawable.ic_send), contentDescription, tint = ink)
+        // The arrow turns into the square, and back, in place.
+        AnimatedContent(
+            stop,
+            transitionSpec = {
+                (fadeIn(OrbitMotion.effects()) + scaleIn(OrbitMotion.spatial())) togetherWith
+                    (fadeOut(OrbitMotion.effects()) + scaleOut(OrbitMotion.spatial()))
+            },
+        ) { stopping ->
+            val icon = if (stopping) Res.drawable.ic_stop else Res.drawable.ic_send
+            Icon(painterResource(icon), contentDescription, tint = ink)
+        }
     }
 }

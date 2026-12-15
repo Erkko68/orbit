@@ -13,10 +13,12 @@ import com.orbit.app.domain.model.ProposalChange
 import com.orbit.app.domain.model.Removal
 import com.orbit.app.domain.model.Role
 import com.orbit.app.domain.model.SpaceProposal
+import com.orbit.app.domain.model.User
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.PlanRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.testing.ControlledItemRepository
+import com.orbit.app.testing.FailingAuthRepository
 import com.orbit.app.testing.FailingItemRepository
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -50,7 +52,12 @@ class AssistantViewModelTest {
     private val who = question("q1", "Who lives there?", listOf("Roommates", "Family"))
     private val rooms = question("q2", "Which rooms?", listOf("Kitchen", "Bathroom"), multiSelect = true)
     private val noPlan = InterviewStep.PlanReady(Plan(space = null, items = emptyList()))
-    private val auth = InMemoryAuthRepository().apply { runBlocking { signIn("ana", "secret") } }
+    private val auth = InMemoryAuthRepository().apply {
+        runBlocking {
+            signIn("ana", "secret")
+            acceptAiConsent()
+        }
+    }
     private val items = InMemoryItemRepository(auth)
     private val spaces = FakeSpaceRepository.withMembers("ana" to Role.OWNER)
     private val plans = InMemoryPlanRepository(InMemorySpaceRepository(auth), items)
@@ -81,7 +88,6 @@ class AssistantViewModelTest {
         spaces: SpaceRepository = this.spaces,
     ) = AssistantViewModel(spaceId, assistant, plans, repository, spaces, auth).also { viewModel ->
         collecting.launch { viewModel.uiState.collect {} }
-        viewModel.onConsent(accepted = true)
     }
 
     /** A chat that is planning, with [opening] sent. */
@@ -105,24 +111,36 @@ class AssistantViewModelTest {
     private val AssistantViewModel.rows get() = state.rows.map { it.item.title }
 
     @Test
-    fun asksForConsentBeforeSendingAndThenSendsWhatWasWritten() {
+    fun untilTheConsentIsAcceptedNothingIsSentAndAcceptingTurnsTheAssistantOn() {
+        runBlocking { auth.withdrawAiConsent() }
         val assistant = ScriptedAssistantRepository(emptyList(), quickAdds = listOf(listOf(NewItem("Rent"))))
-        val viewModel = AssistantViewModel("space-1", assistant, plans, items, spaces, auth)
-        collecting.launch { viewModel.uiState.collect {} }
+        val viewModel = chat(assistant)
+        assertTrue(viewModel.state.consentKnown)
+        assertFalse(viewModel.state.consented)
 
         viewModel.say("pay the rent")
-        assertTrue(viewModel.state.askingConsent)
+        assertFalse(viewModel.state.canSend)
         assertTrue(assistant.lines.isEmpty())
 
-        viewModel.onConsent(accepted = false)
-        assertFalse(viewModel.state.askingConsent)
-        assertEquals("pay the rent", viewModel.state.text)
-        assertTrue(assistant.lines.isEmpty())
-
+        viewModel.acceptConsent()
+        assertTrue(viewModel.state.consented)
+        assertTrue(runBlocking { auth.session.first()!!.aiConsent })
         viewModel.send()
-        viewModel.onConsent(accepted = true)
         assertEquals(listOf("pay the rent"), assistant.lines)
         assertEquals(listOf("Rent"), viewModel.rows)
+    }
+
+    @Test
+    fun aFailedAcceptanceSaysSoAndTheNoticeStays() {
+        val failing = FailingAuthRepository(user = User("ana", "Ana", null))
+        val viewModel = AssistantViewModel("space-1", ScriptedAssistantRepository(emptyList()), plans, items, spaces, failing)
+        collecting.launch { viewModel.uiState.collect {} }
+
+        viewModel.acceptConsent()
+
+        assertTrue(viewModel.state.acceptFailed)
+        assertFalse(viewModel.state.accepting)
+        assertFalse(viewModel.state.consented)
     }
 
     @Test

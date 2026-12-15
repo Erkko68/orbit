@@ -137,8 +137,8 @@ The signed-in user's private profile. Only its owner reads or writes it.
 | `language` | string | yes | `es`, `ca`, `it` or `en`, from the phone. Refreshed on every sign-in. For the server only: the app reads the phone's. |
 | `timeZone` | string | yes | IANA id, from the phone. Same as `language`. |
 | `createdAt` | timestamp | yes | Server time |
-| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to our assistant server and its model (#71, #387). Missing until then, so the notice is asked once per account, on any device. Withdrawing it (#112) deletes the field, so the notice is asked again. |
-| `assistantEnabled` | boolean | no | The switch in the account screen (#112). Missing counts as `true`, so profiles from before it keep the assistant on. `false` disables every way into the assistant, like having no connection, and keeps the manual paths. Turning it off keeps `aiConsentAt`; withdrawing the consent sets it to `false`. The app enforces it: the assistant server does not read it. |
+| `aiConsentAt` | timestamp | no | Server time when the user accepted what the assistant sends to our assistant server and its model (#71, #387). Missing until then, so the notice is asked once per account, on any device. It is also the assistant's switch (#112): while it is missing the assistant page shows the notice instead of the chat, and withdrawing it deletes the field. |
+| `assistantEnabled` | boolean | no | No longer written or read: the switch it held is now `aiConsentAt` (#392). Profiles from before keep it, and nothing reads it. |
 
 The email is not stored: it comes from the Firebase Auth account.
 
@@ -376,9 +376,8 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | `signInWithGoogle` | `users/{uid}` | `get`, then `set(merge)` of the full profile if it does not exist, or of `language`, `timeZone` if it does. A failed `get` writes nothing. |
 | `updateDisplayName` | `spaces` where `memberIds` array-contains uid | One-off `get` |
 | | `users/{uid}`, `spaces/{id}/members/{uid}` for each | One batch: `set(merge)` of `displayName` |
-| `acceptAiConsent` | `users/{uid}` | `set(merge)`: `aiConsentAt` (server time), `assistantEnabled: true` (#112) |
-| `withdrawAiConsent` | `users/{uid}` | `set(merge)`: `aiConsentAt` deleted, `assistantEnabled: false` (#112) |
-| `setAssistantEnabled` | `users/{uid}` | `set(merge)`: `assistantEnabled` (#112) |
+| `acceptAiConsent` | `users/{uid}` | `set(merge)`: `aiConsentAt` (server time), which turns the assistant on (#112) |
+| `withdrawAiConsent` | `users/{uid}` | `set(merge)`: `aiConsentAt` deleted, which turns the assistant off (#112) |
 
 ### `FirestoreSpaceRepository`
 

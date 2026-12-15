@@ -65,8 +65,7 @@ data class ItemRoute(
 /**
  * An expense form, above the space bar. An empty id creates an entry only on Save. From an item's Cost row the same
  * form plans its cost instead (#300): the cost of [itemId], or with a [draftCost] (see [encodePlannedCost]) the cost of
- * an item not created yet, which Save hands back instead of writing. [sourceItemId] opens a new ledger expense
- * from a checklist; it never plans a cost.
+ * an item not created yet, which Save hands back instead of writing.
  */
 @Serializable
 data class ExpenseRoute(
@@ -74,8 +73,6 @@ data class ExpenseRoute(
     val expenseId: String = "",
     val itemId: String = "",
     val draftCost: String = "",
-    /** Opens a new ledger expense from a checklist, independently of cost planning. */
-    val sourceItemId: String = "",
     /** Opens a new expense straight into reading its receipt, from the add button on Expenses. */
     val scan: Boolean = false,
 )

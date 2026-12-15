@@ -4,13 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitStartup
@@ -71,122 +76,129 @@ fun OrbitNavHost(
             SessionStart.Spaces -> SpacesRoute
             is SessionStart.Space -> SpaceHomeRoute(start.spaceId)
         }
-        NavHost(navController = navController, startDestination = startDestination) {
-            composable<SignInRoute> { SignInScreen(onCreateAccount = { navController.navigate(CreateAccountRoute) }) }
-            composable<CreateAccountRoute> { CreateAccountScreen(onSignIn = { navController.popBackStack() }) }
-            composable<SpacesRoute> {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            enterTransition = { OrbitMotion.push() },
+            exitTransition = { OrbitMotion.pushAway() },
+            popEnterTransition = { OrbitMotion.popBack() },
+            popExitTransition = { OrbitMotion.pop() },
+        ) {
+            screen<SignInRoute>(navController) { _, nav ->
+                SignInScreen(onCreateAccount = { nav.go(CreateAccountRoute) })
+            }
+            screen<CreateAccountRoute>(navController) { _, nav -> CreateAccountScreen(onSignIn = { nav.back() }) }
+            screen<SpacesRoute>(navController) { _, nav ->
                 SpaceScreen(
-                    onOpenSpace = { spaceId -> navController.navigate(SpaceHomeRoute(spaceId)) },
-                    onOpenAccount = { navController.navigate(AccountRoute) },
-                    onNewSpace = { navController.navigate(NewSpaceRoute) { launchSingleTop = true } },
-                    onOpenAssistant = { navController.navigate(NewSpacePlanRoute) { launchSingleTop = true } },
-                    onOpenTemplates = { navController.navigate(TemplatesRoute) { launchSingleTop = true } },
+                    onOpenSpace = { spaceId -> nav.go(SpaceHomeRoute(spaceId)) },
+                    onOpenAccount = { nav.go(AccountRoute) },
+                    onNewSpace = { nav.go(NewSpaceRoute) { launchSingleTop = true } },
+                    onOpenAssistant = { nav.go(NewSpacePlanRoute) { launchSingleTop = true } },
+                    onOpenTemplates = { nav.go(TemplatesRoute) { launchSingleTop = true } },
                 )
             }
-            composable<TemplatesRoute> {
+            screen<TemplatesRoute>(navController) { _, nav ->
                 SpaceTemplateScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { nav.back() },
                     // The board takes the template's place, as it does the assistant's chat.
                     onPlanReady = {
-                        navController.navigate(PlanReviewRoute) { popUpTo<TemplatesRoute> { inclusive = true } }
+                        nav.go(PlanReviewRoute) { popUpTo<TemplatesRoute> { inclusive = true } }
                     },
                 )
             }
-            composable<NewSpaceRoute> {
+            screen<NewSpaceRoute>(navController) { _, nav ->
                 NewSpaceScreen(
-                    onClose = { navController.popBackStack() },
-                    onOpenAssistant = { navController.navigate(NewSpacePlanRoute) { launchSingleTop = true } },
+                    onClose = { nav.back() },
+                    onOpenAssistant = { nav.go(NewSpacePlanRoute) { launchSingleTop = true } },
                     onOpenSpace = { spaceId ->
-                        navController.navigate(SpaceHomeRoute(spaceId)) {
+                        nav.go(SpaceHomeRoute(spaceId)) {
                             popUpTo<NewSpaceRoute> { inclusive = true }
                         }
                     },
                 )
             }
-            composable<AccountRoute> {
-                AccountScreen(onBack = { navController.popBackStack() })
+            screen<AccountRoute>(navController) { _, nav ->
+                AccountScreen(onBack = { nav.back() })
             }
-            composable<SpaceHomeRoute> { entry ->
+            screen<SpaceHomeRoute>(navController) { entry, nav ->
                 val spaceId = entry.toRoute<SpaceHomeRoute>().spaceId
                 SpaceHomeScreen(
                     spaceId = spaceId,
-                    onBack = { navController.showSpaces() },
-                    onOpenAccount = { navController.navigate(AccountRoute) },
-                    onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId = spaceId, itemId = itemId)) },
-                    onNewItem = { day -> navController.navigate(ItemRoute(spaceId = spaceId, date = day?.toString().orEmpty())) },
-                    onOpenCompleted = { navController.navigate(CompletedRoute(spaceId)) },
-                    onOpenSettings = { navController.navigate(SpaceSettingsRoute(spaceId)) },
-                    onOpenExpense = { id -> navController.navigate(ExpenseRoute(spaceId, id)) },
-                    onNewExpense = { navController.navigate(ExpenseRoute(spaceId)) },
-                    onScanReceipt = { navController.navigate(ExpenseRoute(spaceId, scan = true)) },
+                    onBack = { nav.showSpaces() },
+                    onOpenAccount = { nav.go(AccountRoute) },
+                    onOpenItem = { itemId -> nav.go(ItemRoute(spaceId = spaceId, itemId = itemId)) },
+                    onNewItem = { day -> nav.go(ItemRoute(spaceId = spaceId, date = day?.toString().orEmpty())) },
+                    onOpenCompleted = { nav.go(CompletedRoute(spaceId)) },
+                    onOpenSettings = { nav.go(SpaceSettingsRoute(spaceId)) },
+                    onOpenExpense = { id -> nav.go(ExpenseRoute(spaceId, id)) },
+                    onNewExpense = { nav.go(ExpenseRoute(spaceId)) },
+                    onScanReceipt = { nav.go(ExpenseRoute(spaceId, scan = true)) },
                 )
             }
-            composable<CompletedRoute> { entry ->
+            screen<CompletedRoute>(navController) { entry, nav ->
                 val spaceId = entry.toRoute<CompletedRoute>().spaceId
                 CompletedScreen(
                     spaceId = spaceId,
-                    onBack = { navController.popBackStack() },
-                    onOpenItem = { itemId -> navController.navigate(ItemRoute(spaceId, itemId)) },
+                    onBack = { nav.back() },
+                    onOpenItem = { itemId -> nav.go(ItemRoute(spaceId, itemId)) },
                 )
             }
-            composable<SpaceSettingsRoute> { entry ->
+            screen<SpaceSettingsRoute>(navController) { entry, nav ->
                 val spaceId = entry.toRoute<SpaceSettingsRoute>().spaceId
                 SpaceSettingsScreen(
                     spaceId = spaceId,
-                    onBack = { navController.popBackStack() },
-                    onOpenMember = { userId -> navController.navigate(MemberRoute(spaceId, userId)) },
-                    onOpenActivity = { navController.navigate(ActivityRoute(spaceId)) },
-                    onGone = { navController.showSpaces() },
+                    onBack = { nav.back() },
+                    onOpenMember = { userId -> nav.go(MemberRoute(spaceId, userId)) },
+                    onOpenActivity = { nav.go(ActivityRoute(spaceId)) },
+                    onGone = { nav.showSpaces() },
                 )
             }
-            composable<ActivityRoute> { entry ->
+            screen<ActivityRoute>(navController) { entry, nav ->
                 ActivityScreen(
                     spaceId = entry.toRoute<ActivityRoute>().spaceId,
-                    onBack = { navController.popBackStack() },
+                    onBack = { nav.back() },
                 )
             }
-            composable<MemberRoute> { entry ->
+            screen<MemberRoute>(navController) { entry, nav ->
                 val route = entry.toRoute<MemberRoute>()
                 MemberScreen(
                     spaceId = route.spaceId,
                     userId = route.userId,
-                    onBack = { navController.popBackStack() },
-                    onOpenItem = { itemId -> navController.navigate(ItemRoute(route.spaceId, itemId)) },
+                    onBack = { nav.back() },
+                    onOpenItem = { itemId -> nav.go(ItemRoute(route.spaceId, itemId)) },
                 )
             }
-            composable<ItemRoute> { entry ->
+            screen<ItemRoute>(navController) { entry, nav ->
                 val route = entry.toRoute<ItemRoute>()
                 // A new item's cost comes back here from the expense screen (#300).
                 val plannedCost by entry.savedStateHandle.getStateFlow(PLANNED_COST, "").collectAsStateWithLifecycle()
                 ItemScreen(
                     spaceId = route.spaceId,
                     itemId = route.itemId,
-                    onBack = { navController.popBackStack() },
+                    onBack = { nav.back() },
                     proposalId = route.proposalId,
                     date = route.date,
                     onOpenCost = { draft ->
-                        navController.navigate(ExpenseRoute(route.spaceId, itemId = route.itemId, draftCost = draft))
+                        nav.go(ExpenseRoute(route.spaceId, itemId = route.itemId, draftCost = draft))
                     },
                     plannedCost = plannedCost,
                     onPlannedCostTaken = { entry.savedStateHandle[PLANNED_COST] = "" },
-                    onAddExpense = { navController.navigate(ExpenseRoute(route.spaceId, sourceItemId = route.itemId)) },
                 )
             }
-            composable<ExpenseRoute> { entry ->
+            screen<ExpenseRoute>(navController) { entry, nav ->
                 val route = entry.toRoute<ExpenseRoute>()
                 ExpenseScreen(
                     spaceId = route.spaceId,
                     expenseId = route.expenseId,
-                    onBack = { navController.popBackStack() },
+                    onBack = { nav.back() },
                     itemId = route.itemId,
                     draftCost = route.draftCost,
-                    sourceItemId = route.sourceItemId,
                     scan = route.scan,
-                    onOpenItem = { itemId -> navController.navigate(ItemRoute(route.spaceId, itemId)) },
+                    onOpenItem = { itemId -> nav.go(ItemRoute(route.spaceId, itemId)) },
                     onCostPlanned = { navController.previousBackStackEntry?.savedStateHandle?.set(PLANNED_COST, it) },
                 )
             }
-            composable<NewSpacePlanRoute> {
+            screen<NewSpacePlanRoute>(navController) { _, nav ->
                 // Closing goes back to where it was opened from, which has the manual way.
                 AssistantScreen(
                     spaceId = "",
@@ -194,19 +206,19 @@ fun OrbitNavHost(
                         OrbitTopBar(
                             title = stringResource(Res.string.interview_title),
                             navigationIcon = {
-                                OrbitIconButton(Res.drawable.ic_close, stringResource(Res.string.close), { navController.popBackStack() })
+                                OrbitIconButton(Res.drawable.ic_close, stringResource(Res.string.close), { nav.back() })
                             },
                         )
                     },
-                    onOpenSaved = navController::openNewSpace,
+                    onOpenSaved = nav::openNewSpace,
                 )
             }
-            composable<PlanReviewRoute> {
+            screen<PlanReviewRoute>(navController) { _, nav ->
                 PlanReviewScreen(
                     spaceId = "",
-                    onBack = { navController.popBackStack() },
-                    onOpenProposal = { id -> navController.navigate(ItemRoute("", proposalId = id)) },
-                    onSaved = navController::openNewSpace,
+                    onBack = { nav.back() },
+                    onOpenProposal = { id -> nav.go(ItemRoute("", proposalId = id)) },
+                    onSaved = nav::openNewSpace,
                 )
             }
         }
@@ -226,4 +238,34 @@ private fun NavController.showSpaces() {
 /** Opens a space a plan just made over the list, as one created by hand. */
 private fun NavController.openNewSpace(spaceId: String) {
     navigate(SpaceHomeRoute(spaceId)) { popUpTo<SpacesRoute> { inclusive = false } }
+}
+
+/**
+ * A route whose screen moves through [Navigator]: what it does is dropped once its entry is no longer on top, so a
+ * double tap, or a tap on a screen sliding away, never pushes a second screen or pops one too many. Unlike
+ * `dropUnlessResumed`, the screen on top acts while it still slides in: a back tap there is never lost.
+ */
+private inline fun <reified T : Any> NavGraphBuilder.screen(
+    navController: NavController,
+    noinline content: @Composable (NavBackStackEntry, Navigator) -> Unit,
+) = composable<T> { entry -> content(entry, remember(entry) { Navigator(navController, entry) }) }
+
+/** Navigation from [entry]'s screen, while it is the one on top. */
+private class Navigator(private val controller: NavController, private val entry: NavBackStackEntry) {
+    private val onTop: Boolean get() = controller.currentBackStackEntry?.id == entry.id
+
+    fun <T : Any> go(route: T, options: NavOptionsBuilder.() -> Unit = {}) {
+        if (onTop) controller.navigate(route, options)
+    }
+
+    fun back() {
+        if (onTop) controller.popBackStack()
+    }
+
+    /** Not only from a tap: a space that is gone sends any of its screens to the list. Going there twice is once. */
+    fun showSpaces() = controller.showSpaces()
+
+    fun openNewSpace(spaceId: String) {
+        if (onTop) controller.openNewSpace(spaceId)
+    }
 }

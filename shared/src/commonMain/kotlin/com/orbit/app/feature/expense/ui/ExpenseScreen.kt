@@ -3,6 +3,7 @@ package com.orbit.app.feature.expense.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.*
+import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -27,6 +29,7 @@ import com.orbit.app.feature.expense.ExpenseViewModel
 import com.orbit.app.feature.item.ItemFace
 import com.orbit.app.feature.item.ui.face
 import orbit.shared.generated.resources.*
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -50,9 +53,8 @@ fun ExpenseScreen(
     draftCost: String = "",
     onOpenItem: (String) -> Unit = {},
     onCostPlanned: (String) -> Unit = {},
-    sourceItemId: String = "",
     scan: Boolean = false,
-    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, sourceItemId, scan) },
+    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, scan) },
     picker: @Composable () -> ReceiptImagePicker = { rememberReceiptImagePicker(viewModel::onReceiptPick) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -177,7 +179,7 @@ private fun ExpenseHeader(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         onTitleChange = viewModel::onTitleChange.takeUnless { state.planning || !state.canWrite },
         titleDescription = stringResource(Res.string.expense_title),
         titlePlaceholder = stringResource(Res.string.expense_title_placeholder),
-        focusTitle = !state.editing && !state.planning && !state.focusAmount,
+        focusTitle = !state.editing && !state.planning,
     )
 }
 
@@ -209,7 +211,6 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         errorText = stringResource(Res.string.expense_amount_invalid),
         prefix = state.currencyPrefix,
         suffix = state.currencySuffix,
-        focusOnStart = state.focusAmount,
     )
     ReceiptLines(state, viewModel)
     val rows = ExpenseRow.entries.filter { it != ExpenseRow.DATE || !state.planning }
@@ -236,7 +237,7 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
             ExpenseRow.SPLIT -> OrbitActionRow(
                 title = stringResource(Res.string.expense_split_mode),
                 supporting = stringResource(state.sharesDraft.mode.label),
-                icon = Res.drawable.ic_tune,
+                icon = state.sharesDraft.mode.icon,
                 onClick = viewModel::openSplitPicker.takeIf { state.canWrite },
                 modifier = Modifier.fillMaxWidth(),
                 shape = OrbitShape.Clover,
@@ -276,6 +277,16 @@ private val ExpenseSplit.label
         ExpenseSplit.PERCENTAGES -> Res.string.expense_percentages
         ExpenseSplit.WEIGHTS -> Res.string.expense_weights
         ExpenseSplit.LINES -> Res.string.expense_lines
+    }
+
+/** A sign for each mode, so they are told apart before their names are read. */
+private val ExpenseSplit.icon
+    get() = when (this) {
+        ExpenseSplit.EQUAL -> Res.drawable.ic_equals
+        ExpenseSplit.EXACT -> Res.drawable.ic_edit
+        ExpenseSplit.PERCENTAGES -> Res.drawable.ic_percent
+        ExpenseSplit.WEIGHTS -> Res.drawable.ic_weights
+        ExpenseSplit.LINES -> Res.drawable.ic_receipt
     }
 
 private val ExpenseSplit.hint
@@ -401,6 +412,9 @@ private fun SplitSheet(state: ExpenseUiState, viewModel: ExpenseViewModel) {
     ) {
         OrbitGroup(ExpenseSplit.entries, key = { it.name }, Modifier.fillMaxWidth()) { mode ->
             OrbitGroupRow(Modifier.fillMaxWidth(), onClick = { viewModel.selectSplit(mode) }) {
+                OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Clover) {
+                    Icon(painterResource(mode.icon), contentDescription = null, tint = Ink)
+                }
                 OrbitHeading(stringResource(mode.label), stringResource(mode.hint), Modifier.weight(1f))
                 OrbitCheck(
                     mode == state.sharesDraft.mode,

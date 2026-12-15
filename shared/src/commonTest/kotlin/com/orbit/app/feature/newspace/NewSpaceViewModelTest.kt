@@ -2,8 +2,6 @@ package com.orbit.app.feature.newspace
 
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.deviceCurrency
-import com.orbit.app.domain.model.User
-import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.testing.FakeConnectivity
 import com.orbit.app.testing.FakeSpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
@@ -18,8 +16,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.assistant_off
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,7 +43,6 @@ class NewSpaceViewModelTest {
             FakeSpaceRepository.withMembers(),
             PendingInvitation(),
             FakeConnectivity(),
-            InMemoryAuthRepository(),
         )
         assertTrue(viewModel.uiState.value.canOpenAssistant)
 
@@ -70,7 +65,7 @@ class NewSpaceViewModelTest {
         val auth = InMemoryAuthRepository()
         auth.signIn("ana@orbit.app", "secret")
         val spaces = InMemorySpaceRepository(auth)
-        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity(), auth)
+        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity())
         assertEquals(deviceCurrency(), viewModel.uiState.value.currency)
 
         viewModel.openCurrency()
@@ -90,7 +85,7 @@ class NewSpaceViewModelTest {
         auth.signIn("ana@orbit.app", "secret")
         val spaces = InMemorySpaceRepository(auth)
         val connectivity = FakeConnectivity(online = false)
-        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), connectivity, auth)
+        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), connectivity)
 
         assertFalse(viewModel.uiState.value.online)
         assertFalse(viewModel.uiState.value.canOpenAssistant)
@@ -111,40 +106,9 @@ class NewSpaceViewModelTest {
             FakeSpaceRepository.withMembers(),
             PendingInvitation(),
             connectivity = { flow { error("Broken observer") } },
-            auth = auth,
         )
         assertTrue(broken.uiState.value.online)
         assertTrue(broken.uiState.value.canOpenAssistant)
-    }
-
-    @Test
-    fun disablesTheAssistantWhileItIsTurnedOffInTheAccountAndSaysWhy() = runTest {
-        val auth = InMemoryAuthRepository()
-        auth.signIn("ana@orbit.app", "secret")
-        val viewModel = NewSpaceViewModel(FakeSpaceRepository.withMembers(), PendingInvitation(), FakeConnectivity(), auth)
-        assertNull(viewModel.uiState.value.assistantUnavailable)
-
-        auth.setAssistantEnabled(false)
-        assertFalse(viewModel.uiState.value.canOpenAssistant)
-        assertEquals(Res.string.assistant_off, viewModel.uiState.value.assistantUnavailable)
-
-        auth.setAssistantEnabled(true)
-        assertTrue(viewModel.uiState.value.canOpenAssistant)
-    }
-
-    @Test
-    fun anUnreadableSwitchLeavesTheAssistantOpen() = runTest {
-        val viewModel = NewSpaceViewModel(
-            FakeSpaceRepository.withMembers(),
-            PendingInvitation(),
-            FakeConnectivity(),
-            object : AuthRepository by InMemoryAuthRepository() {
-                override val session = flow<User?> { error("Broken session") }
-            },
-        )
-
-        assertTrue(viewModel.uiState.value.assistantEnabled)
-        assertTrue(viewModel.uiState.value.canOpenAssistant)
     }
 
     @Test
@@ -153,7 +117,7 @@ class NewSpaceViewModelTest {
         auth.signIn("ana@orbit.app", "secret")
         val spaces = InMemorySpaceRepository(auth)
         spaces.createSpace("Studio", accent = 0)
-        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity(), auth)
+        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity())
 
         viewModel.onNameChange("  Flat 4B ")
         viewModel.createSpace()
@@ -170,7 +134,7 @@ class NewSpaceViewModelTest {
         val auth = InMemoryAuthRepository()
         auth.signIn("ana@orbit.app", "secret")
         val spaces = InMemorySpaceRepository(auth)
-        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity(), auth)
+        val viewModel = NewSpaceViewModel(spaces, PendingInvitation(), FakeConnectivity())
 
         viewModel.onNameChange("   ")
         viewModel.createSpace()
@@ -186,7 +150,6 @@ class NewSpaceViewModelTest {
             FakeSpaceRepository.withMembers(),
             PendingInvitation(),
             FakeConnectivity(),
-            InMemoryAuthRepository(),
         )
 
         viewModel.onNameChange("Flat 4B")
