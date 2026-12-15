@@ -1,5 +1,10 @@
 package com.orbit.app.feature.spacehome.expenses
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +43,8 @@ import com.orbit.app.core.designsystem.component.OrbitSheet
 import com.orbit.app.core.designsystem.component.OrbitTextButton
 import com.orbit.app.core.designsystem.component.OrbitTransferRow
 import com.orbit.app.core.designsystem.component.orbitGroup
+import com.orbit.app.core.designsystem.component.orbitItem
+import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.formatMoney
@@ -178,13 +185,12 @@ private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMo
                 OrbitAmount(formatMoney(balance.cents.absoluteValue, state.currency), balance.sign())
             }
         }
-        OrbitIconButton(
-            if (state.onBalances) Res.drawable.ic_list else Res.drawable.ic_balance,
-            stringResource(if (state.onBalances) Res.string.filter_expenses else Res.string.expenses_balances),
-            viewModel::switchView,
-            raised = true,
-        )
-        if (!state.onBalances) {
+        // The filters only change the ledger, so they leave with it.
+        AnimatedVisibility(
+            !state.onBalances,
+            enter = fadeIn(OrbitMotion.effects()) + scaleIn(OrbitMotion.spatial()),
+            exit = fadeOut(OrbitMotion.effects()) + scaleOut(OrbitMotion.spatial()),
+        ) {
             OrbitFilterButton(
                 activeCount = state.filterCount,
                 contentDescription = if (state.filterCount == 0) stringResource(Res.string.items_filters)
@@ -192,6 +198,12 @@ private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMo
                 onClick = viewModel::openFilters,
             )
         }
+        OrbitIconButton(
+            if (state.onBalances) Res.drawable.ic_list else Res.drawable.ic_balance,
+            stringResource(if (state.onBalances) Res.string.filter_expenses else Res.string.expenses_balances),
+            viewModel::switchView,
+            raised = true,
+        )
     }
 }
 
