@@ -26,8 +26,6 @@ data class SpaceHomeUiState(
     /** The members, whose faces open the settings from the top bar. */
     val faces: List<ItemFace> = emptyList(),
     val tab: SpaceHomeTab = SpaceHomeTab.TASKS,
-    /** The sheet of what looks forgotten or repeated is open (#96). */
-    val tidyUpOpen: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
     /** The assistant is turned on in the user's account (#112). */

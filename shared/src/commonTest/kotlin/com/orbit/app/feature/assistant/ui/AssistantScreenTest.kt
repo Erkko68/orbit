@@ -60,7 +60,6 @@ class AssistantScreenTest : ComposeTest() {
     private val items = InMemoryItemRepository(auth)
     private val spaces = InMemorySpaceRepository(auth).apply { runBlocking { createSpace("Flat 4B", accent = 0) } }
     private var saved: String? = null
-    private var tidied = 0
 
     @AfterTest
     fun tearDown() {
@@ -75,7 +74,7 @@ class AssistantScreenTest : ComposeTest() {
         startTestKoin(auth = auth, spaces = spaces, items = items, assistant = assistant, dictation = dictation)
         setContent {
             OrbitTheme {
-                AssistantScreen("space-1", {}, { saved = it }, unavailable = unavailable, onTidyUp = { tidied++ })
+                AssistantScreen("space-1", {}, { saved = it }, unavailable = unavailable)
             }
         }
     }
@@ -98,8 +97,7 @@ class AssistantScreenTest : ComposeTest() {
 
         onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
         onNodeWithContentDescription("Stop").assertDoesNotExist()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-        assertEquals(1, tidied)
+        onNodeWithText("Tidy up").assertDoesNotExist()
         onNodeWithText("Plan something").performScrollTo().performClick()
         onNodeWithText("What are you planning?").performScrollTo().assertIsDisplayed()
         // While nothing is written, the send button stops the chat.
@@ -118,8 +116,7 @@ class AssistantScreenTest : ComposeTest() {
         onNodeWithContentDescription("Send").assertIsNotEnabled()
         onNodeWithText("Plan something").performScrollTo().performClick()
         onNodeWithText("What are you planning?").assertDoesNotExist()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-        assertEquals(1, tidied)
+        onNodeWithText("Tidy up").assertDoesNotExist()
     }
 
     @Test

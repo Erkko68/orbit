@@ -33,7 +33,6 @@ import com.orbit.app.feature.spacehome.SpaceHomeTab
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesTab
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
-import com.orbit.app.feature.tidyup.TidyUpSheet
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
@@ -129,7 +128,6 @@ fun SpaceHomeScreen(
                     topBar = {},
                     onOpenSaved = { viewModel.selectTab(SpaceHomeTab.TASKS) },
                     unavailable = state.assistantUnavailable?.let { stringResource(it) },
-                    onTidyUp = viewModel::openTidyUp,
                 )
 
                 SpaceHomeTab.TASKS -> SpaceItemsTab(spaceId, onOpenItem, onNewItem, onOpenCompleted)
@@ -143,5 +141,4 @@ fun SpaceHomeScreen(
         }
         if (!typing) bottomBar()
     }
-    if (state.tidyUpOpen) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
 }

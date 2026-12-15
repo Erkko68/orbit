@@ -111,17 +111,6 @@ class SpaceHomeViewModelTest {
     }
 
     @Test
-    fun tidyUpOpensAndCloses() = runTest {
-        val viewModel = collected(SpaceHomeViewModel("space-1", spaces, lastSpace, auth, connectivity, receipts))
-
-        viewModel.openTidyUp()
-        assertTrue(viewModel.uiState.value.tidyUpOpen)
-
-        viewModel.closeTidyUp()
-        assertFalse(viewModel.uiState.value.tidyUpOpen)
-    }
-
-    @Test
     fun expensesOfferTheReceiptOnlyWhereThePhoneCanReadOne() = runTest {
         auth.signIn(ANA, "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)

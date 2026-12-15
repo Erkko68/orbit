@@ -76,7 +76,6 @@ import orbit.shared.generated.resources.assistant_write
 import orbit.shared.generated.resources.assistant_write_plan
 import orbit.shared.generated.resources.assistant_write_task
 import orbit.shared.generated.resources.back
-import orbit.shared.generated.resources.ic_broom
 import orbit.shared.generated.resources.ic_event
 import orbit.shared.generated.resources.ic_sparkle
 import orbit.shared.generated.resources.interview_back
@@ -97,8 +96,6 @@ import orbit.shared.generated.resources.removal_title
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.sanity_failed
 import orbit.shared.generated.resources.space_tab_assistant
-import orbit.shared.generated.resources.tidy_up
-import orbit.shared.generated.resources.tidy_up_supporting
 import orbit.shared.generated.resources.undo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -108,11 +105,11 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * The assistant, as one conversation about [spaceId], or a new space when it is empty. It opens on what it can do:
- * the composer takes a line to add, and in a space planning and [onTidyUp] are a row each. Then messages follow each
+ * the composer takes a line to add, and in a space planning is a row. Then messages follow each
  * other, newest at the bottom. A question carries its chips under it, and a plan is a message: its rows can be left
  * out, writing on changes it, and only its button saves it. [onOpenSaved] shows what was saved in a space, at once for
  * a new one. The consent notice comes with the first thing sent (#71). [unavailable] says why the assistant cannot be
- * used, or is null when it can; tidying up does not need it. While a chat is going, the send button stops it.
+ * used, or is null when it can. While a chat is going, the send button stops it.
  */
 @Composable
 fun AssistantScreen(
@@ -120,7 +117,6 @@ fun AssistantScreen(
     topBar: @Composable () -> Unit,
     onOpenSaved: (String) -> Unit,
     unavailable: String? = null,
-    onTidyUp: () -> Unit = {},
     viewModel: AssistantViewModel = koinViewModel(key = "assistant-$spaceId") { parametersOf(spaceId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,7 +142,7 @@ fun AssistantScreen(
         chat = true,
         list = if (state.messages.isEmpty()) null else chat(state, viewModel) { onOpenSaved(spaceId) },
     ) {
-        Welcome(state, viewModel, unavailable, onTidyUp.takeUnless { newSpace })
+        Welcome(state, viewModel, unavailable, newSpace)
     }
     state.removal?.let { rows ->
         RemovalSheet(
@@ -198,9 +194,9 @@ private fun Composer(
     )
 }
 
-/** What the assistant does, before anything is said: what to write, and in a space the two other things it offers. */
+/** What the assistant does, before anything is said: what to write, and in a space planning. */
 @Composable
-private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unavailable: String?, onTidyUp: (() -> Unit)?) {
+private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unavailable: String?, newSpace: Boolean) {
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -221,25 +217,15 @@ private fun Welcome(state: AssistantUiState, viewModel: AssistantViewModel, unav
             textAlign = TextAlign.Center,
         )
     }
-    if (state.planning || onTidyUp == null) return
-    OrbitGroup(listOf(true, false), key = { it }, Modifier.fillMaxWidth()) { plan ->
-        if (plan) {
-            OrbitActionRow(
-                title = stringResource(Res.string.assistant_plan),
-                icon = Res.drawable.ic_event,
-                onClick = viewModel::startPlanning.takeIf { unavailable == null },
-                modifier = Modifier.fillMaxWidth(),
-                supporting = stringResource(Res.string.assistant_plan_supporting),
-            )
-        } else {
-            OrbitActionRow(
-                title = stringResource(Res.string.tidy_up),
-                icon = Res.drawable.ic_broom,
-                onClick = onTidyUp,
-                modifier = Modifier.fillMaxWidth(),
-                supporting = stringResource(Res.string.tidy_up_supporting),
-            )
-        }
+    if (state.planning || newSpace) return
+    OrbitGroup(listOf(Unit), key = { "plan" }, Modifier.fillMaxWidth()) {
+        OrbitActionRow(
+            title = stringResource(Res.string.assistant_plan),
+            icon = Res.drawable.ic_event,
+            onClick = viewModel::startPlanning.takeIf { unavailable == null },
+            modifier = Modifier.fillMaxWidth(),
+            supporting = stringResource(Res.string.assistant_plan_supporting),
+        )
     }
 }
 

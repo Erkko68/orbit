@@ -20,7 +20,6 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.domain.model.NewItem
 import com.orbit.app.testing.FakeConnectivity
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemoryItemRepository
@@ -139,16 +138,6 @@ class SpaceHomeScreenTest : ComposeTest() {
         onNodeWithContentDescription("Scan receipt").performClick()
 
         assertEquals(listOf("new expense", "scan"), opened)
-    }
-
-    @Test
-    fun tidyUpOpensFromTheAssistantAndProposesWhatRepeats() = runComposeUiTest {
-        runBlocking { repeat(2) { items.create(spaceId, NewItem("Bins")) } }
-        showTheSpace()
-        onNode(tab("Assistant")).performClick()
-        onNodeWithText("Tidy up").performScrollTo().performClick()
-
-        onNodeWithText("Delete 1 item").assertExists()
     }
 
     @Test

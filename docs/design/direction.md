@@ -63,7 +63,7 @@ The look stays; these keep the structure plain, the way phone apps people alread
 Spaces (from the title)
   └── New space  create one or join with an invite
 Last space opened
-  ├── Assistant  one chat: add a line, plan something, tidy up
+  ├── Assistant  one chat: add a line, plan something
   ├── Tasks      what is to do, by day or on the month (members + settings in the top bar)
   └── Expenses   what you owe, who owes what, ledger
 
@@ -88,7 +88,7 @@ Over the bar: item, list, expense form, completed tasks
 | Expense form | The item's colour header, with the title typed in place. Amount first, then Paid by and Date as rows with a sheet. Split between says how much is assigned; everyone is a row with their share at the end, typed there for custom amounts: tap to leave someone out. An automatic share is its amount greyed in an empty field; typing fixes it, and the undo icon inside a fixed one makes it automatic again |
 | Settings | A screen like the account: Edit name (a sheet) and Invite people (a sheet) for an owner or admin, then the members with their roles, then Leave or Delete space after a dialog, each group as rows |
 | Member | A screen with a colour header: their face, name and role, then what they have and did lately. For the owner a Role row opens a sheet: Member or Admin, and "Make owner" for an admin, after a dialog |
-| Assistant | One chat. It opens on what it can do, not on a message: a title, Plan something, Tidy up, and the field at the bottom, where a line like "pay the rent on the 1st" adds. Planning asks one question at a time, with chips, Skip and Decide for me. Either way the plan is a message: its tasks open in place to be left out, and "Save to Flat 4B" saves the rest. Writing on changes the plan, which comes back with what is New or Changed, and the older one folds to a line. Nothing is saved before the button, and everything can be added by hand in Tasks |
+| Assistant | One chat. It opens on what it can do, not on a message: a title, Plan something and the field at the bottom, where a line like "pay the rent on the 1st" adds. Planning asks one question at a time, with chips, Skip and Decide for me. Either way the plan is a message: its tasks open in place to be left out, and "Save to Flat 4B" saves the rest. Writing on changes the plan, which comes back with what is New or Changed, and the older one folds to a line. Nothing is saved before the button, and everything can be added by hand in Tasks |
 | Review board | For the plan of a template. Under the space's name, each proposal as a row with a check that accepts it; a tap opens it in the item form to edit (Done) or remove, and Accept all, beside the count, accepts the rest. Continue opens a sheet that sums up what will be created; its Confirm saves it all in one go and opens the space (#76) |
 
 ## Confirming task details

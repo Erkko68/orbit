@@ -57,8 +57,4 @@ class SpaceHomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceHomeUiState())
 
     fun selectTab(tab: SpaceHomeTab) = form.update { it.copy(tab = tab) }
-
-    fun openTidyUp() = form.update { it.copy(tidyUpOpen = true) }
-
-    fun closeTidyUp() = form.update { it.copy(tidyUpOpen = false) }
 }
