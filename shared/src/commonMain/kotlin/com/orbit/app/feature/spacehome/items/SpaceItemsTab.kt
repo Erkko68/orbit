@@ -29,6 +29,7 @@ import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitMonth
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.orbitGroup
+import com.orbit.app.core.designsystem.component.orbitItem
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.shortDateLabel
 import com.orbit.app.domain.model.ContextualTip
@@ -201,7 +202,8 @@ private fun LazyListScope.calendar(state: SpaceItemsUiState, viewModel: SpaceIte
             onPrevious = viewModel::previousMonth,
             nextLabel = stringResource(Res.string.calendar_next_month),
             onNext = viewModel::nextMonth,
-            modifier = Modifier.fillMaxWidth().padding(top = OrbitSpacing.sm),
+            // It glides in and out as the view switches, as the rows do.
+            modifier = orbitItem(Modifier.fillMaxWidth().padding(top = OrbitSpacing.sm)),
             todayLabel = stringResource(Res.string.item_due_today),
             todayHighlighted = calendar.isAwayFrom(state.today),
             onToday = viewModel::goToToday,

@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitStartup
@@ -71,7 +72,14 @@ fun OrbitNavHost(
             SessionStart.Spaces -> SpacesRoute
             is SessionStart.Space -> SpaceHomeRoute(start.spaceId)
         }
-        NavHost(navController = navController, startDestination = startDestination) {
+        NavHost(
+            navController = navController,
+            startDestination = startDestination,
+            enterTransition = { OrbitMotion.push() },
+            exitTransition = { OrbitMotion.pushAway() },
+            popEnterTransition = { OrbitMotion.popBack() },
+            popExitTransition = { OrbitMotion.pop() },
+        ) {
             composable<SignInRoute> { SignInScreen(onCreateAccount = { navController.navigate(CreateAccountRoute) }) }
             composable<CreateAccountRoute> { CreateAccountScreen(onSignIn = { navController.popBackStack() }) }
             composable<SpacesRoute> {

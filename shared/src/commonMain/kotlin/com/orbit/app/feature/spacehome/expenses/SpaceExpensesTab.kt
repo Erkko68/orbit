@@ -204,7 +204,7 @@ private fun Controls(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewMo
 }
 
 private fun LazyListScope.balances(state: SpaceExpensesUiState, onRequest: (SuggestedPayment) -> Unit) {
-    item(key = "payments") { OrbitDayLabel(stringResource(Res.string.expenses_payments), Modifier.fillMaxWidth()) }
+    item(key = "payments") { OrbitDayLabel(stringResource(Res.string.expenses_payments), orbitItem(Modifier.fillMaxWidth())) }
     if (state.payments.isEmpty()) {
         item(key = "settled") {
             Text(
@@ -217,7 +217,7 @@ private fun LazyListScope.balances(state: SpaceExpensesUiState, onRequest: (Sugg
         item(key = "tip") { ContextualTipCard(ContextualTip.SETTLEMENT) }
     }
     orbitGroup(state.payments, key = { "${it.paidBy}-${it.paidTo}" }) { PaymentRow(it, state, onRequest) }
-    item(key = "everyone") { OrbitDayLabel(stringResource(Res.string.filter_everyone), Modifier.fillMaxWidth()) }
+    item(key = "everyone") { OrbitDayLabel(stringResource(Res.string.filter_everyone), orbitItem(Modifier.fillMaxWidth())) }
     orbitGroup(state.balanceRows, key = { it.memberId }) { BalanceRow(it, state) }
 }
 
@@ -310,7 +310,7 @@ private fun LazyListScope.ledger(state: SpaceExpensesUiState, onOpenExpense: (St
     }
     for ((day, entries) in state.days) {
         item(key = "day-$day") {
-            OrbitDayLabel(itemDueLabel(day, state.today), Modifier.fillMaxWidth(), strong = day == state.today)
+            OrbitDayLabel(itemDueLabel(day, state.today), orbitItem(Modifier.fillMaxWidth()), strong = day == state.today)
         }
         orbitGroup(entries, key = { it.id }) { LedgerRow(it, state, onOpenExpense) }
     }

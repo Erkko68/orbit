@@ -55,7 +55,7 @@ The look stays; these keep the structure plain, the way phone apps people alread
 - **One text per idea.** An item has a title and a description.
 - **Lists are lists.** Things of the same kind are rows in one vertical list. No tiles, carousels or sideways scrollers for content.
 - **One layout per screen.** A screen does not change shape with what it holds. Sections keep their order, and an empty one shows its add row.
-- **Still, not animated.** Motion only for feedback: a press, a check, a page change. Faces and shapes never drift on their own.
+- **Still, not animated.** Motion only for feedback: a press, a check, a page change (a pushed screen slides in from the end, a swipe moves between a space's destinations). Faces and shapes never drift on their own.
 
 ## Layout
 
