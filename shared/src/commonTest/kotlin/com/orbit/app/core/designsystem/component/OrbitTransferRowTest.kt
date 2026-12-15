@@ -33,7 +33,7 @@ class OrbitTransferRowTest : ComposeTest() {
     )
 
     @Test
-    fun onlyThePaidActionAsksAndItSitsAfterTheAmount() = runComposeUiTest {
+    fun onlyThePaidActionAsksAndItSitsUnderTheAmount() = runComposeUiTest {
         var asked = 0
         setContent {
             OrbitTheme {
@@ -48,7 +48,7 @@ class OrbitTransferRowTest : ComposeTest() {
         val amount = onNodeWithText("12,40 €", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val action = onNodeWithContentDescription("Mark as paid: You owe Bea").fetchSemanticsNode().boundsInRoot
         assertTrue(sentence.bottom <= amount.top)
-        assertTrue(amount.right <= action.left)
+        assertTrue(amount.bottom <= action.top)
         onNodeWithText("You owe Bea").assertHasNoClickAction()
         onNodeWithContentDescription("Mark as paid: You owe Bea").assertHeightIsAtLeast(44.dp).performClick()
         assertEquals(1, asked)
