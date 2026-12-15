@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +36,8 @@ import com.orbit.app.testing.InMemoryItemRepository
 import com.orbit.app.testing.InMemoryPlanRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.ScriptedAssistantRepository
+import com.orbit.app.testing.hasVerticalScrollToNode
+import com.orbit.app.testing.isInView
 import com.orbit.app.testing.startTestKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -87,8 +88,8 @@ class MainFlowsTest : ComposeTest() {
 
     /** The list only composes what is on screen. */
     private fun ComposeUiTest.scrollTo(matcher: SemanticsMatcher): SemanticsNodeInteraction {
-        onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
-        return onNode(matcher)
+        onNode(hasVerticalScrollToNode()).performScrollToNode(matcher)
+        return onNode(matcher and isInView())
     }
 
     @Test

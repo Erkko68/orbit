@@ -115,13 +115,11 @@ import org.koin.core.parameter.parametersOf
  * Expenses, as Tricount splits them: the user's own balance over the ledger by day, newest first. Its buttons switch to
  * the balances, the payments that would settle the group and then everyone's balance, and open the ledger's filters. A
  * payment is recorded only after its confirmation sheet. The add button starts an expense through [onNewExpense], or
- * from a receipt through [onScanReceipt], each null when the user cannot. [topBar] and [bottomBar] are the space's.
+ * from a receipt through [onScanReceipt], each null when the user cannot.
  */
 @Composable
 internal fun SpaceExpensesTab(
     spaceId: String,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit,
     onOpenExpense: (String) -> Unit,
     onNewExpense: (() -> Unit)?,
     onScanReceipt: (() -> Unit)?,
@@ -129,8 +127,6 @@ internal fun SpaceExpensesTab(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     OrbitScreen(
-        topBar = topBar,
-        bottomBar = bottomBar,
         floatingActionButton = onNewExpense?.let { add ->
             {
                 OrbitAddButton(

@@ -79,13 +79,11 @@ import org.koin.core.parameter.parametersOf
  * The Tasks destination: what is to do, day by day in a list or on a calendar. One row of buttons over both switches
  * between the two, opens the filters, and opens what is completed through [onOpenCompleted]. A row opens in place, and
  * only an open one can be marked as done, with an undo after. The add button starts an item through [onNewItem], on the
- * day picked in the calendar if it is shown. [topBar] and [bottomBar] are the space's.
+ * day picked in the calendar if it is shown.
  */
 @Composable
 internal fun SpaceItemsTab(
     spaceId: String,
-    topBar: @Composable () -> Unit,
-    bottomBar: @Composable () -> Unit,
     onOpenItem: (String) -> Unit,
     onNewItem: (LocalDate?) -> Unit,
     onOpenCompleted: () -> Unit,
@@ -95,8 +93,6 @@ internal fun SpaceItemsTab(
     val snackbar = remember { SnackbarHostState() }
     DoneNotice(state.justDone, snackbar, viewModel)
     OrbitScreen(
-        topBar = topBar,
-        bottomBar = bottomBar,
         floatingActionButton = {
             OrbitAddButton(
                 label = state.pickedDay?.let { stringResource(Res.string.space_add_on_day, shortDateLabel(it, state.today)) }

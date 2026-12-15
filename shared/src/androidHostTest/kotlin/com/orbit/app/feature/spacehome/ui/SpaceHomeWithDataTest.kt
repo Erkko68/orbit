@@ -134,7 +134,7 @@ class SpaceHomeWithDataTest : ComposeTest() {
         fun status() = runBlocking { items.observeItems(space.id).first().single { it.id == itemId } }.status
         startTestKoin(auth, spaces, items)
         val opened = mutableListOf<String>()
-        setContent { OrbitTheme { SpaceItemsTab(space.id, {}, {}, { opened += it }, {}, {}) } }
+        setContent { OrbitTheme { SpaceItemsTab(space.id, { opened += it }, {}, {}) } }
 
         onNodeWithText("Mark as done").assertDoesNotExist()
         onNodeWithText("Buy bread").performClick()

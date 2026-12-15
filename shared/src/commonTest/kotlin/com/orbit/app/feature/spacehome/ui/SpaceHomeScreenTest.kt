@@ -11,8 +11,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -99,6 +103,20 @@ class SpaceHomeScreenTest : ComposeTest() {
 
         onNode(tab("Tasks")).performClick()
         onNodeWithContentDescription("Show the list").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSwipeMovesToTheDestinationBesideAndTheBarFollows() = runComposeUiTest {
+        showTheSpace()
+
+        onRoot().performTouchInput { swipeLeft() }
+        onNode(tab("Expenses")).assertIsSelected()
+        onNodeWithText("You're settled up").assertIsDisplayed()
+
+        onRoot().performTouchInput { swipeRight() }
+        onRoot().performTouchInput { swipeRight() }
+        onNode(tab("Assistant")).assertIsSelected()
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
     }
 
     @Test
