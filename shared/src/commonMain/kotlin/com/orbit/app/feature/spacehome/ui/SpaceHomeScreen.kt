@@ -72,7 +72,12 @@ fun SpaceHomeScreen(
             onTitleClickLabel = stringResource(Res.string.space_back),
             actions = {
                 val settings = stringResource(Res.string.space_settings)
-                OrbitFaceStack(state.faces.map { it.face() }, onClick = onOpenSettings, clickLabel = settings)
+                OrbitFaceStack(
+                    state.faces.map { it.face() },
+                    Modifier.weight(1f, fill = false),
+                    onClick = onOpenSettings,
+                    clickLabel = settings,
+                )
                 OrbitIconButton(Res.drawable.ic_settings, settings, onOpenSettings)
                 OrbitAvatarButton(
                     initials = state.userInitials,

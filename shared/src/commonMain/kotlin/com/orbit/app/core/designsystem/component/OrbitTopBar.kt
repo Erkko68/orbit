@@ -47,7 +47,8 @@ private val ChevronSize = 18.dp
  * Top of a screen, passed to [OrbitScreen]'s `topBar`. It is the page's colour, so what scrolls under it is hidden: an optional
  * [navigationIcon] (back), [title], big and after the Orbit mark when [showMark] is set, and [actions]. With [onTitleClick] the
  * title is a soft button with the mark and a chevron, which [onTitleClickLabel] names for screen readers, such as a
- * space's name that opens the list of spaces. Built on stable APIs because M3's `TopAppBar` is experimental. It pads
+ * space's name that opens the list of spaces; it then has half the bar, and [actions] the other half: give a part of
+ * them that can shrink, such as an [OrbitFaceStack], `Modifier.weight(1f, fill = false)`. Built on stable APIs because M3's `TopAppBar` is experimental. It pads
  * itself below the status bar.
  */
 @Composable
@@ -94,7 +95,13 @@ fun OrbitTopBar(
                     }
                 }
             }
-            Row(Modifier.padding(end = OrbitSpacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
+            // A title that opens something takes half the bar and its actions the other half, so a crowd of faces
+            // among them shrinks to what is left instead of pushing the name out.
+            Row(
+                (if (onTitleClick != null) Modifier.weight(1f, fill = false) else Modifier).padding(end = OrbitSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
         }
     }
 }
