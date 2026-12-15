@@ -625,7 +625,6 @@
     <string name="expense_bought_confirm">Marca com a comprat</string>
     <string name="expense_bought_failed">No s’han pogut marcar algunes. Torna-ho a provar, o tanca per deixar-les.</string>
     <!-- Checklist to expense (#60) -->
-    <string name="checklist_add_expense">Afegeix com a despesa</string>
     <!-- Plan review board (#75) -->
     <string name="plan_title">Revisa el pla</string>
     <string name="plan_proposed">Proposat</string>

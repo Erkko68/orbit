@@ -625,7 +625,6 @@
     <string name="expense_bought_confirm">Marcar como comprado</string>
     <string name="expense_bought_failed">No se pudieron marcar algunas. Inténtalo de nuevo, o cierra para dejarlas.</string>
     <!-- Checklist to expense (#60) -->
-    <string name="checklist_add_expense">Añadir como gasto</string>
     <!-- Plan review board (#75) -->
     <string name="plan_title">Revisa el plan</string>
     <string name="plan_proposed">Propuesto</string>

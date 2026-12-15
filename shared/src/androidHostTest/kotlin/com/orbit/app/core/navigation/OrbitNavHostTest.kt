@@ -3,8 +3,6 @@ package com.orbit.app.core.navigation
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -20,8 +18,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.orbit.app.core.PendingInvitation
 import com.orbit.app.core.designsystem.ComposeTest
 import com.orbit.app.core.designsystem.theme.OrbitTheme
-import com.orbit.app.core.deviceMoneyLocale
-import com.orbit.app.core.moneyInput
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.notification.ReminderSync
 import com.orbit.app.core.notification.SpaceTopicSync
@@ -34,6 +30,7 @@ import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.InterviewQuestion
 import com.orbit.app.domain.model.InterviewStep
 import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.NewExpense
 import com.orbit.app.domain.model.NewItem
 import com.orbit.app.domain.model.Plan
 import com.orbit.app.domain.model.SpaceProposal
@@ -66,6 +63,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -178,8 +176,8 @@ class OrbitNavHostTest : ComposeTest() {
     }
 
     @Test
-    fun aChecklistOpensANewExpenseSavesItAndLinksBack() = runComposeUiTest {
-        val (spaceId, itemId) = runBlocking {
+    fun anExpenseFromAnItemLinksBackToIt() = runComposeUiTest {
+        runBlocking {
             auth.signIn("ana@orbit.app", "secret")
             val spaceId = spaces.createSpace("Flat 4B", accent = 0)
             val itemId = items.create(
@@ -189,25 +187,13 @@ class OrbitNavHostTest : ComposeTest() {
                     )
                 )
             )
-            spaceId to itemId
+            ledger.add(
+                spaceId,
+                NewExpense("Weekly shopping", "ana", mapOf("ana" to 1000L), LocalDate(2026, 11, 13), itemId = itemId),
+            )
         }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Flat 4B").performScrollTo().performClick()
-        onNodeWithText("Weekly shopping").performScrollTo().performClick()
-        onNodeWithText("Open the list").performScrollTo().performClick()
-        onNode(hasScrollAction()).performScrollToNode(hasText("Add as expense"))
-        onNodeWithText("Add as expense").performClick()
-        onNodeWithText("Save").assertIsNotEnabled()
-        onNodeWithText("Date").performScrollTo().assertIsDisplayed()
-        assertEquals(0, runBlocking { ledger.observeExpenses(spaceId).first().size })
-        onNode(hasSetTextAction() and hasContentDescription("Amount"))
-            .performScrollTo().performTextInput(moneyInput(1000, deviceMoneyLocale()))
-        onNodeWithText("Save").performClick()
-        waitForIdle()
-        val saved = runBlocking { ledger.observeExpenses(spaceId).first().single() }
-        assertEquals(itemId, saved.itemId)
-        assertEquals("Weekly shopping", saved.title)
-        onNodeWithContentDescription("Back to space").performClick()
         onNodeWithText("Expenses").performClick()
         onNodeWithText("Weekly shopping").performScrollTo().performClick()
         onNodeWithText("Source activity").performScrollTo().performClick()

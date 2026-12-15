@@ -15,16 +15,6 @@ import kotlin.test.assertTrue
 
 class ItemUiStateTest {
     @Test
-    fun onlyAnExistingAvailableChecklistCanBeAddedAsExpense() {
-        val ready = ItemUiState(loading = false, may = Permissions(), modules = ItemModules(checklist = Checklist(emptyList())))
-        assertTrue(ready.canAddExpense)
-        for (state in listOf(
-            ready.copy(isNew = true), ready.copy(loading = true), ready.copy(loadFailed = true),
-            ready.copy(notFound = true), ready.copy(submitting = true), ready.copy(modules = ItemModules()),
-        )) assertFalse(state.canAddExpense)
-    }
-
-    @Test
     fun unavailableItemsHaveNoActions() {
         for (state in listOf(
             ItemUiState(),

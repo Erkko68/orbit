@@ -53,9 +53,8 @@ fun ExpenseScreen(
     draftCost: String = "",
     onOpenItem: (String) -> Unit = {},
     onCostPlanned: (String) -> Unit = {},
-    sourceItemId: String = "",
     scan: Boolean = false,
-    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, sourceItemId, scan) },
+    viewModel: ExpenseViewModel = koinViewModel { parametersOf(spaceId, expenseId, itemId, draftCost, scan) },
     picker: @Composable () -> ReceiptImagePicker = { rememberReceiptImagePicker(viewModel::onReceiptPick) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -180,7 +179,7 @@ private fun ExpenseHeader(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         onTitleChange = viewModel::onTitleChange.takeUnless { state.planning || !state.canWrite },
         titleDescription = stringResource(Res.string.expense_title),
         titlePlaceholder = stringResource(Res.string.expense_title_placeholder),
-        focusTitle = !state.editing && !state.planning && !state.focusAmount,
+        focusTitle = !state.editing && !state.planning,
     )
 }
 
@@ -212,7 +211,6 @@ private fun ExpenseFields(state: ExpenseUiState, viewModel: ExpenseViewModel, on
         errorText = stringResource(Res.string.expense_amount_invalid),
         prefix = state.currencyPrefix,
         suffix = state.currencySuffix,
-        focusOnStart = state.focusAmount,
     )
     ReceiptLines(state, viewModel)
     val rows = ExpenseRow.entries.filter { it != ExpenseRow.DATE || !state.planning }

@@ -71,8 +71,6 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 
 **Settle up.** "Mark as paid" opens a confirmation sheet for one suggested payment; opening or dismissing it writes nothing. Confirming records a `SETTLEMENT` through `ExpenseRepository.add`: paid by the debtor, one share owed by the creditor, a translated title and today's device-local date. It records a payment already made, not a transfer. The ViewModel validates and uses `attempt`; an in-flight flag blocks repeats and a failed write keeps the sheet open. If the payment is no longer among the latest suggestions, confirming is disabled until the user picks an updated one. The ledger listener recalculates, offline cache included. Deleting the settlement in the form restores the debt.
 
-**Add as expense (#60).** An item with a checklist offers "Add as expense" below its entries. It opens the form with the item's title, the signed-in payer, today and equal shares among all current members. The amount is empty and focused. Leaving writes nothing; Save creates a ledger entry with the source `itemId`, whose Source activity row links back. `ExpenseRoute.sourceItemId` marks this manual purchase, apart from planning a cost through `ExpenseRoute.itemId`; the item's checklist and planned cost do not change.
-
 **Scanning a receipt (#78, #98, [ADR 0024](../adr/0024-receipt-lines-read-on-the-phone.md)).** A new expense can start from a photo: a "Scan receipt" row above the amount opens a sheet with the camera and the gallery. An edit, a planned cost and a phone that cannot read text have no row.
 
 - Text is recognised on the phone (`ReceiptTextRecognizer`): ML Kit on Android, Vision on iOS. The image never leaves the phone, and there is no network call and no assistant quota.
@@ -103,7 +101,7 @@ The assistant is one chat that proposes a plan; nothing is saved until the user 
 | Plan something (#44, #77) | the same chat, and `NewSpacePlanRoute` for a new space | One question per `POST /interview` call, then a plan. The first question is the app's own, so nothing is asked of the server before the user answers it |
 | The plan | the newest plan's message | Its rows can be left out and put back. Save writes the rest through `PlanRepository`, all at once, with the new space if there is one |
 | Change it (#88) | writing on, while the plan is not saved | `POST /adjust-plan` with the proposals that are in and the conversation so far. The new plan marks what is new or changed, and the older one folds to a line. After saving, the next message adds more |
-| Tidy up (#96) | `tidyup/`, from the assistant and the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
+| Tidy up (#96) | `tidyup/`, from the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
 | Templates (#105) | `TemplatesRoute`, then `PlanReviewRoute` | The templates a new space can start from. `planreview/` is the board where the user accepts, edits or removes each proposal and confirms (#75, #76) |
 | Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |
 
