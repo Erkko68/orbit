@@ -14,16 +14,28 @@ private val LocalOrbitData = staticCompositionLocalOf<OrbitDataTypography> { err
 @Composable
 fun OrbitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    highContrast: Boolean = isSystemHighContrast(),
     content: @Composable () -> Unit,
 ) {
-    val colors = if (darkTheme) DarkOrbitColors else LightOrbitColors
+    val colors = when {
+        darkTheme && highContrast -> DarkHighContrastOrbitColors
+        darkTheme -> DarkOrbitColors
+        highContrast -> LightHighContrastOrbitColors
+        else -> LightOrbitColors
+    }
+    val scheme = when {
+        darkTheme && highContrast -> DarkHighContrastColors
+        darkTheme -> DarkColors
+        highContrast -> LightHighContrastColors
+        else -> LightColors
+    }
     CompositionLocalProvider(
         LocalOrbitColors provides colors,
         LocalOrbitAccent provides colors.brand,
         LocalOrbitData provides orbitDataTypography(),
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = scheme,
             shapes = OrbitShapes,
             typography = orbitTypography(),
             content = content,

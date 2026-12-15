@@ -4,7 +4,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.orbit.app.core.designsystem.theme.DarkColors
+import com.orbit.app.core.designsystem.theme.DarkHighContrastColors
+import com.orbit.app.core.designsystem.theme.DarkHighContrastOrbitColors
 import com.orbit.app.core.designsystem.theme.LightColors
+import com.orbit.app.core.designsystem.theme.LightHighContrastColors
+import com.orbit.app.core.designsystem.theme.LightHighContrastOrbitColors
 import com.orbit.app.core.designsystem.theme.OrbitColors
 import com.orbit.app.core.designsystem.theme.DarkOrbitColors
 import com.orbit.app.core.designsystem.theme.LightOrbitColors
@@ -17,10 +21,15 @@ import kotlin.test.assertTrue
 /** The smallest step between two surfaces that the eye still reads as one on top of the other. */
 private const val SURFACE_STEP = 1.15f
 
+/** With more contrast asked for: every text pair is AAA, and surfaces sit a clear step apart. */
+private const val HIGH_CONTRAST_TEXT = 7f
+private const val HIGH_CONTRAST_SURFACE_STEP = 1.2f
+
 class ComponentContrastTest {
 
     private fun ColorScheme.textOnFill(): Map<String, Pair<Color, Color>> = mapOf(
         "button label" to (onPrimary to primary),
+        "the label of a destructive button" to (onError to error),
         "text and text buttons on a panel, a sheet or a dialog" to (onSurface to surfaceBright),
         "secondary text on a panel, a sheet or a dialog" to (onSurfaceVariant to surfaceBright),
         "text on a field, a chip or a tonal button" to (onSurface to surfaceContainer),
@@ -62,10 +71,11 @@ class ComponentContrastTest {
         "a tonal button on a panel" to (secondaryContainer to surfaceBright),
     )
 
-    private fun assertStandsApart(pairs: Map<String, Pair<Color, Color>>) = pairs.forEach { (use, colors) ->
-        val ratio = contrast(colors.first, colors.second)
-        assertTrue(ratio >= SURFACE_STEP, "$use is $ratio:1")
-    }
+    private fun assertStandsApart(pairs: Map<String, Pair<Color, Color>>, step: Float = SURFACE_STEP) =
+        pairs.forEach { (use, colors) ->
+            val ratio = contrast(colors.first, colors.second)
+            assertTrue(ratio >= step, "$use is $ratio:1")
+        }
 
     private fun contrast(a: Color, b: Color): Float {
         val lighter = maxOf(a.luminance(), b.luminance())
@@ -73,9 +83,17 @@ class ComponentContrastTest {
         return (lighter + 0.05f) / (darker + 0.05f)
     }
 
-    private fun assertAA(pairs: Map<String, Pair<Color, Color>>) = pairs.forEach { (use, colors) ->
-        val ratio = contrast(colors.first, colors.second)
-        assertTrue(ratio >= 4.5f, "$use is $ratio:1")
+    private fun assertAA(pairs: Map<String, Pair<Color, Color>>, minimum: Float = 4.5f) =
+        pairs.forEach { (use, colors) ->
+            val ratio = contrast(colors.first, colors.second)
+            assertTrue(ratio >= minimum, "$use is $ratio:1")
+        }
+
+    private fun assertHighContrast(scheme: ColorScheme, colors: OrbitColors) {
+        assertStandsApart(scheme.surfaceSteps(), HIGH_CONTRAST_SURFACE_STEP)
+        assertAA(scheme.textOnFill(), HIGH_CONTRAST_TEXT)
+        assertAA(colors.textOnAccents(scheme), HIGH_CONTRAST_TEXT)
+        assertAA(colors.textOnStates(scheme), HIGH_CONTRAST_TEXT)
     }
 
     @Test
@@ -101,4 +119,10 @@ class ComponentContrastTest {
 
     @Test
     fun darkStatesAreAA() = assertAA(DarkOrbitColors.textOnStates(DarkColors))
+
+    @Test
+    fun lightHighContrastIsAAA() = assertHighContrast(LightHighContrastColors, LightHighContrastOrbitColors)
+
+    @Test
+    fun darkHighContrastIsAAA() = assertHighContrast(DarkHighContrastColors, DarkHighContrastOrbitColors)
 }
