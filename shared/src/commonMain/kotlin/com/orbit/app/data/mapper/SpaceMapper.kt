@@ -21,6 +21,7 @@ internal fun mapSpace(
     formerMembers: Map<String, String>? = null,
     currency: String? = null,
     permissions: Map<String, Boolean>? = null,
+    archived: Boolean? = null,
 ): Space? = name?.let {
     Space(
         id = id,
@@ -30,6 +31,7 @@ internal fun mapSpace(
         formerMembers = formerMembers.orEmpty(),
         currency = currency ?: DEFAULT_CURRENCY,
         permissions = permissionsOf(permissions.orEmpty()),
+        archived = archived == true,
     )
 }
 

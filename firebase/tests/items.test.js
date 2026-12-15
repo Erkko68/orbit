@@ -45,6 +45,23 @@ describe('Items subcollection', () => {
     assert.ok(nonMemberRead);
   });
 
+  it('keeps items readable and blocks writes in an archived space until restoration', async () => {
+    const space = (uid) => testEnv.authenticatedContext(uid).firestore().collection('spaces').doc('s1');
+    const owner = space('alice');
+    const member = space('charlie');
+    const existing = owner.collection('items').doc('item1');
+    const newItem = member.collection('items').doc('item2');
+    const draft = { spaceId: 's1', title: 'Clean kitchen', status: 'open', createdBy: 'charlie', createdAt: serverTime() };
+    await assertSucceeds(owner.update({ archived: true }));
+    await assertSucceeds(member.collection('items').doc('item1').get());
+    await assertFails(newItem.set(draft));
+    await assertFails(existing.update({ title: 'Changed' }));
+    await assertFails(existing.delete());
+    await assertSucceeds(owner.update({ archived: false }));
+    await assertSucceeds(existing.update({ title: 'Changed' }));
+    await assertSucceeds(newItem.set(draft));
+  });
+
   it('allows members to create items with matching spaceId and createdBy', async () => {
     const charlieDb = testEnv.authenticatedContext('charlie').firestore();
     const createSuccess = await assertSucceeds(

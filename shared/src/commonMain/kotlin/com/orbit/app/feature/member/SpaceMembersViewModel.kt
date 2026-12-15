@@ -41,19 +41,20 @@ class SpaceMembersViewModel(
     private val change = MutableStateFlow(RoleChange())
 
     /** Only decorates the header and the dialog, so it does not hold the members back. */
-    private val spaceName = spaces.observeSpaces()
+    private val space = spaces.observeSpaces()
         .decorating("Loading the spaces", emptyList())
-        .map { all -> all.firstOrNull { it.id == spaceId }?.name.orEmpty() }
+        .map { all -> all.firstOrNull { it.id == spaceId } }
 
     val uiState: StateFlow<SpaceMembersUiState> = combine(
         spaces.observeMembers(spaceId).asLoad("Loading the members of $spaceId", retries),
         auth.session,
-        spaceName,
+        space,
         change,
-    ) { load, user, name, change ->
+    ) { load, user, space, change ->
         val members = load.valueOrNull.orEmpty()
         val mine = members.roleOf(user?.id)
-        val owns = mine == Role.OWNER
+        val archived = space?.archived == true
+        val owns = !archived && mine == Role.OWNER
         val shown = members.mapIndexed { index, member ->
             val other = member.userId != user?.id
             toSpaceMember(
@@ -62,12 +63,13 @@ class SpaceMembersViewModel(
                 isYou = !other,
                 canChangeRole = owns && other && member.role != Role.OWNER,
                 canTakeOwnership = owns && other && member.role == Role.ADMIN,
-                canRemove = other && mine?.removes(member.role) == true,
+                canRemove = !archived && other && mine?.removes(member.role) == true,
                 today = today,
             )
         }
         SpaceMembersUiState(
-            spaceName = name,
+            spaceName = space?.name.orEmpty(),
+            archived = archived,
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
             members = shown,

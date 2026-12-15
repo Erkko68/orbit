@@ -89,6 +89,27 @@ class SpaceSettingsScreenTest : ComposeTest() {
     private fun spaceNow() = runBlocking { spaces.observeSpaces().first().single() }
 
     @Test
+    fun theOwnerSeesTheSharedEffectBeforeConfirmingArchive() = runComposeUiTest {
+        showSettingsAs("ana@orbit.app")
+
+        onNodeWithText("Archive space").performScrollTo().performClick()
+        onNodeWithText("The space will be read-only until restored.", substring = true)
+            .assertIsDisplayed()
+        assertEquals(false, spaceNow().archived)
+        onNodeWithContentDescription("Close").performClick()
+        onNodeWithText("Archive for everyone").assertDoesNotExist()
+        assertEquals(false, spaceNow().archived)
+
+        onNodeWithText("Archive space").performScrollTo().performClick()
+        onNodeWithText("Archive for everyone").performScrollTo().performClick()
+        runOnIdle { assertEquals(1, gone) }
+        assertEquals(true, spaceNow().archived)
+        onNodeWithText("Edit name").assertDoesNotExist()
+        onNodeWithText("Delete space").assertDoesNotExist()
+        onNodeWithText("Restore space").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun anyMemberTurnsTheirOwnNoticesOffAndOn() = runComposeUiTest {
         showSettingsAs("cy@orbit.app")
 

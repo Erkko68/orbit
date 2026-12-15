@@ -72,22 +72,25 @@ class SpaceItemsViewModel(
         .decorating("Loading assignees for items in space $spaceId", emptyList())
 
     // What the user may do with each row (ADR 0022). Unread, it allows nothing, and the rules agree.
-    private val permissions = flow { emitAll(spaces.observeSpaces()) }
-        .map { all -> all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions() }
-        .decorating("Loading the permissions of $spaceId", Permissions())
+    private val space = flow { emitAll(spaces.observeSpaces()) }
+        .map { all -> all.firstOrNull { it.id == spaceId } }
+        .decorating("Loading the permissions of $spaceId", null)
 
     val uiState: StateFlow<SpaceItemsUiState> = combine(
         items.observeItems(spaceId).asLoad("Loading the items of $spaceId", retries),
         completions,
         form,
-        combine(members, permissions, ::Pair),
+        combine(members, space, ::Pair),
         auth.session,
-    ) { load, completions, form, (members, permissions), user ->
-        val may = permissions.forRole(members.roleOf(user?.id))
+    ) { load, completions, form, (members, space), user ->
+        val may = (space?.permissions ?: Permissions()).forRole(members.roleOf(user?.id))
+        val archived = space?.archived == true
         val faces = members.faces()
         val today = today()
-        fun row(item: Item) = toSpaceItem(item, faces).allowing(item, user?.id, may)
-            .copy(nextUp = item.nextUp(members, today)?.let { next -> faces.firstOrNull { it.id == next }?.name })
+        fun row(item: Item) = toSpaceItem(item, faces).allowing(item, user?.id, may, archived)
+            .copy(
+                nextUp = item.nextUp(members, today)?.let { next -> faces.firstOrNull { it.id == next }?.name },
+            )
         val all = load.valueOrNull.orEmpty()
         val visible = all.filter { form.filters.selection.matches(it, user?.id, today) }
         val open = visible.filter { it.status is ItemStatus.Open }
@@ -97,6 +100,7 @@ class SpaceItemsViewModel(
                 ?.copy(status = ItemStatus.Done(completion.completedBy, completion.completedAt))
         }
         form.copy(
+            archived = archived,
             filters = form.filters.copy(members = members.filterFaces()),
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
@@ -157,7 +161,7 @@ class SpaceItemsViewModel(
 
     /** One write at a time, with [done] announced once it works. */
     private fun write(what: String, done: JustDone?, action: suspend () -> Unit) {
-        if (form.value.submitting) return
+        if (uiState.value.archived || form.value.submitting) return
         form.update { it.copy(submitting = true, failed = false, justDone = null) }
         viewModelScope.launch {
             try {
@@ -193,8 +197,8 @@ private fun Item.nextUp(members: List<Member>, today: LocalDate): String? {
 }
 
 /** What [userId] may do with the row of [item], with what the space lets them do. */
-internal fun SpaceItem.allowing(item: Item, userId: String?, may: Permissions) =
-    copy(canDo = item.doableBy(userId, may))
+internal fun SpaceItem.allowing(item: Item, userId: String?, may: Permissions, archived: Boolean) =
+    copy(canDo = !archived && item.doableBy(userId, may))
 
 /** The row of [item], with who has it among the [faces] of the members. */
 internal fun toSpaceItem(item: Item, faces: List<ItemFace>): SpaceItem {

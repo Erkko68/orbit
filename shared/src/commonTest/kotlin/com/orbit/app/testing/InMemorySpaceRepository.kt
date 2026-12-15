@@ -96,6 +96,12 @@ class InMemorySpaceRepository(
     override suspend fun setPermissions(spaceId: String, permissions: Permissions) =
         editSpace(spaceId) { it.copy(permissions = permissions) }
 
+    override suspend fun setArchived(spaceId: String, archived: Boolean) {
+        val actorId = auth.requireUser().id
+        check(members.value[spaceId].orEmpty().any { it.userId == actorId && it.role == Role.OWNER })
+        editSpace(spaceId) { it.copy(archived = archived) }
+    }
+
     private suspend fun editSpace(spaceId: String, change: (Space) -> Space) {
         val actorId = auth.requireUser().id
         check(members.value[spaceId].orEmpty().firstOrNull { it.userId == actorId }?.role?.managesSpace == true) {

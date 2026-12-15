@@ -126,12 +126,13 @@ class ExpenseViewModel(
             sourceItemTitle = spaceItems.firstOrNull { it.id == original?.itemId }?.title,
             member = member,
             may = (space?.permissions ?: Permissions()).forRole(member?.role),
+            archived = space?.archived == true,
         )
     }.asLoad("Loading expense $expenseId in $spaceId", retries)
 
     val uiState = combine(loaded, form) { load, edits ->
         val context = load.valueOrNull
-        val state = edits ?: context ?: ExpenseUiState(locale = locale)
+        val state = edits?.takeUnless { context?.archived == true } ?: context ?: ExpenseUiState(locale = locale)
         state.copy(
             loading = load == Load.Loading,
             loadFailed = load == Load.Failed,
@@ -146,6 +147,7 @@ class ExpenseViewModel(
             sourceItemTitle = context?.sourceItemTitle,
             member = context?.member,
             may = context?.may ?: state.may,
+            archived = context?.archived ?: state.archived,
             scanAvailable = scanAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExpenseUiState())

@@ -41,6 +41,20 @@ describe('Expenses subcollection', () => {
     await assertFails(expenses(davidDb).get());
   });
 
+  it('keeps the archived ledger readable and denies expenses, edits, deletions and settlements', async () => {
+    const owner = testEnv.authenticatedContext('alice').firestore();
+    const member = testEnv.authenticatedContext('charlie').firestore();
+    const space = owner.collection('spaces').doc('s1');
+    await assertSucceeds(space.update({ archived: true }));
+    await assertSucceeds(expenses(member).get());
+    await assertFails(expenses(member).doc('new').set(expense()));
+    await assertFails(expenses(member).doc('paid').set(expense({ kind: 'settlement', split: { alice: 1240 } })));
+    await assertFails(expenses(owner).doc('e1').update({ title: 'Changed' }));
+    await assertFails(expenses(owner).doc('e1').delete());
+    await assertSucceeds(space.update({ archived: false }));
+    await assertSucceeds(expenses(owner).doc('e1').update({ title: 'Changed' }));
+  });
+
   it('round trips optional allocation metadata including selected zero and former members', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       await context.firestore().collection('spaces').doc('s1').update({ formerMembers: { former: 'Former' } });

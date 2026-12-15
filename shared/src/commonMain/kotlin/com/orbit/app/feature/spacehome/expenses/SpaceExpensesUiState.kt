@@ -19,6 +19,7 @@ import orbit.shared.generated.resources.filter_reimbursements
 import org.jetbrains.compose.resources.StringResource
 
 data class SpaceExpensesUiState(
+    val archived: Boolean = false,
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
     /** The space's currency: every amount here is in its minor unit. */
@@ -79,7 +80,8 @@ data class SpaceExpensesUiState(
         get() = pendingPayment != null && pendingPayment !in balances.payments && !loading && !loadFailed && !submitting
 
     val canConfirm: Boolean
-        get() = pendingPayment != null && pendingPayment.paidBy == me && pendingPayment in balances.payments && !loading && !loadFailed && !submitting
+        get() = !archived && pendingPayment != null && pendingPayment.paidBy == me &&
+            pendingPayment in balances.payments && !loading && !loadFailed && !submitting
 }
 
 /** The filters over the ledger: spending, or the reimbursements recorded through Settle up. */

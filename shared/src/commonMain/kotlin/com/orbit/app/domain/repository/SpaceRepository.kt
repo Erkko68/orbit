@@ -49,6 +49,9 @@ interface SpaceRepository {
     /** Sets what the members of a space may do (ADR 0022). Only an owner or admin can. Throws when it is not allowed. */
     suspend fun setPermissions(spaceId: String, permissions: Permissions)
 
+    /** Archives or restores the space for all members. Only the owner can. */
+    suspend fun setArchived(spaceId: String, archived: Boolean)
+
     /**
      * Takes the signed-in user out of the space. The owner cannot leave: they delete the space with [deleteSpace],
      * or hand it over with [transferOwnership] first (ADR 0004). Throws when it is not allowed.

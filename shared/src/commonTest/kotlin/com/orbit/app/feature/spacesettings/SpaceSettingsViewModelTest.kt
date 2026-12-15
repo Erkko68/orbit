@@ -64,6 +64,59 @@ class SpaceSettingsViewModelTest {
     private suspend fun spaceNow() = spaces.observeSpaces().first().single()
 
     @Test
+    fun theOwnerCanArchiveAndRestoreWithoutRemovingMembers() = runTest {
+        flat()
+        val settings = settingsViewModel()
+        settings.openArchiveConfirmation()
+        assertEquals(true, settings.uiState.value.archiveTarget)
+        settings.dismissArchiveConfirmation()
+        settings.confirmArchiveChange()
+        assertFalse(spaceNow().archived)
+
+        settings.openArchiveConfirmation()
+        settings.confirmArchiveChange()
+        assertTrue(spaceNow().archived)
+        assertTrue(settings.uiState.value.gone)
+
+        auth.signIn("ben@orbit.app", "secret")
+        assertTrue(spaceNow().archived)
+        settings.openArchiveConfirmation()
+        assertEquals(null, settings.uiState.value.archiveTarget)
+
+        auth.signIn("ana@orbit.app", "secret")
+        val archivedSettings = settingsViewModel()
+        archivedSettings.openArchiveConfirmation()
+        assertEquals(false, archivedSettings.uiState.value.archiveTarget)
+        archivedSettings.confirmArchiveChange()
+        assertFalse(spaceNow().archived)
+    }
+
+    @Test
+    fun aFailedArchiveCanBeRetriedWithoutClosingTheConfirmation() = runTest {
+        flat()
+        var fail = true
+        val flaky = object : SpaceRepository by spaces {
+            override suspend fun setArchived(spaceId: String, archived: Boolean) {
+                if (fail) error("Write refused")
+                spaces.setArchived(spaceId, archived)
+            }
+        }
+        val settings = settingsViewModel(flaky)
+        settings.openArchiveConfirmation()
+        settings.confirmArchiveChange()
+        assertFalse(spaceNow().archived)
+        assertFalse(settings.uiState.value.gone)
+        assertFalse(settings.uiState.value.savingArchive)
+        assertTrue(settings.uiState.value.archiveFailed)
+        assertEquals(true, settings.uiState.value.archiveTarget)
+
+        fail = false
+        settings.confirmArchiveChange()
+        assertTrue(spaceNow().archived)
+        assertFalse(settings.uiState.value.archiveFailed)
+    }
+
+    @Test
     fun theOwnerAndAnAdminCanEditAndAPlainMemberCannot() = runTest {
         flat()
         val viewModel = settingsViewModel()

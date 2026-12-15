@@ -48,6 +48,7 @@ class SpaceHomeViewModel(
         val role = members.roleOf(user?.id)
         form.copy(
             name = space?.name.orEmpty(),
+            archived = space?.archived == true,
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
             faces = members.faces(),

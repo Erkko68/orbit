@@ -51,20 +51,20 @@ class CompletedViewModel(
         .decorating("Loading the members of $spaceId", emptyList())
 
     // What the user may do with each row (ADR 0022). Unread, it allows nothing, and the rules agree.
-    private val permissions = flow { emitAll(spaces.observeSpaces()) }
-        .map { all -> all.firstOrNull { it.id == spaceId }?.permissions ?: Permissions() }
-        .decorating("Loading the permissions of $spaceId", Permissions())
+    private val space = flow { emitAll(spaces.observeSpaces()) }
+        .map { all -> all.firstOrNull { it.id == spaceId } }
+        .decorating("Loading the permissions of $spaceId", null)
 
     val uiState: StateFlow<CompletedUiState> = combine(
         items.observeItems(spaceId).asLoad("Loading the completed items of $spaceId", retries),
         completions,
         form,
-        combine(members, permissions, ::Pair),
+        combine(members, space, ::Pair),
         auth.session,
-    ) { load, completions, form, (members, permissions), user ->
-        val may = permissions.forRole(members.roleOf(user?.id))
+    ) { load, completions, form, (members, space), user ->
+        val may = (space?.permissions ?: Permissions()).forRole(members.roleOf(user?.id))
         val faces = members.faces()
-        fun row(item: Item) = toSpaceItem(item, faces).allowing(item, user?.id, may)
+        fun row(item: Item) = toSpaceItem(item, faces).allowing(item, user?.id, may, space?.archived == true)
         val byItem = completions.filterNot { it.reopened }.groupBy { it.itemId }
         form.copy(
             loading = load == Load.Loading,

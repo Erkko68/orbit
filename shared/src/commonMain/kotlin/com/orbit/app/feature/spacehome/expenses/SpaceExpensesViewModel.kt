@@ -60,6 +60,7 @@ class SpaceExpensesViewModel(
             ItemFace(id, former.getValue(id), members.size + index, null)
         }
         SpaceExpensesUiState(
+            archived = space?.archived == true,
             loading = false,
             currency = space?.currency ?: DEFAULT_CURRENCY,
             entries = ledger.newestFirst(),
@@ -73,7 +74,7 @@ class SpaceExpensesViewModel(
         val state =
             load.valueOrNull ?: SpaceExpensesUiState(loading = load == Load.Loading, loadFailed = load == Load.Failed)
         state.copy(
-            pendingPayment = form.pendingPayment,
+            pendingPayment = form.pendingPayment.takeUnless { state.archived },
             submitting = form.submitting,
             failed = form.failed,
             filter = form.filter,
@@ -117,7 +118,7 @@ class SpaceExpensesViewModel(
 
     fun requestSettlement(payment: SuggestedPayment) {
         val state = uiState.value
-        if (!state.loading && !state.loadFailed && !form.value.submitting && payment.paidBy == state.me &&
+        if (!state.archived && !state.loading && !state.loadFailed && !form.value.submitting && payment.paidBy == state.me &&
             payment in state.balances.payments
         ) {
             form.update { it.copy(pendingPayment = payment, failed = false) }

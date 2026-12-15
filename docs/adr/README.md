@@ -32,6 +32,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0025](0025-advisory-plan-checks.md) | Advisory plan checks, weekly effort thresholds and shared manual-editor warnings | Proposed |
 | [0026](0026-assignment-acceptance.md) | An assignment made by someone else is accepted or declined by its assignee | Proposed |
 | [0027](0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md) | Calendar and Tasks are one destination, and the assistant is a chat with its plan inside | Proposed |
+| [0028](0028-shared-space-archive.md) | Archived spaces are read-only for all members | Proposed |
 
 ## Writing one
 

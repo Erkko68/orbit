@@ -123,8 +123,12 @@ class ItemViewModel(
         val space = all.firstOrNull { it.id == spaceId }
         val role = members.roleOf(user?.id)
         ItemContext(
-            space?.name, members, user?.id, space?.currency ?: DEFAULT_CURRENCY,
-            (space?.permissions ?: Permissions()).forRole(role),
+            spaceName = space?.name,
+            members = members,
+            currentUserId = user?.id,
+            currency = space?.currency ?: DEFAULT_CURRENCY,
+            may = (space?.permissions ?: Permissions()).forRole(role),
+            archived = space?.archived == true,
         )
     }.onStart { emit(ItemContext()) }
 
@@ -147,6 +151,7 @@ class ItemViewModel(
             currentUserId = context.currentUserId,
             assignmentRecord = loaded?.assignmentRecord ?: AssignmentRecord(),
             may = context.may,
+            archived = context.archived,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value.copy(loading = !isNew))
 
@@ -584,7 +589,7 @@ class ItemViewModel(
 
     /** For what holds the screen until it is written, such as Create or Mark done, so it cannot run twice. */
     private fun submit(onSuccess: () -> Unit = {}, write: suspend () -> Unit) {
-        if (!uiState.value.loaded || form.value.submitting) return
+        if (!uiState.value.loaded || uiState.value.archived || form.value.submitting) return
         form.update { it.copy(submitting = true, failed = false) }
         viewModelScope.launch {
             try {
@@ -617,6 +622,7 @@ class ItemViewModel(
         val spaceName: String? = null,
         val members: List<Member> = emptyList(),
         val currentUserId: String? = null,
+        val archived: Boolean = false,
         val currency: String = DEFAULT_CURRENCY,
         val may: Permissions = Permissions().forRole(null),
     )

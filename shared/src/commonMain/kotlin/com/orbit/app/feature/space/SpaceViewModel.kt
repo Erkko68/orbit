@@ -9,6 +9,7 @@ import com.orbit.app.core.initialsOf
 import com.orbit.app.core.network.Connectivity
 import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.valueOrNull
+import com.orbit.app.domain.model.Space
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.channels.Channel
@@ -28,7 +29,10 @@ class SpaceViewModel(
 
     /** Only this part fails and retries: the rest stays on screen. */
     private val spaceIds = repository.observeSpaces()
-        .map { spaces -> spaces.map { it.id } }
+        .map { spaces ->
+            val (archived, active) = spaces.partition(Space::archived)
+            SpaceIds(active.map(Space::id), archived.map(Space::id))
+        }
         .asLoad("Loading the spaces", retries)
 
     val uiState: StateFlow<SpaceUiState> = combine(
@@ -43,7 +47,8 @@ class SpaceViewModel(
             loadFailed = ids == Load.Failed,
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
-            spaceIds = ids.valueOrNull.orEmpty(),
+            spaceIds = ids.valueOrNull?.active.orEmpty(),
+            archivedSpaceIds = ids.valueOrNull?.archived.orEmpty(),
             online = online,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState(loading = true))
@@ -51,4 +56,6 @@ class SpaceViewModel(
     fun retry() {
         if (uiState.value.loadFailed) retries.trySend(Unit)
     }
+
+    private data class SpaceIds(val active: List<String>, val archived: List<String>)
 }

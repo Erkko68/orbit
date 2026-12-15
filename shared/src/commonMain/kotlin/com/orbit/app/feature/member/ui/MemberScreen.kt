@@ -81,7 +81,7 @@ fun MemberScreen(
     ) {
         when {
             member != null -> {
-                if (member.isYou) MemberAway(spaceId, userId, Modifier.fillMaxWidth())
+                if (member.isYou && !state.archived) MemberAway(spaceId, userId, Modifier.fillMaxWidth())
                 if (member.canChangeRole) {
                     OrbitActionRow(
                         title = stringResource(Res.string.member_role),

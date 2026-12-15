@@ -231,6 +231,11 @@ class FirestoreSpaceRepository(
         writeLocally("Ownership of space $spaceId") { batch.commit() }
     }
 
+    override suspend fun setArchived(spaceId: String, archived: Boolean) {
+        val space = firestore.collection(SPACES).document(spaceId)
+        writeLocally("Changing archive status of space $spaceId") { space.updateFields { "archived" to archived } }
+    }
+
     private fun toSpace(document: DocumentSnapshot): Space? =
         mapSpace(
             id = document.id,
@@ -240,6 +245,7 @@ class FirestoreSpaceRepository(
             formerMembers = document.field("formerMembers"),
             currency = document.field("currency"),
             permissions = document.field(PERMISSIONS),
+            archived = document.field("archived"),
         ).also {
             if (it == null) Logger.w { "Skipping the malformed space ${document.id}" }
         }

@@ -12,4 +12,5 @@ data class Space(
     val currency: String = DEFAULT_CURRENCY,
     /** What the owner and admins let its members do (ADR 0022). */
     val permissions: Permissions = Permissions(),
+    val archived: Boolean = false,
 )

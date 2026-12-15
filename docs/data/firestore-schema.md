@@ -150,6 +150,7 @@ The email is not stored: it comes from the Firebase Auth account.
 | `accent` | integer | yes | The badge of a space with no one else in it: the index of its fill in `OrbitTheme.colors.spaceAccents` and of its shape. Taken automatically, the one after the user's other spaces ([ADR 0012](../adr/0012-three-colours-and-a-flat-page.md)) |
 | `currency` | string | no | ISO 4217 code every amount in the space is in, in its minor unit. Missing means `EUR` (spaces from before #111). Set at creation from the phone's region, or picked. An owner or admin changes it only to a currency with the same decimals: nothing is converted ([ADR 0020](../adr/0020-one-currency-per-space.md)) |
 | `memberIds` | array of uid | yes | Kept in step with the `members` subcollection, in the same batch. At most 8 (plan cap). |
+| `archived` | boolean | no | A shared archive flag (#110). Missing means active. Only the owner can change it, by itself. Archived content is read-only until restored. |
 | `formerMembers` | map of uid to string | no | The name of each member who left, written with the leave. Their member document is gone, but their balance still shows. A member who rejoins keeps an entry, and their member document wins. |
 | `permissions` | map of string to boolean | no | What plain members may do, set by an owner or admin: `plan` (default `true`), `expenses` (default `true`) and `invite` (default `false`). A missing key is its default, so spaces from before #331 behave as they did ([ADR 0022](../adr/0022-what-members-may-do.md)) |
 | `createdBy` | uid | yes | Never changes |
@@ -384,6 +385,7 @@ Every read and write the app makes, by repository. Reads are live listeners unle
 | Method | Path | Operation |
 |---|---|---|
 | `observeSpaces` | `spaces` where `memberIds` array-contains uid | Listener, restarted when the signed-in user changes |
+| `setArchived` | `spaces/{id}` | Updates only `archived` as the owner. |
 | `observeMembers` | `spaces/{id}/members` | Listener, retried for a few seconds while refused |
 | `createSpace` | `spaces/{id}` and `spaces/{id}/members/{uid}` | One batch: the space (`ownerId` the creator) and the owner's membership |
 | `joinSpace` | `invitations/{code}`, then `spaces/{id}` and `spaces/{id}/members/{uid}` | A `get` of the invitation from the server, a check of the user's spaces, then one batch: `memberIds` gets the user (`arrayUnion`) and the member document names the invitation. Awaited, never queued offline. |

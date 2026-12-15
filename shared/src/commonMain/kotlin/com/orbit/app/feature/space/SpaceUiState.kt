@@ -18,10 +18,11 @@ data class SpaceUiState(
     val invitationWaiting: Boolean = false,
     /** The phone has an internet connection, which the assistant needs (#63). */
     val online: Boolean = true,
+    val archivedSpaceIds: List<String> = emptyList(),
 ) {
     /** Why the assistant's entry is disabled, or null when it opens. */
     val assistantUnavailable: StringResource? get() = assistantUnavailable(online)
 
     /** Offer setup only when an empty list has loaded successfully. */
-    val showFirstRunChoice: Boolean get() = !loading && !loadFailed && spaceIds.isEmpty()
+    val showFirstRunChoice: Boolean get() = !loading && !loadFailed && spaceIds.isEmpty() && archivedSpaceIds.isEmpty()
 }

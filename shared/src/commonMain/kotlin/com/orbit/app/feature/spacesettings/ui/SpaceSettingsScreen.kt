@@ -67,9 +67,11 @@ import orbit.shared.generated.resources.ic_broom
 import orbit.shared.generated.resources.ic_clock
 import orbit.shared.generated.resources.ic_delete
 import orbit.shared.generated.resources.ic_edit
+import orbit.shared.generated.resources.ic_group
 import orbit.shared.generated.resources.ic_home
 import orbit.shared.generated.resources.ic_logout
 import orbit.shared.generated.resources.ic_person_add
+import orbit.shared.generated.resources.ic_undo
 import orbit.shared.generated.resources.ic_wallet
 import orbit.shared.generated.resources.invite_title
 import orbit.shared.generated.resources.leave_body
@@ -86,6 +88,15 @@ import orbit.shared.generated.resources.members_empty_title
 import orbit.shared.generated.resources.members_members
 import orbit.shared.generated.resources.space_currency
 import orbit.shared.generated.resources.space_settings
+import orbit.shared.generated.resources.space_archive
+import orbit.shared.generated.resources.space_archive_body
+import orbit.shared.generated.resources.space_archive_confirm
+import orbit.shared.generated.resources.space_archive_failed
+import orbit.shared.generated.resources.space_restore
+import orbit.shared.generated.resources.space_restore_body
+import orbit.shared.generated.resources.space_read_only_body
+import orbit.shared.generated.resources.spaces_archived
+import orbit.shared.generated.resources.spaces_section
 import orbit.shared.generated.resources.space_settings_delete
 import orbit.shared.generated.resources.space_settings_delete_body
 import orbit.shared.generated.resources.space_settings_failed
@@ -139,6 +150,7 @@ fun SpaceSettingsScreen(
         },
         scrollable = true,
     ) {
+        if (state.readOnly) Text(stringResource(Res.string.space_read_only_body))
         // The space, then its people, then the way out: the same groups as the account (#293).
         OrbitActionGroup(
             listOfNotNull(
@@ -162,7 +174,7 @@ fun SpaceSettingsScreen(
                     icon = Res.drawable.ic_person_add,
                     shape = OrbitShape.Clover,
                     onClick = inviteViewModel::open,
-                ).takeIf { invite.canInvite && !noOtherMembers },
+                ).takeIf { !state.readOnly && invite.canInvite && !noOtherMembers },
                 OrbitAction(
                     title = stringResource(Res.string.activity_title),
                     supporting = stringResource(Res.string.activity_settings_body),
@@ -176,7 +188,7 @@ fun SpaceSettingsScreen(
                     icon = Res.drawable.ic_broom,
                     shape = OrbitShape.Cookie,
                     onClick = viewModel::openTidyUp,
-                ),
+                ).takeUnless { state.readOnly },
             ),
             Modifier.fillMaxWidth(),
         )
@@ -196,7 +208,7 @@ fun SpaceSettingsScreen(
                 stringResource(Res.string.members_empty_body),
                 Modifier.fillMaxWidth(),
             )
-            if (invite.canInvite) {
+            if (invite.canInvite && !state.readOnly) {
                 OrbitActionRow(
                     stringResource(Res.string.invite_title), Res.drawable.ic_person_add, inviteViewModel::open,
                     Modifier.fillMaxWidth(), wrapText = true,
@@ -210,9 +222,20 @@ fun SpaceSettingsScreen(
         }
         if (state.role != null) {
             MemberPermissions(state, viewModel)
-            NotificationsSection(notificationsViewModel)
+            if (!state.readOnly) NotificationsSection(notificationsViewModel)
             OrbitActionGroup(
-                listOf(
+                listOfNotNull(
+                    OrbitAction(
+                        title = stringResource(
+                            if (state.archived == true) Res.string.space_restore else Res.string.space_archive,
+                        ),
+                        supporting = stringResource(
+                            if (state.archived == true) Res.string.spaces_section else Res.string.spaces_archived,
+                        ),
+                        icon = if (state.archived == true) Res.drawable.ic_undo else Res.drawable.ic_group,
+                        shape = OrbitShape.Cookie,
+                        onClick = viewModel::openArchiveConfirmation,
+                    ).takeIf { state.canChangeArchive },
                     OrbitAction(
                         title = stringResource(
                             if (state.deletes) Res.string.space_settings_delete else Res.string.space_settings_leave,
@@ -224,14 +247,14 @@ fun SpaceSettingsScreen(
                         shape = OrbitShape.Burst,
                         onClick = viewModel::confirmExit,
                         danger = true,
-                    ),
+                    ).takeUnless { state.readOnly },
                 ),
                 Modifier.fillMaxWidth(),
             )
         }
     }
-    if (state.renaming) RenameSheet(state, viewModel)
-    if (state.pickingCurrency) {
+    if (state.renaming && !state.readOnly) RenameSheet(state, viewModel)
+    if (state.pickingCurrency && !state.readOnly) {
         OrbitSearchSheet(
             title = stringResource(Res.string.space_currency),
             closeDescription = stringResource(Res.string.close),
@@ -247,9 +270,27 @@ fun SpaceSettingsScreen(
             error = if (state.currencyFailed) stringResource(Res.string.currency_failed) else null,
         )
     }
-    if (state.tidyUpOpen) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
-    if (invite.open) InviteSheet(invite, inviteViewModel, sharer)
-    if (state.confirmingExit) ExitDialog(state, viewModel)
+    if (state.tidyUpOpen && !state.readOnly) TidyUpSheet(spaceId, onDismiss = viewModel::closeTidyUp)
+    if (invite.open && !state.readOnly) InviteSheet(invite, inviteViewModel, sharer)
+    if (state.confirmingExit && !state.readOnly) ExitDialog(state, viewModel)
+    state.archiveTarget?.let { ArchiveConfirmation(state, it, viewModel) }
+}
+
+@Composable
+private fun ArchiveConfirmation(state: SpaceSettingsUiState, archiving: Boolean, viewModel: SpaceSettingsViewModel) {
+    val title = stringResource(if (archiving) Res.string.space_archive else Res.string.space_restore)
+    OrbitSheet(
+        title = title,
+        closeDescription = stringResource(Res.string.close),
+        onDismiss = viewModel::dismissArchiveConfirmation,
+        confirmText = stringResource(if (archiving) Res.string.space_archive_confirm else Res.string.space_restore),
+        onConfirm = viewModel::confirmArchiveChange,
+        confirmEnabled = state.canChangeArchive && !state.savingArchive,
+        dismissEnabled = !state.savingArchive,
+    ) {
+        Text(stringResource(if (archiving) Res.string.space_archive_body else Res.string.space_restore_body))
+        if (state.archiveFailed) OrbitErrorText(stringResource(Res.string.space_archive_failed))
+    }
 }
 
 /** What the owner and admins let members do (ADR 0022): they switch it, everyone else reads it. */

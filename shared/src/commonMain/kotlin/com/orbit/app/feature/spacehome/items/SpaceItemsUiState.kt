@@ -12,6 +12,7 @@ import kotlinx.datetime.toLocalDateTime
 
 /** The Tasks destination: what is to do, as a list or on a calendar, under the same filters. */
 data class SpaceItemsUiState(
+    val archived: Boolean = false,
     /** The items are on a calendar instead of in a list. */
     val onCalendar: Boolean = false,
     val filters: ItemFiltersUiState = ItemFiltersUiState(),

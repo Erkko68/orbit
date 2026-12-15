@@ -22,10 +22,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.designsystem.component.OrbitAvatarButton
+import com.orbit.app.core.designsystem.component.OrbitEmptyState
 import com.orbit.app.core.designsystem.component.OrbitFaceStack
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitNavigationBar
 import com.orbit.app.core.designsystem.component.OrbitNavigationDestination
+import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.core.designsystem.theme.OrbitMotion
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -41,6 +43,8 @@ import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
 import orbit.shared.generated.resources.ic_settings
 import orbit.shared.generated.resources.space_back
+import orbit.shared.generated.resources.space_read_only
+import orbit.shared.generated.resources.space_read_only_body
 import orbit.shared.generated.resources.space_settings
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -141,7 +145,14 @@ fun SpaceHomeScreen(
             key = { SpaceHomeTab.entries[it] },
         ) { index ->
             when (SpaceHomeTab.entries[index]) {
-                SpaceHomeTab.ASSISTANT -> AssistantScreen(
+                SpaceHomeTab.ASSISTANT -> if (state.archived) {
+                    OrbitScreen {
+                        OrbitEmptyState(
+                            title = stringResource(Res.string.space_read_only),
+                            body = stringResource(Res.string.space_read_only_body),
+                        )
+                    }
+                } else AssistantScreen(
                     spaceId = spaceId,
                     topBar = {},
                     onOpenSaved = { viewModel.selectTab(SpaceHomeTab.TASKS) },
@@ -152,7 +163,7 @@ fun SpaceHomeScreen(
 
                 SpaceHomeTab.EXPENSES -> SpaceExpensesTab(
                     spaceId, onOpenExpense,
-                    onNewExpense = onNewExpense.takeIf { state.may.expenses },
+                    onNewExpense = onNewExpense.takeIf { state.offersNewExpense },
                     onScanReceipt = onScanReceipt.takeIf { state.offersScan },
                 )
             }

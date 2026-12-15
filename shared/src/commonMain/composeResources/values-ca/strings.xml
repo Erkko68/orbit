@@ -121,6 +121,7 @@
     <string name="join_error_already_member">Ja formes part d&apos;aquest espai.</string>
     <string name="join_error_failed">No t&apos;has pogut unir a l&apos;espai. Comprova la connexió i torna-ho a provar.</string>
     <string name="spaces_section">Els teus espais</string>
+    <string name="spaces_archived">Espais arxivats</string>
     <string name="spaces_all_clear">Tot fet</string>
     <plurals name="spaces_members">
         <item quantity="one">%1$d membre</item>
@@ -434,6 +435,14 @@
     <string name="delete_space_failed">No s&apos;ha pogut suprimir l&apos;espai. Torna-ho a provar.</string>
     <string name="space_settings_leave">Surt de l&apos;espai</string>
     <string name="space_settings_delete">Suprimeix l&apos;espai</string>
+    <string name="space_archive">Arxiva l&apos;espai</string>
+    <string name="space_archive_confirm">Arxiva per a tothom</string>
+    <string name="space_archive_body">Mou aquest espai a Espais arxivats per a tots els membres. Es conserven les tasques i les despeses. L&apos;espai serà de només lectura fins que es restauri.</string>
+    <string name="space_read_only">Espai arxivat</string>
+    <string name="space_read_only_body">Pots consultar aquest espai. El propietari l&apos;ha de restaurar abans que es puguin fer canvis.</string>
+    <string name="space_restore">Restaura l&apos;espai</string>
+    <string name="space_restore_body">Torna a posar aquest espai a la llista principal de tots els membres.</string>
+    <string name="space_archive_failed">No s&apos;ha pogut actualitzar l&apos;espai. Torna-ho a provar.</string>
     <string name="space_settings_leave_body">Deixes de veure&apos;l. El que hi has afegit es queda.</string>
     <string name="space_settings_delete_body">Elimina&apos;l per a tothom, amb tot el que conté.</string>
     <string name="space_settings">Configuració de l&apos;espai</string>
