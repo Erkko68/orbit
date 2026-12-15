@@ -2,6 +2,7 @@ package com.orbit.app.feature.spacehome.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -14,6 +15,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +35,7 @@ import com.orbit.app.feature.spacehome.SpaceHomeTab
 import com.orbit.app.feature.spacehome.SpaceHomeViewModel
 import com.orbit.app.feature.spacehome.expenses.SpaceExpensesTab
 import com.orbit.app.feature.spacehome.items.SpaceItemsTab
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.account_title
@@ -98,19 +101,29 @@ fun SpaceHomeScreen(
             onSelect = { viewModel.selectTab(SpaceHomeTab.entries[it]) },
         )
     }
-    // The pager is a Compose holder, like a scroll state: the destination itself lives in the UiState.
+    // The pager is a Compose holder, like a scroll state: the destination itself lives in the UiState, and the pager
+    // follows it. Only a swipe goes the other way: a slide the bar started reports nothing, or one cut short by the
+    // next tap would report the page it stopped on and take that tap back.
     val pager = rememberPagerState(initialPage = state.tab.ordinal) { SpaceHomeTab.entries.size }
+    val swipe = remember(pager) { Swipe() }
+    val focus = LocalFocusManager.current
     LaunchedEffect(state.tab) {
+        swipe.happened = false
+        // The composer left behind lets go of the keyboard, and of its page.
+        focus.clearFocus()
         if (pager.targetPage != state.tab.ordinal) {
             pager.animateScrollToPage(state.tab.ordinal, animationSpec = OrbitMotion.spatial())
         }
     }
-    val focus = LocalFocusManager.current
     LaunchedEffect(pager) {
+        launch {
+            pager.interactionSource.interactions.collect { if (it is DragInteraction.Start) swipe.happened = true }
+        }
         snapshotFlow { pager.settledPage }.collect {
-            // The composer left behind lets go of the keyboard, and of its page.
-            focus.clearFocus()
-            viewModel.selectTab(SpaceHomeTab.entries[it])
+            if (swipe.happened) {
+                swipe.happened = false
+                viewModel.selectTab(SpaceHomeTab.entries[it])
+            }
         }
     }
     // The keyboard is only up for the assistant's composer, which then sits on it without the bar.
@@ -146,4 +159,9 @@ fun SpaceHomeScreen(
         }
         if (!typing) bottomBar()
     }
+}
+
+/** Whether the user dragged the pager since the bar last moved it: gesture bookkeeping, like a scroll state. */
+private class Swipe {
+    var happened = false
 }

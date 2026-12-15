@@ -1,6 +1,11 @@
 package com.orbit.app.core.navigation
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
@@ -73,6 +78,8 @@ import org.koin.mp.KoinPlatform
  * The whole shell through Koin, as the app runs it. Android only: it drives a real NavHost, which
  * needs the activity's back dispatcher and view model store.
  */
+private const val FRAME = 16L
+
 @OptIn(ExperimentalTestApi::class)
 class OrbitNavHostTest : ComposeTest() {
     private val auth = InMemoryAuthRepository()
@@ -112,6 +119,78 @@ class OrbitNavHostTest : ComposeTest() {
     @AfterTest
     fun stopDi() {
         stopKoin()
+    }
+
+    /** Signs in with one space, opens it from the list and returns the test to the space's home. */
+    private fun ComposeUiTest.openTheFlat() {
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            spaces.createSpace("Flat 4B", accent = 0)
+        }
+        setContent { OrbitTheme { OrbitNavHost() } }
+        onNodeWithText("Flat 4B").performScrollTo().performClick()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    private fun tab(name: String) =
+        hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+
+    /** Runs [taps] with the clock still, so each lands while the last one's transition is under way. */
+    private fun ComposeUiTest.quickly(taps: ComposeUiTest.() -> Unit) {
+        mainClock.autoAdvance = false
+        taps()
+        mainClock.autoAdvance = true
+        waitForIdle()
+    }
+
+    @Test
+    fun aTapOnTheBarWhileTheLastOneStillSlidesIsNotLost() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNode(tab("Expenses")).performClick()
+            // Past halfway: a slide cut short here stops nearer Expenses than Tasks.
+            mainClock.advanceTimeBy(FRAME * 12)
+            onNode(tab("Tasks")).performClick()
+        }
+        onNode(tab("Tasks")).assertIsSelected()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOnBackLeavesOneScreen() = runComposeUiTest {
+        openTheFlat()
+        onNodeWithContentDescription("Completed").performClick()
+        quickly {
+            mainClock.advanceTimeBy(FRAME * 30)
+            onNodeWithContentDescription("Back").performClick()
+            mainClock.advanceTimeBy(FRAME)
+            onNodeWithContentDescription("Back").performClick()
+        }
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun aDoubleTapOpensOneScreen() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNodeWithContentDescription("Completed").performClick()
+            mainClock.advanceTimeBy(FRAME)
+            onNodeWithContentDescription("Completed").performClick()
+        }
+        onNodeWithContentDescription("Back").performClick()
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+    }
+
+    @Test
+    fun backWhileTheScreenStillSlidesInIsNotLost() = runComposeUiTest {
+        openTheFlat()
+        quickly {
+            onNodeWithContentDescription("Completed").performClick()
+            mainClock.advanceTimeBy(FRAME * 2)
+            onNodeWithContentDescription("Back").performClick()
+        }
+        onNodeWithContentDescription("New task").assertIsDisplayed()
+        onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
     @Test

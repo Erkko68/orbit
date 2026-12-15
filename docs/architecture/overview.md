@@ -142,11 +142,15 @@ stateDiagram-v2
     SpaceSettings --> Member
     SpaceSettings --> Activity
     Member --> Item
-    Item --> Expense: plan a cost, or add as expense
+    Item --> Expense: plan a cost
     Expense --> Item: a source item
 ```
 
 Signing in or out rebuilds the graph with a fresh back stack, so there is never a way back across the gate. Routes are `@Serializable` classes in `Routes.kt`: a place the user goes is a route on the stack ([ADR 0010](../adr/0010-standard-navigation-and-one-item-form.md)).
+
+Each route reaches the controller through a `Navigator` for its own entry, which acts only while that entry is on top: a double tap pushes one screen and pops one, and a tap on a screen sliding away does nothing. It is not `dropUnlessResumed`, which would also drop a back tap while the new screen still slides in. Going to the list of spaces is the exception, since a space that is gone sends any of its screens there.
+
+A space's destinations are pages of a pager under its bars. `SpaceHomeUiState.tab` is the destination and the pager follows it; the pager reports a page only when a swipe settled it, so a slide cut short by the next tap never takes that tap back.
 
 ## One change, end to end
 
