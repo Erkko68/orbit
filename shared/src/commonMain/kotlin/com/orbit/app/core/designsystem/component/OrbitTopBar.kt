@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,36 +62,40 @@ fun OrbitTopBar(
 ) {
     val insets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val page by animateColorAsState(OrbitTheme.accent.page, OrbitMotion.effects())
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(page)
-            .windowInsetsPadding(insets)
-            .heightIn(min = TopBarHeight)
-            .padding(horizontal = OrbitSpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        navigationIcon?.invoke()
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (onTitleClick != null) {
-                TitleButton(title, onTitleClick, onTitleClickLabel)
-            } else {
-                Row(
-                    modifier = if (navigationIcon == null) Modifier.padding(start = OrbitSpacing.sm) else Modifier,
-                    horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (showMark) {
-                        OrbitMark(size = OrbitMarkSize.Medium)
-                        BarTitle(title, style = MaterialTheme.typography.titleLarge)
-                    } else {
-                        BarTitle(title)
+    // A plain row sets no content colour, and a screen drawn outside OrbitScreen's scaffold (a space's home) gives
+    // none either: its icons would be black on a dark page.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(page)
+                .windowInsetsPadding(insets)
+                .heightIn(min = TopBarHeight)
+                .padding(horizontal = OrbitSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigationIcon?.invoke()
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (onTitleClick != null) {
+                    TitleButton(title, onTitleClick, onTitleClickLabel)
+                } else {
+                    Row(
+                        modifier = if (navigationIcon == null) Modifier.padding(start = OrbitSpacing.sm) else Modifier,
+                        horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showMark) {
+                            OrbitMark(size = OrbitMarkSize.Medium)
+                            BarTitle(title, style = MaterialTheme.typography.titleLarge)
+                        } else {
+                            BarTitle(title)
+                        }
                     }
                 }
             }
+            Row(Modifier.padding(end = OrbitSpacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
         }
-        Row(Modifier.padding(end = OrbitSpacing.xs), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
