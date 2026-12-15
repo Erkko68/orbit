@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -96,12 +97,16 @@ class AssistantScreenTest : ComposeTest() {
         show(ScriptedAssistantRepository(emptyList()))
 
         onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Stop").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertDoesNotExist()
         onNodeWithText("Tidy up").performScrollTo().performClick()
         assertEquals(1, tidied)
         onNodeWithText("Plan something").performScrollTo().performClick()
         onNodeWithText("What are you planning?").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Stop").performClick()
+        // While nothing is written, the send button stops the chat.
+        onNode(hasSetTextAction()).performTextInput("A trip")
+        onNodeWithContentDescription("Stop").assertDoesNotExist()
+        onNode(hasSetTextAction()).performTextClearance()
+        onNodeWithContentDescription("Stop").performClick()
         onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
     }
 
@@ -162,7 +167,9 @@ class AssistantScreenTest : ComposeTest() {
         plan(ScriptedAssistantRepository(listOf(InterviewStep.Ask(who), InterviewStep.Ask(rooms))))
 
         onNodeWithText("Who lives there?").assertIsDisplayed()
-        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        // Until a chip is picked, the button stops the chat instead.
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertIsDisplayed()
         onNodeWithText("Family").performClick()
         onNodeWithContentDescription("Send").assertIsEnabled().performClick()
 
@@ -296,7 +303,9 @@ class AssistantScreenTest : ComposeTest() {
 
         onNodeWithText("That's all for now").assertIsDisplayed()
         onNodeWithText("Try again").assertDoesNotExist()
-        onNodeWithContentDescription("Send").assertIsNotEnabled()
+        // Nothing to send: the only way on is to stop.
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertIsEnabled()
     }
 
     @Test

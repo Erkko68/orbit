@@ -44,6 +44,19 @@ class OrbitChatComposerTest : ComposeTest() {
     }
 
     @Test
+    fun withAStopTheButtonStops() = runComposeUiTest {
+        var stopped = 0
+        setContent {
+            OrbitTheme {
+                OrbitChatComposer("", {}, "Answer", "Send", onSend = {}, stopDescription = "Stop", onStop = { stopped++ })
+            }
+        }
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithContentDescription("Stop").assertIsEnabled().performClick()
+        assertEquals(1, stopped)
+    }
+
+    @Test
     fun aDisabledFieldTakesNoText() = runComposeUiTest {
         setContent {
             OrbitTheme {

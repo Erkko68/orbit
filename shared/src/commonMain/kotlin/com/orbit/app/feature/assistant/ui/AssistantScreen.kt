@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
@@ -20,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.app.core.dateLabel
@@ -117,14 +112,13 @@ import org.koin.core.parameter.parametersOf
  * other, newest at the bottom. A question carries its chips under it, and a plan is a message: its rows can be left
  * out, writing on changes it, and only its button saves it. [onOpenSaved] shows what was saved in a space, at once for
  * a new one. The consent notice comes with the first thing sent (#71). [unavailable] says why the assistant cannot be
- * used, or is null when it can; tidying up does not need it. [bottomBar] goes under the composer.
+ * used, or is null when it can; tidying up does not need it. While a chat is going, the send button stops it.
  */
 @Composable
 fun AssistantScreen(
     spaceId: String,
     topBar: @Composable () -> Unit,
     onOpenSaved: (String) -> Unit,
-    bottomBar: (@Composable () -> Unit)? = null,
     unavailable: String? = null,
     onTidyUp: () -> Unit = {},
     viewModel: AssistantViewModel = koinViewModel(key = "assistant-$spaceId") { parametersOf(spaceId) },
@@ -142,13 +136,11 @@ fun AssistantScreen(
                         title = stringResource(if (state.planning) Res.string.assistant_planning else Res.string.space_tab_assistant),
                         // The messages scroll under it.
                         modifier = Modifier.fillMaxWidth().background(OrbitTheme.accent.page).padding(horizontal = OrbitSpacing.md),
-                        action = stringResource(Res.string.assistant_stop),
-                        onAction = viewModel::stop,
                     )
                 }
             }
         },
-        bottomBar = { Composer(state, viewModel, unavailable, bottomBar) },
+        bottomBar = { Composer(state, viewModel, unavailable, canStop = state.canStop && !newSpace) },
         verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md, Alignment.CenterVertically),
         scrollable = true,
         chat = true,
@@ -173,42 +165,37 @@ fun AssistantScreen(
     }
 }
 
-/** The composer over the space's bar, which makes room for the keyboard while it is open. */
+/** The composer, which rides on the keyboard while it is open. */
 @Composable
 private fun Composer(
     state: AssistantUiState,
     viewModel: AssistantViewModel,
     unavailable: String?,
-    bar: (@Composable () -> Unit)?,
+    canStop: Boolean,
 ) {
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val barShown = bar != null && !typing
     val canType = state.canType && unavailable == null
-    Column {
-        // The bar already pads for the system's navigation.
-        OrbitChatComposer(
-            value = state.text,
-            onValueChange = viewModel::onTextChange,
-            placeholder = stringResource(
-                when {
-                    state.messages.isNotEmpty() -> Res.string.assistant_write
-                    state.planning -> Res.string.assistant_write_plan
-                    else -> Res.string.assistant_write_task
-                },
-            ),
-            sendDescription = stringResource(Res.string.interview_send),
-            onSend = viewModel::send,
-            modifier = if (barShown) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier,
-            enabled = canType,
-            canSend = state.canSend && unavailable == null,
-            trailingIcon = if (canType) {
-                { DictationButton(onStart = viewModel::onDictationStart, onTranscript = viewModel::onDictation) }
-            } else {
-                null
+    OrbitChatComposer(
+        value = state.text,
+        onValueChange = viewModel::onTextChange,
+        placeholder = stringResource(
+            when {
+                state.messages.isNotEmpty() -> Res.string.assistant_write
+                state.planning -> Res.string.assistant_write_plan
+                else -> Res.string.assistant_write_task
             },
-        )
-        if (barShown) bar.invoke()
-    }
+        ),
+        sendDescription = stringResource(Res.string.interview_send),
+        onSend = viewModel::send,
+        enabled = canType,
+        canSend = state.canSend && unavailable == null,
+        trailingIcon = if (canType) {
+            { DictationButton(onStart = viewModel::onDictationStart, onTranscript = viewModel::onDictation) }
+        } else {
+            null
+        },
+        stopDescription = stringResource(Res.string.assistant_stop).takeIf { canStop },
+        onStop = viewModel::stop,
+    )
 }
 
 /** What the assistant does, before anything is said: what to write, and in a space the two other things it offers. */

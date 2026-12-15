@@ -95,6 +95,13 @@ data class AssistantUiState(
     val canSend: Boolean
         get() = !loading && !saving && (selected.isNotEmpty() || text.isNotBlank()) && (question != null || answered == 0)
 
+    /**
+     * A chat is going and nothing is written or picked: the send button stops it instead. Not while a plan or a
+     * removal is being saved, which must finish.
+     */
+    val canStop: Boolean
+        get() = (planning || messages.isNotEmpty()) && text.isBlank() && selected.isEmpty() && !saving && !deleting
+
     /** Asking again can help: a refusal (quota, switched off) cannot be retried. */
     val canRetry: Boolean get() = error?.retryable == true
 }
