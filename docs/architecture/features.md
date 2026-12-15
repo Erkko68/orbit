@@ -103,7 +103,7 @@ The assistant is one chat that proposes a plan; nothing is saved until the user 
 | Change it (#88) | writing on, while the plan is not saved | `POST /adjust-plan` with the proposals that are in and the conversation so far. The new plan marks what is new or changed, and the older one folds to a line. After saving, the next message adds more |
 | Tidy up (#96) | `tidyup/`, from the space's settings | Proposes deleting open items that look forgotten or repeated, in the review sheet of a removal the assistant proposes (#89). `suggestRemovals` in the domain finds them on the phone, so it needs no model, quota or consent |
 | Templates (#105) | `TemplatesRoute`, then `PlanReviewRoute` | The templates a new space can start from. `planreview/` is the board where the user accepts, edits or removes each proposal and confirms (#75, #76) |
-| Consent | `assistant/consent/`, the account | The AI consent sheet and the assistant's switch. A spent quota or the kill switch leaves the manual path |
+| Consent | The assistant page, the account | The consent is the assistant's switch: until it is accepted the assistant page is its notice, with nothing to write in, and the account's Assistant row accepts or withdraws it. A spent quota or the kill switch leaves the manual path |
 
 `ServerAssistantRepository` calls the server with the user's ID token. `ProposalMapper` checks each item again with `validateItem` before it reaches the chat.
 

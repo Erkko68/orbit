@@ -450,56 +450,21 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun theAssistantStartsOnWithoutAConsent() = runTest {
-        val state = observe(signedIn()).uiState.value
-
-        assertTrue(state.assistantEnabled)
-        assertFalse(state.aiConsent)
-    }
-
-    @Test
-    fun turningTheAssistantOffKeepsTheConsentAndOnAgainNeedsNoSheet() = runTest {
-        val auth = signedIn()
-        auth.acceptAiConsent()
-        val viewModel = observe(auth)
-
-        viewModel.setAssistantEnabled(false)
-
-        assertFalse(viewModel.uiState.value.assistantEnabled)
-        assertTrue(viewModel.uiState.value.aiConsent)
-        assertEquals(false, auth.session.first()?.assistantEnabled)
-        assertNull(viewModel.uiState.value.dialog)
-
-        viewModel.setAssistantEnabled(true)
-
-        assertTrue(viewModel.uiState.value.assistantEnabled)
-        assertEquals(true, auth.session.first()?.assistantEnabled)
-        assertNull(viewModel.uiState.value.dialog)
-    }
-
-    @Test
-    fun turningTheAssistantOnWithoutAConsentAsksForItFirst() = runTest {
+    fun theAssistantIsOffUntilTheConsentIsAcceptedInItsSheet() = runTest {
         val auth = signedIn()
         val viewModel = observe(auth)
-        viewModel.setAssistantEnabled(false)
-        assertFalse(viewModel.uiState.value.assistantEnabled)
+        assertFalse(viewModel.uiState.value.aiConsent)
 
-        viewModel.setAssistantEnabled(true)
-
-        // Nothing was written: the switch waits for the answer to the notice.
-        assertEquals(AccountSheetKind.AI_CONSENT, viewModel.uiState.value.dialog)
-        assertFalse(viewModel.uiState.value.assistantEnabled)
-
+        viewModel.openAiConsent()
         viewModel.acceptAiConsent()
 
         assertNull(viewModel.uiState.value.dialog)
-        assertTrue(viewModel.uiState.value.assistantEnabled)
         assertTrue(viewModel.uiState.value.aiConsent)
         assertEquals(true, auth.session.first()?.aiConsent)
     }
 
     @Test
-    fun withdrawingTheConsentTurnsTheAssistantOffAndTheNextTimeAsksAgain() = runTest {
+    fun withdrawingTheConsentTurnsTheAssistantOff() = runTest {
         val auth = signedIn()
         auth.acceptAiConsent()
         val viewModel = observe(auth)
@@ -510,27 +475,7 @@ class AccountViewModelTest {
 
         assertNull(viewModel.uiState.value.dialog)
         assertFalse(viewModel.uiState.value.aiConsent)
-        assertFalse(viewModel.uiState.value.assistantEnabled)
-
-        viewModel.setAssistantEnabled(true)
-
-        assertEquals(AccountSheetKind.AI_CONSENT, viewModel.uiState.value.dialog)
-    }
-
-    @Test
-    fun aFailedSwitchSaysSoUnderItUntilTheNextAttempt() = runTest {
-        val viewModel = observe(FailingAuthRepository(user = ana))
-
-        viewModel.setAssistantEnabled(false)
-
-        val failed = viewModel.uiState.value
-        assertNull(failed.dialog)
-        assertFalse(failed.submitting)
-        assertEquals(Res.string.error_unknown, failed.assistantError)
-        assertTrue(failed.assistantEnabled)
-
-        viewModel.openAiConsent()
-        assertNull(viewModel.uiState.value.assistantError)
+        assertEquals(false, auth.session.first()?.aiConsent)
     }
 
     @Test
@@ -542,7 +487,6 @@ class AccountViewModelTest {
 
         assertEquals(AccountSheetKind.AI_CONSENT, viewModel.uiState.value.dialog)
         assertEquals(Res.string.error_unknown, viewModel.uiState.value.dialogError)
-        assertNull(viewModel.uiState.value.assistantError)
         assertFalse(viewModel.uiState.value.submitting)
 
         viewModel.withdrawAiConsent()

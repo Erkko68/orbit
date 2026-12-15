@@ -28,7 +28,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.assistant_not_allowed
-import orbit.shared.generated.resources.assistant_off
 import orbit.shared.generated.resources.assistant_offline
 
 /** The in-memory user's id is their email. */
@@ -75,22 +74,16 @@ class SpaceHomeViewModelTest {
     }
 
     @Test
-    fun theAssistantOpensOnlyWithAConnectionAndTheAccountSwitchOn() = runTest {
+    fun theAssistantOpensOnlyWithAConnection() = runTest {
         auth.signIn(ANA, "secret")
         val id = spaces.createSpace("Flat 4B", accent = 0)
         val viewModel = collected(SpaceHomeViewModel(id, spaces, lastSpace, auth, connectivity, receipts))
         assertNull(viewModel.uiState.value.assistantUnavailable)
 
-        auth.setAssistantEnabled(false)
-        assertFalse(viewModel.uiState.value.assistantEnabled)
-        assertEquals(Res.string.assistant_off, viewModel.uiState.value.assistantUnavailable)
-
-        // Without a connection that is what to fix first.
         connectivity.setOnline(false)
         assertEquals(Res.string.assistant_offline, viewModel.uiState.value.assistantUnavailable)
 
         connectivity.setOnline(true)
-        auth.setAssistantEnabled(true)
         assertNull(viewModel.uiState.value.assistantUnavailable)
     }
 

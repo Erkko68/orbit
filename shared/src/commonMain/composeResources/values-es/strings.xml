@@ -49,13 +49,11 @@
     <string name="account_delete_password">Tu contrase&#241;a</string>
     <string name="account_delete_hand_over">Primero pasa estos espacios a otra persona, o b&#243;rralos: %1$s</string>
     <string name="account_assistant">Asistente</string>
-    <string name="account_assistant_body">Sugiere planes para tus espacios. Siempre puedes añadir tareas a mano.</string>
-    <string name="account_ai_consent">Consentimiento de IA</string>
     <string name="account_ai_consent_title">Consentimiento de IA</string>
-    <string name="account_ai_consent_given">Aceptaste lo que el asistente envía al servidor propio de Orbit.</string>
-    <string name="account_ai_consent_missing">Aún no lo has aceptado. El asistente te lo pregunta antes de empezar.</string>
+    <string name="account_ai_consent_given">Activado. Aceptaste lo que envía al servidor propio de Orbit.</string>
+    <string name="account_ai_consent_missing">Desactivado. Se activa cuando aceptas lo que envía.</string>
     <string name="account_ai_consent_withdraw">Retirar consentimiento</string>
-    <string name="account_ai_consent_withdraw_warning">El asistente se apaga. Si lo vuelves a encender, Orbit te lo pregunta antes.</string>
+    <string name="account_ai_consent_withdraw_warning">El asistente se apaga. Te lo vuelve a preguntar antes de usarlo.</string>
     <!-- Create account -->
     <string name="create_account_title">Crea tu cuenta</string>
     <string name="create_account_subtitle">Empieza a organizar tus espacios compartidos en equipo.</string>
@@ -79,7 +77,6 @@
     <string name="spaces_new">Nuevo espacio</string>
     <string name="spaces_setup_assistant">Configurar con el asistente</string>
     <string name="assistant_offline">El asistente necesita conexión. Aun así puedes añadir tareas a mano.</string>
-    <string name="assistant_off">El asistente está apagado en tu cuenta. Aun así puedes añadir tareas a mano.</string>
     <string name="assistant_not_allowed">Aquí solo usan el asistente quienes pueden planificar para todos. Puedes seguir añadiendo tus tareas a mano.</string>
     <string name="spaces_setup_template">Empezar con una plantilla</string>
     <!-- Space templates -->
@@ -410,7 +407,6 @@
     <string name="ai_consent_body">Para sugerir un plan, Orbit envía tus respuestas, los títulos de los elementos del espacio y los nombres de sus miembros al asistente en el servidor propio de Orbit, donde funciona su modelo de IA. Viajan cifrados a través de Cloudflare y el servidor no los guarda.</string>
     <string name="ai_consent_nothing_saved">No se guarda nada hasta que revises el plan y lo confirmes.</string>
     <string name="ai_consent_accept">Aceptar</string>
-    <string name="ai_consent_manual">Configurar a mano</string>
     <string name="ai_consent_failed">No se ha podido guardar tu respuesta. Inténtalo de nuevo.</string>
     <string name="member_you">Tú</string>
     <string name="member_role_failed">No se ha podido cambiar el rol. Vuelve a intentarlo.</string>

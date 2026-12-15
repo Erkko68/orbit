@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.orbit.app.core.attempt
 import com.orbit.app.core.decorating
 import com.orbit.app.core.membersOrYou
+import com.orbit.app.core.orOnFailure
 import com.orbit.app.core.today
 import com.orbit.app.domain.model.ChatLine
 import com.orbit.app.domain.model.InterviewAnswer
@@ -62,7 +63,7 @@ class AssistantViewModel(
     private val plans: PlanRepository,
     private val items: ItemRepository,
     spaces: SpaceRepository,
-    auth: AuthRepository,
+    private val auth: AuthRepository,
 ) : ViewModel() {
     private val state = MutableStateFlow(AssistantUiState(planning = spaceId.isEmpty()))
 
@@ -71,6 +72,15 @@ class AssistantViewModel(
         .map<List<Member>, List<Member>?> { it }.decorating("Loading the members of $spaceId", null)
     private val existing = flow { emitAll(if (spaceId.isEmpty()) flowOf(emptyList()) else items.observeItems(spaceId)) }
         .map<List<Item>, List<Item>?> { it }.decorating("Loading the items of $spaceId", null)
+
+    init {
+        // Part of the chat's own state, as sending checks it. Unreadable, the profile counts as not accepted: asking
+        // again is the safe side.
+        viewModelScope.launch {
+            auth.session.map { it?.aiConsent == true }.orOnFailure("Reading the AI consent", false)
+                .collect { consented -> state.update { it.copy(consented = consented, consentKnown = true) } }
+        }
+    }
 
     val uiState: StateFlow<AssistantUiState> = combine(
         state, members, existing, spaces.observeSpaces().decorating("Loading the spaces", emptyList()),
@@ -104,10 +114,14 @@ class AssistantViewModel(
     private var request: suspend () -> Unit = {}
     private var job: Job? = null
 
-    /** The user answered the consent notice: what they wrote is sent, or stays in the composer. */
-    fun onConsent(accepted: Boolean) {
-        state.update { it.copy(consented = accepted, askingConsent = false) }
-        if (accepted) send()
+    /** Accepts the notice the page shows until then, which turns the assistant on for the account (#112). */
+    fun acceptConsent() {
+        if (state.value.accepting) return
+        state.update { it.copy(accepting = true, acceptFailed = false) }
+        viewModelScope.launch {
+            val saved = attempt("Accepting the AI consent") { auth.acceptAiConsent() }.isSuccess
+            state.update { it.copy(accepting = false, acceptFailed = !saved) }
+        }
     }
 
     /** The assistant will ask what it needs, then propose a plan. */
@@ -119,7 +133,9 @@ class AssistantViewModel(
         job?.cancel()
         forgetAnswers()
         dictated.typed("")
-        state.update { AssistantUiState(consented = it.consented, planning = spaceId.isEmpty()) }
+        state.update {
+            AssistantUiState(consented = it.consented, consentKnown = it.consentKnown, planning = spaceId.isEmpty())
+        }
     }
 
     fun select(option: String) = state.update { current ->
@@ -150,10 +166,6 @@ class AssistantViewModel(
     fun send() {
         val current = state.value
         if (!current.canSend) return
-        if (!current.consented) {
-            state.update { it.copy(askingConsent = true) }
-            return
-        }
         val text = current.text.trim()
         val question = current.question
         val plan = current.plan?.takeUnless { it.saved }?.plan?.takeIf { it.accepted.isNotEmpty() }

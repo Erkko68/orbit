@@ -50,7 +50,6 @@ class SpaceHomeViewModel(
             name = space?.name.orEmpty(),
             userInitials = initialsOf(user?.displayName.orEmpty()),
             userPhotoUrl = user?.photoUrl,
-            assistantEnabled = user?.assistantEnabled != false,
             faces = members.faces(),
             may = (space?.permissions ?: Permissions()).forRole(role),
         )

@@ -32,8 +32,6 @@ internal class FailingAuthRepository(
 
     override suspend fun withdrawAiConsent() = throw failure
 
-    override suspend fun setAssistantEnabled(enabled: Boolean) = throw failure
-
     override suspend fun idToken(): String = throw failure
 
     override suspend fun signInWithGoogle() = throw failure

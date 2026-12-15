@@ -41,6 +41,7 @@ import com.orbit.app.testing.startTestKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
@@ -306,17 +307,20 @@ class AssistantScreenTest : ComposeTest() {
     }
 
     @Test
-    fun decliningTheConsentSendsNothingAndKeepsWhatWasWritten() = runComposeUiTest {
+    fun withoutTheConsentThePageIsItsNoticeAndAcceptingOpensTheChat() = runComposeUiTest {
         val assistant = ScriptedAssistantRepository(listOf(InterviewStep.Ask(who)))
         val fresh = InMemoryAuthRepository().apply { runBlocking { register("bo@orbit.app", "secret", "Bo") } }
         show(assistant, auth = fresh)
-        say("pay the rent")
 
-        onNodeWithText("Before the assistant starts").assertIsDisplayed()
-        onNodeWithText("Set up by hand").performScrollTo().performClick()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithText("What needs doing?").assertDoesNotExist()
+        onNode(hasSetTextAction()).assertDoesNotExist()
+
+        onNodeWithText("Accept").performClick()
 
         onNodeWithText("Before the assistant starts").assertDoesNotExist()
-        onNodeWithText("pay the rent").assertIsDisplayed()
+        onNodeWithText("What needs doing?").performScrollTo().assertIsDisplayed()
+        assertTrue(runBlocking { fresh.session.first()!!.aiConsent })
         assertEquals(0, assistant.lines.size)
     }
 

@@ -198,6 +198,8 @@ class OrbitNavHostTest : ComposeTest() {
         runBlocking { auth.signIn("ana@orbit.app", "secret") }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Set up with the assistant").performScrollTo().performClick()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Accept").performClick()
         onNodeWithText("What are you planning?").assertExists()
         assertEquals(0, assistant.calls.size)
         onNodeWithContentDescription("Close").performClick()
@@ -222,12 +224,14 @@ class OrbitNavHostTest : ComposeTest() {
     fun savingAPlanCreatesItsSpaceWithTheItemsAndOpensIt() = runComposeUiTest {
         val plan = Plan(SpaceProposal("New flat", accent = 0), listOf(NewItem("Bins")))
         assistant = ScriptedAssistantRepository(listOf(InterviewStep.PlanReady(plan)))
-        runBlocking { auth.signIn("ana@orbit.app", "secret") }
+        runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            auth.acceptAiConsent()
+        }
         setContent { OrbitTheme { OrbitNavHost() } }
         onNodeWithText("Set up with the assistant").performScrollTo().performClick()
         onNode(hasSetTextAction()).performTextInput("A flat for three")
         onNodeWithContentDescription("Send").performClick()
-        onNodeWithText("Accept").performScrollTo().performClick()
 
         assertEquals(emptyList(), runBlocking { spaces.observeSpaces().first() })
         onNodeWithText("Save to New flat").performClick()

@@ -16,10 +16,8 @@ import com.orbit.app.core.designsystem.component.OrbitActionRow
 import com.orbit.app.core.designsystem.component.OrbitAvatar
 import com.orbit.app.core.designsystem.component.OrbitAvatarSize
 import com.orbit.app.core.designsystem.component.OrbitColorHeader
-import com.orbit.app.core.designsystem.component.OrbitErrorText
 import com.orbit.app.core.designsystem.component.OrbitGroup
 import com.orbit.app.core.designsystem.component.OrbitScreen
-import com.orbit.app.core.designsystem.component.OrbitSwitchRow
 import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitShape
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
@@ -28,11 +26,9 @@ import com.orbit.app.feature.account.AccountSheetKind
 import com.orbit.app.feature.account.AccountUiState
 import com.orbit.app.feature.account.AccountViewModel
 import orbit.shared.generated.resources.Res
-import orbit.shared.generated.resources.account_ai_consent
 import orbit.shared.generated.resources.account_ai_consent_given
 import orbit.shared.generated.resources.account_ai_consent_missing
 import orbit.shared.generated.resources.account_assistant
-import orbit.shared.generated.resources.account_assistant_body
 import orbit.shared.generated.resources.account_back
 import orbit.shared.generated.resources.account_change_password
 import orbit.shared.generated.resources.account_change_password_body
@@ -164,36 +160,22 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = koinViewMode
     }
 }
 
-/** The two rows of the assistant's group (#112). */
-private enum class AssistantRow { SWITCH, CONSENT }
-
 /**
- * The assistant's switch, and the notice it asks about: both are the user's to change. A failed switch says so under
- * the group; the consent sheet shows its own failure.
+ * The assistant, on while its consent is given (#112): the row says which, and opens the notice to accept or withdraw.
+ * The sheet shows its own failure.
  */
 @Composable
 private fun AssistantGroup(state: AccountUiState, viewModel: AccountViewModel) {
-    OrbitGroup(AssistantRow.entries, key = { it }, modifier = Modifier.fillMaxWidth()) { row ->
-        when (row) {
-            AssistantRow.SWITCH -> OrbitSwitchRow(
-                title = stringResource(Res.string.account_assistant),
-                supporting = stringResource(Res.string.account_assistant_body),
-                checked = state.assistantEnabled,
-                onCheckedChange = viewModel::setAssistantEnabled,
-                enabled = !state.submitting,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            AssistantRow.CONSENT -> OrbitActionRow(
-                title = stringResource(Res.string.account_ai_consent),
-                supporting = stringResource(
-                    if (state.aiConsent) Res.string.account_ai_consent_given else Res.string.account_ai_consent_missing,
-                ),
-                icon = Res.drawable.ic_sparkle,
-                shape = OrbitShape.Burst,
-                onClick = viewModel::openAiConsent,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+    OrbitGroup(listOf(Unit), key = { "assistant" }, modifier = Modifier.fillMaxWidth()) {
+        OrbitActionRow(
+            title = stringResource(Res.string.account_assistant),
+            supporting = stringResource(
+                if (state.aiConsent) Res.string.account_ai_consent_given else Res.string.account_ai_consent_missing,
+            ),
+            icon = Res.drawable.ic_sparkle,
+            shape = OrbitShape.Burst,
+            onClick = viewModel::openAiConsent,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
-    state.assistantError?.let { OrbitErrorText(stringResource(it)) }
 }

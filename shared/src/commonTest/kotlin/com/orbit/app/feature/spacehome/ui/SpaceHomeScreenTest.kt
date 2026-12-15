@@ -30,6 +30,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
 
@@ -41,6 +43,7 @@ class SpaceHomeScreenTest : ComposeTest() {
     private val connectivity = FakeConnectivity()
     private val spaceId = runBlocking {
         auth.register("ana@orbit.app", "secret", displayName = "Ana López")
+        auth.acceptAiConsent()
         spaces.createSpace("Flat 4B", accent = 0)
     }
     private val opened = mutableListOf<String>()
@@ -154,11 +157,17 @@ class SpaceHomeScreenTest : ComposeTest() {
     }
 
     @Test
-    fun theAssistantTurnedOffSaysSo() = runComposeUiTest {
-        runBlocking { auth.setAssistantEnabled(false) }
+    fun withoutItsConsentTheAssistantIsItsNoticeUntilAccepted() = runComposeUiTest {
+        runBlocking { auth.withdrawAiConsent() }
         showTheSpace()
         onNode(tab("Assistant")).performClick()
 
-        onNodeWithText("The assistant is turned off", substring = true).performScrollTo().assertIsDisplayed()
+        onNodeWithText("Before the assistant starts").performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("Send").assertDoesNotExist()
+        onNodeWithText("Accept").performClick()
+
+        onNodeWithText("Before the assistant starts").assertDoesNotExist()
+        onNodeWithContentDescription("Send").assertExists()
+        assertTrue(runBlocking { auth.session.first()!!.aiConsent })
     }
 }

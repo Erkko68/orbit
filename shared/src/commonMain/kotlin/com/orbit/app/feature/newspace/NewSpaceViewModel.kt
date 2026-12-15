@@ -10,7 +10,6 @@ import com.orbit.app.core.orOnFailure
 import com.orbit.app.domain.model.JoinError
 import com.orbit.app.domain.model.JoinException
 import com.orbit.app.domain.model.invitationCodeOf
-import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +23,6 @@ class NewSpaceViewModel(
     private val repository: SpaceRepository,
     pendingInvitation: PendingInvitation,
     connectivity: Connectivity,
-    auth: AuthRepository,
 ) : ViewModel() {
     private val form = MutableStateFlow(
         NewSpaceUiState(currency = deviceCurrency(), joinCode = pendingInvitation.code.value.orEmpty()),
@@ -38,11 +36,6 @@ class NewSpaceViewModel(
             connectivity.isOnline()
                 .orOnFailure("Observing the connection", true)
                 .collect { online -> form.update { it.copy(online = online) } }
-        }
-        viewModelScope.launch {
-            // Unreadable, the switch counts as on: it only decorates, and the account screen is where it is changed.
-            auth.session.orOnFailure("Reading the assistant switch", null)
-                .collect { user -> form.update { it.copy(assistantEnabled = user?.assistantEnabled != false) } }
         }
     }
 

@@ -49,13 +49,11 @@
     <string name="account_delete_password">Your password</string>
     <string name="account_delete_hand_over">Hand these spaces over to someone else first, or delete them: %1$s</string>
     <string name="account_assistant">Assistant</string>
-    <string name="account_assistant_body">Suggests plans for your spaces. You can always add items by hand.</string>
-    <string name="account_ai_consent">AI consent</string>
     <string name="account_ai_consent_title">AI consent</string>
-    <string name="account_ai_consent_given">You accepted what the assistant sends to Orbit's own server.</string>
-    <string name="account_ai_consent_missing">Not accepted yet. The assistant asks before it starts.</string>
+    <string name="account_ai_consent_given">On. You accepted what it sends to Orbit's own server.</string>
+    <string name="account_ai_consent_missing">Off. It turns on once you accept what it sends.</string>
     <string name="account_ai_consent_withdraw">Withdraw consent</string>
-    <string name="account_ai_consent_withdraw_warning">The assistant turns off. If you turn it on again, Orbit asks first.</string>
+    <string name="account_ai_consent_withdraw_warning">The assistant turns off. It asks again before you next use it.</string>
     <!-- Create account -->
     <string name="create_account_title">Create your account</string>
     <string name="create_account_subtitle">Get started and organize your shared spaces together.</string>
@@ -79,7 +77,6 @@
     <string name="spaces_new">New space</string>
     <string name="spaces_setup_assistant">Set up with the assistant</string>
     <string name="assistant_offline">The assistant needs a connection. You can still add items by hand.</string>
-    <string name="assistant_off">The assistant is turned off in your account. You can still add items by hand.</string>
     <string name="assistant_not_allowed">Only those who may plan for everyone can use the assistant here. You can still add your own tasks by hand.</string>
     <string name="spaces_setup_template">Start from a template</string>
     <!-- Space templates -->
@@ -410,7 +407,6 @@
     <string name="ai_consent_body">To suggest a plan, Orbit sends your answers, and the titles of the space's items and the names of its members, to the assistant on Orbit's own server, where its AI model runs. They travel encrypted through Cloudflare, and the server does not keep them.</string>
     <string name="ai_consent_nothing_saved">Nothing is saved until you review the plan and confirm it.</string>
     <string name="ai_consent_accept">Accept</string>
-    <string name="ai_consent_manual">Set up by hand</string>
     <string name="ai_consent_failed">Could not save your answer. Try again.</string>
     <string name="member_you">You</string>
     <string name="member_role_failed">Could not change the role. Try again.</string>

@@ -53,22 +53,15 @@ interface AuthRepository {
 
     /**
      * Records that the signed-in user accepted what the assistant sends to our assistant server, so it is asked
-     * once per account, and turns the assistant on in the same write: nobody accepts to leave it off (#112). Throws
-     * when signed out or when the write fails.
+     * once per account: that is what turns the assistant on (#112). Throws when signed out or when the write fails.
      */
     suspend fun acceptAiConsent()
 
     /**
-     * Withdraws the AI consent and turns the assistant off, in one write, so the next time it is turned on the
-     * notice is asked again (#112). Throws when signed out or when the write fails.
+     * Withdraws the AI consent, which turns the assistant off: it asks again before its next use (#112). Throws when
+     * signed out or when the write fails.
      */
     suspend fun withdrawAiConsent()
-
-    /**
-     * Turns the assistant on or off for the signed-in user, on any device (#112). Off keeps the AI consent. Throws
-     * when signed out or when the write fails.
-     */
-    suspend fun setAssistantEnabled(enabled: Boolean)
 
     /** The signed-in user's Firebase ID token, which the assistant server checks (ADR 0007). Throws when signed out. */
     suspend fun idToken(): String

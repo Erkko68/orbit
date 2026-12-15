@@ -45,7 +45,6 @@ import com.orbit.app.domain.model.ProposalChange
 import com.orbit.app.feature.assistant.AssistantUiState
 import com.orbit.app.feature.assistant.AssistantViewModel
 import com.orbit.app.feature.assistant.ChatMessage
-import com.orbit.app.feature.assistant.consent.RequireAiConsent
 import com.orbit.app.feature.assistant.dictation.DictationButton
 import com.orbit.app.feature.assistant.message
 import com.orbit.app.feature.assistant.removal.RemovalSheet
@@ -56,6 +55,11 @@ import com.orbit.app.feature.planreview.ProposalRow
 import com.orbit.app.feature.spacehome.items.SpaceItemDetails
 import com.orbit.app.feature.spacehome.items.spaceItemLabel
 import orbit.shared.generated.resources.Res
+import orbit.shared.generated.resources.ai_consent_accept
+import orbit.shared.generated.resources.ai_consent_body
+import orbit.shared.generated.resources.ai_consent_failed
+import orbit.shared.generated.resources.ai_consent_nothing_saved
+import orbit.shared.generated.resources.ai_consent_title
 import orbit.shared.generated.resources.assistant_body
 import orbit.shared.generated.resources.assistant_earlier_plan
 import orbit.shared.generated.resources.assistant_leave_out
@@ -108,8 +112,9 @@ import org.koin.core.parameter.parametersOf
  * the composer takes a line to add, and in a space planning is a row. Then messages follow each
  * other, newest at the bottom. A question carries its chips under it, and a plan is a message: its rows can be left
  * out, writing on changes it, and only its button saves it. [onOpenSaved] shows what was saved in a space, at once for
- * a new one. The consent notice comes with the first thing sent (#71). [unavailable] says why the assistant cannot be
- * used, or is null when it can. While a chat is going, the send button stops it.
+ * a new one. Until the user accepts what it sends (#71), which turns it on (#112), the page is that notice and its
+ * button, with nothing to write in. [unavailable] says why the assistant cannot be used, or is null when it can. While
+ * a chat is going, the send button stops it.
  */
 @Composable
 fun AssistantScreen(
@@ -122,12 +127,12 @@ fun AssistantScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val newSpace = spaceId.isEmpty()
     LaunchedEffect(state.savedSpaceId) { if (newSpace) state.savedSpaceId?.let(onOpenSaved) }
-    if (state.askingConsent) RequireAiConsent(onResult = viewModel::onConsent)
+    val asking = state.consentKnown && !state.consented
     OrbitScreen(
         topBar = {
             Column {
                 topBar()
-                if (!newSpace && (state.planning || state.messages.isNotEmpty())) {
+                if (state.consented && !newSpace && (state.planning || state.messages.isNotEmpty())) {
                     OrbitSectionHeader(
                         title = stringResource(if (state.planning) Res.string.assistant_planning else Res.string.space_tab_assistant),
                         // The messages scroll under it.
@@ -136,13 +141,17 @@ fun AssistantScreen(
                 }
             }
         },
-        bottomBar = { Composer(state, viewModel, unavailable, canStop = state.canStop && !newSpace) },
+        bottomBar = { if (state.consented) Composer(state, viewModel, unavailable, canStop = state.canStop && !newSpace) },
+        primaryAction = if (asking) ({ AcceptButton(state, viewModel) }) else null,
         verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md, Alignment.CenterVertically),
         scrollable = true,
-        chat = true,
-        list = if (state.messages.isEmpty()) null else chat(state, viewModel) { onOpenSaved(spaceId) },
+        chat = state.consented,
+        list = if (!state.consented || state.messages.isEmpty()) null else chat(state, viewModel) { onOpenSaved(spaceId) },
     ) {
-        Welcome(state, viewModel, unavailable, newSpace)
+        when {
+            asking -> Consent(state)
+            state.consented -> Welcome(state, viewModel, unavailable, newSpace)
+        }
     }
     state.removal?.let { rows ->
         RemovalSheet(
@@ -159,6 +168,47 @@ fun AssistantScreen(
             onDismiss = viewModel::dismissRemoval,
         )
     }
+}
+
+/** What the assistant sends and where, before it is on: what the user accepts. */
+@Composable
+private fun Consent(state: AssistantUiState) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(OrbitSpacing.sm),
+    ) {
+        OrbitShapeBadge(OrbitTheme.accent.vivid, OrbitShape.Cookie) {
+            Icon(painterResource(Res.drawable.ic_sparkle), contentDescription = null, tint = Ink)
+        }
+        Text(
+            stringResource(Res.string.ai_consent_title),
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(Res.string.ai_consent_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(Res.string.ai_consent_nothing_saved),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+        )
+        if (state.acceptFailed) OrbitErrorText(stringResource(Res.string.ai_consent_failed))
+    }
+}
+
+@Composable
+private fun AcceptButton(state: AssistantUiState, viewModel: AssistantViewModel) {
+    OrbitButton(
+        stringResource(Res.string.ai_consent_accept),
+        viewModel::acceptConsent,
+        Modifier.fillMaxWidth(),
+        enabled = !state.accepting,
+    )
 }
 
 /** The composer, which rides on the keyboard while it is open. */
