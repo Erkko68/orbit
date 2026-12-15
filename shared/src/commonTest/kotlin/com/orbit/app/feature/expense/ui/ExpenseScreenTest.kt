@@ -166,7 +166,7 @@ class ExpenseScreenTest : ComposeTest() {
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performScrollTo().performTextInput(moneyInput(4000, locale))
         onNode(hasSetTextAction() and hasContentDescription("Title")).performTextInput("Food")
         onNodeWithText("Split").performScrollTo().performClick()
-        onNodeWithText("Whole numbers, such as 2 : 1 : 1.").assertIsDisplayed()
+        onNodeWithText("Shares such as 2 : 1 : 1.").assertIsDisplayed()
         onNodeWithText("Weights").performClick()
         onNodeWithContentDescription("Weight for ana").performScrollTo().performTextReplacement("2")
         onNodeWithText(formatMoney(2000, "EUR")).performScrollTo().assertIsDisplayed()
