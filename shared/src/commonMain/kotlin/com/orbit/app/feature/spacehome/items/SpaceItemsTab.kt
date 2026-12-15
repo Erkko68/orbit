@@ -68,6 +68,7 @@ import orbit.shared.generated.resources.space_items_load_failed
 import orbit.shared.generated.resources.space_items_loading
 import orbit.shared.generated.resources.space_items_nothing_to_do
 import orbit.shared.generated.resources.space_new_task
+import orbit.shared.generated.resources.space_read_only_body
 import orbit.shared.generated.resources.tasks_show_calendar
 import orbit.shared.generated.resources.tasks_show_list
 import orbit.shared.generated.resources.undo
@@ -92,17 +93,18 @@ internal fun SpaceItemsTab(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    DoneNotice(state.justDone, snackbar, viewModel)
+    DoneNotice(state.justDone.takeUnless { state.archived }, snackbar, viewModel)
     OrbitScreen(
-        floatingActionButton = {
+        floatingActionButton = if (state.archived) null else ({
             OrbitAddButton(
                 label = state.pickedDay?.let { stringResource(Res.string.space_add_on_day, shortDateLabel(it, state.today)) }
                     ?: stringResource(Res.string.space_new_task),
                 onClick = { onNewItem(state.pickedDay) },
             )
-        },
+        }),
         snackbar = snackbar,
         list = {
+            if (state.archived) item(key = "archived") { Text(stringResource(Res.string.space_read_only_body)) }
             item(key = "controls") { Controls(state, viewModel, onOpenCompleted) }
             when {
                 state.loading -> item {

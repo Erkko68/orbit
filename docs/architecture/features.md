@@ -2,6 +2,14 @@
 
 The [architecture overview](overview.md) says where code lives; this page says what each feature does and the rules behind it. The stored shape is in the [Firestore schema](../data/firestore-schema.md), who may do what in [Security rules and roles](../data/security-rules.md), and why in the [ADRs](../adr/README.md).
 
+## Spaces
+
+The owner can archive or restore a space from its settings, after confirming that the change applies to all members
+(#110, [ADR 0028](../adr/0028-shared-space-archive.md)). Every member can open an archived space from the Archived
+spaces section in the space list. At startup Orbit reopens only an active last space. Archived spaces are read-only:
+tasks, expenses, balances and history can still be viewed, and the owner must restore the space before anyone can
+change its content. Reminders and push preferences keep their existing behavior.
+
 ## Tasks
 
 Tasks (`spacehome/items/`) is one destination with two views of the same open items: the list by day and the month ([ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)). `SpaceItemsViewModel` holds both, so one listener and one set of filters serve them. A row opens in place, one at a time, and completing from it offers an undo that reopens the item. A repeating item offers none: completing it already moved it to its next date.

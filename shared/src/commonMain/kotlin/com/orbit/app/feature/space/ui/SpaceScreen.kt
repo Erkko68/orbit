@@ -20,6 +20,7 @@ import com.orbit.app.core.designsystem.component.OrbitErrorState
 import com.orbit.app.core.designsystem.component.OrbitHero
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitScreen
+import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitTopBar
 import com.orbit.app.core.designsystem.component.OrbitTonalButton
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
@@ -32,6 +33,7 @@ import orbit.shared.generated.resources.app_name
 import orbit.shared.generated.resources.load_failed_body
 import orbit.shared.generated.resources.retry
 import orbit.shared.generated.resources.spaces_empty
+import orbit.shared.generated.resources.spaces_archived
 import orbit.shared.generated.resources.spaces_empty_body
 import orbit.shared.generated.resources.spaces_load_failed
 import orbit.shared.generated.resources.spaces_loading
@@ -117,19 +119,27 @@ fun SpaceScreen(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md)) {
-            for (spaceId in state.spaceIds) {
-                key(spaceId) {
-                    SpaceCard(
-                        spaceId,
-                        onClick = { onOpenSpace(spaceId) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        SpaceCards(state.spaceIds, onOpenSpace)
+        if (state.archivedSpaceIds.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md)) {
+                OrbitSectionHeader(stringResource(Res.string.spaces_archived), Modifier.fillMaxWidth())
+                SpaceCards(state.archivedSpaceIds, onOpenSpace)
             }
         }
     }
     LaunchedEffect(state.invitationWaiting) {
         if (state.invitationWaiting) onNewSpace()
+    }
+}
+
+@Composable
+private fun SpaceCards(spaceIds: List<String>, onOpenSpace: (String) -> Unit) {
+    if (spaceIds.isEmpty()) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(OrbitSpacing.md)) {
+        for (spaceId in spaceIds) {
+            key(spaceId) {
+                SpaceCard(spaceId, onClick = { onOpenSpace(spaceId) }, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }

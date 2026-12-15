@@ -53,9 +53,17 @@ data class SpaceSettingsUiState(
     val exitFailed: Boolean = false,
     /** The user left or deleted the space, so the app goes back to the list of spaces. */
     val gone: Boolean = false,
+    /** Null when the confirmation is closed, otherwise the status the owner is confirming. */
+    val archiveTarget: Boolean? = null,
+    val archived: Boolean? = null,
+    val savingArchive: Boolean = false,
+    val archiveFailed: Boolean = false,
 ) {
+    val canChangeArchive: Boolean get() = role == Role.OWNER && archived != null
+
     /** An owner or admin edits the name, the currency and what members may do. */
-    val canEdit: Boolean get() = role?.managesSpace == true
+    val canEdit: Boolean get() = !readOnly && role?.managesSpace == true
+    val readOnly: Boolean get() = archived == true
 
     /** Everyone sees what members may do; an owner or admin changes it, one switch at a time. */
     val canChangePermissions: Boolean get() = canEdit && !savingPermissions

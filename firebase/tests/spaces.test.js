@@ -121,6 +121,31 @@ describe('Spaces collection', () => {
     assert.ok(outsiderUpdate);
   });
 
+  it('lets only the owner archive and restore a space while members can still read it', async () => {
+    const space = (uid) => testEnv.authenticatedContext(uid).firestore().collection('spaces').doc('s1');
+    await assertFails(space('bob').update({ archived: true }));
+    await assertFails(space('charlie').update({ archived: true }));
+    await assertFails(space('david').update({ archived: true }));
+    await assertFails(space('alice').update({ archived: 'true' }));
+    await assertFails(space('alice').update({ archived: true, name: 'Another name' }));
+    await assertSucceeds(space('alice').update({ archived: true }));
+    assert.strictEqual((await assertSucceeds(space('charlie').get())).data().archived, true);
+    await assertFails(space('bob').update({ name: 'Archived home' }));
+    await assertFails(space('alice').update({ name: 'Archived home' }));
+    await assertFails(space('bob').update({ archived: false }));
+    await assertSucceeds(space('alice').update({ archived: false }));
+    await assertSucceeds(space('bob').update({ name: 'Restored home' }));
+    assert.strictEqual((await assertSucceeds(space('charlie').get())).data().archived, false);
+  });
+
+  it('cannot create a space already archived', async () => {
+    const db = testEnv.authenticatedContext('alice').firestore();
+    await assertFails(db.collection('spaces').doc('new-archived').set({
+      name: 'Trip', accent: 0, memberIds: ['alice'], createdBy: 'alice', ownerId: 'alice',
+      createdAt: serverTime(), archived: true,
+    }));
+  });
+
   it('lets an owner or admin change the name and the colour, together or one at a time', async () => {
     const space = (uid) => testEnv.authenticatedContext(uid).firestore().collection('spaces').doc('s1');
 

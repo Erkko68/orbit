@@ -103,6 +103,17 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun doesNotReopenAnArchivedSpaceEvenIfTheUserStillBelongsToIt() = runTest {
+        auth.signIn("ana@orbit.app", "secret")
+        val id = spaces.createSpace("Trip", accent = 0)
+        lastSpace.remember(id)
+        spaces.setArchived(id, true)
+
+        assertEquals(SessionStart.Spaces, sessionViewModel().started())
+        assertEquals(null, lastSpace.lastSpaceId())
+    }
+
+    @Test
     fun fallsBackToTheListAndForgetsASpaceTheUserNoLongerBelongsTo() = runTest {
         auth.signIn("ana@orbit.app", "secret")
         spaces.createSpace("Flat 4B", accent = 0)
@@ -161,6 +172,8 @@ class SessionViewModelTest {
             error("Not used by these tests")
 
         override suspend fun changeCurrency(spaceId: String, currency: String) = error("Not used by these tests")
+
+        override suspend fun setArchived(spaceId: String, archived: Boolean) = error("Not used by these tests")
 
         override suspend fun setPermissions(spaceId: String, permissions: Permissions) = error("Not used by these tests")
 

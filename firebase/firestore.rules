@@ -43,6 +43,16 @@ service cloud.firestore {
         request.auth.uid in get(spacePath(spaceId)).data.memberIds;
     }
 
+    function activeSpace(spaceId) {
+      return get(spacePath(spaceId)).data.get('archived', false) == false;
+    }
+
+    // Creating a space and its first entries is one batch. An existing archived space must be restored separately.
+    function activeSpaceAfter(spaceId) {
+      return (!exists(spacePath(spaceId)) || activeSpace(spaceId))
+        && getAfter(spacePath(spaceId)).data.get('archived', false) == false;
+    }
+
     // A member once the write is done, so the batch that creates a space can add its first items (#76). memberIds
     // changes only through the space's own rules, so this lets in no one isMember would not.
     function isMemberAfter(spaceId) {
@@ -205,16 +215,20 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.createdAt == request.time
+        && request.resource.data.get('archived', false) == false
         && hasValidSpaceFields();
       // The settings (an owner or admin), or one half of a join, a leave, a removal or a transfer.
-      allow update: if (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields()
-          && keepsDecimals())
-        || joinsSpace()
+      allow update: if (activeSpace(spaceId) && (
+          (isAdminOrOwner(spaceId) && keepsCreation() && keepsOwner() && keepsMembers() && hasValidSpaceFields()
+            && keepsDecimals() && !changedKeys().hasAny(['archived']))
+          || joinsSpace()
+          || removesMember()
+          || transfersOwnership()
+        ))
         || leavesSpace()
-        || removesMember()
-        || transfersOwnership();
+        || (isOwner(spaceId) && changedKeys().hasOnly(['archived']) && request.resource.data.archived is bool);
       // Deleting leaves the members and items behind, unreadable: isMember needs the space (ADR 0004).
-      allow delete: if isOwner(spaceId);
+      allow delete: if isOwner(spaceId) && (activeSpace(spaceId) || resource.data.memberIds.size() == 1);
 
       // ── spaces/{spaceId}/members/{memberId} ─────────────────────────────────────────────────────
 
@@ -298,21 +312,24 @@ service cloud.firestore {
         }
 
         allow read: if isMember(spaceId);
-        allow create: if fitsName() && (
+        allow create: if activeSpaceAfter(spaceId) && fitsName() && (
           (isSpaceCreator() && request.auth.uid == memberId && request.resource.data.role == 'owner')
           || joinsAsMember()
         );
         // A member edits their own profile copy and the role stays. Only the owner sets the role of anyone
         // else to admin or member: an admin makes no admins. Nobody becomes owner this way: only a transfer does.
-        allow update: if fitsName() && keepsJoin() && keepsAway() && keepsNotifications() && (
+        allow update: if (activeSpace(spaceId) || changedKeys().hasOnly(['displayName', 'photoUrl']))
+          && fitsName() && keepsJoin() && keepsAway() && keepsNotifications() && (
           (isMember(spaceId) && request.auth.uid == memberId && request.resource.data.role == resource.data.role) ||
           (isOwner(spaceId) && resource.data.role != 'owner' && request.resource.data.role in ['admin', 'member']) ||
           handsOwnership()
         );
         // Leaving, the owner removing anyone else, or an admin removing a plain member.
         allow delete: if leaves()
-          || (isOwner(spaceId) && resource.data.role != 'owner')
-          || (isAdminOrOwner(spaceId) && resource.data.role == 'member');
+          || (activeSpace(spaceId) && (
+            (isOwner(spaceId) && resource.data.role != 'owner')
+            || (isAdminOrOwner(spaceId) && resource.data.role == 'member')
+          ));
       }
 
       // ── spaces/{spaceId}/items/{itemId} ─────────────────────────────────────────────────────────
@@ -499,7 +516,7 @@ service cloud.firestore {
         }
 
         allow read: if isMember(spaceId);
-        allow create: if isMemberAfter(spaceId)
+        allow create: if isMemberAfter(spaceId) && activeSpaceAfter(spaceId)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.spaceId == spaceId
@@ -512,7 +529,7 @@ service cloud.firestore {
           && startsWithoutReplies()
           && (allowsAfter('plan') || keepsToSelf(request.resource.data))
           && (!('cost' in request.resource.data.get('modules', {})) || allowsAfter('expenses'));
-        allow update: if isMember(spaceId)
+        allow update: if isMember(spaceId) && activeSpace(spaceId) && activeSpaceAfter(spaceId)
           && keepsCreation()
           && isTitle(request.resource.data.title)
           && request.resource.data.status in ['open', 'done']
@@ -524,7 +541,7 @@ service cloud.firestore {
           && keepsReply()
           && (allows(spaceId, 'plan') || plansOwn() || onlyDoes() || respondsToAssignment())
           && (!('cost' in changedModules()) || allows(spaceId, 'expenses'));
-        allow delete: if isMember(spaceId)
+        allow delete: if isMember(spaceId) && activeSpace(spaceId) && activeSpaceAfter(spaceId)
           && (resource.data.createdBy == request.auth.uid || isAdminOrOwner(spaceId));
       }
 
@@ -570,7 +587,7 @@ service cloud.firestore {
         }
 
         allow read: if isMember(spaceId);
-        allow create: if isMember(spaceId)
+        allow create: if isMember(spaceId) && activeSpaceAfter(spaceId)
           && request.resource.data.keys().hasOnly(['itemId', 'completedBy', 'completedAt', 'action', 'effortPoints', 'effortCredited'])
           && request.resource.data.itemId is string
           && request.resource.data.completedBy == request.auth.uid
@@ -596,7 +613,7 @@ service cloud.firestore {
         }
 
         allow read: if isMember(spaceId);
-        allow create: if isMemberAfter(spaceId)
+        allow create: if isMemberAfter(spaceId) && activeSpaceAfter(spaceId)
           && request.resource.data.keys().hasOnly(['actorId', 'at', 'action', 'target', 'targetId', 'title', 'changes', 'source', 'planId'])
           && request.resource.data.keys().hasAll(['actorId', 'at', 'action', 'target', 'targetId', 'title'])
           && request.resource.data.actorId == request.auth.uid
@@ -650,7 +667,7 @@ service cloud.firestore {
         }
 
         allow read: if isMember(spaceId);
-        allow create: if isMemberAfter(spaceId)
+        allow create: if isMemberAfter(spaceId) && activeSpaceAfter(spaceId)
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
           && request.resource.data.spaceId == spaceId
@@ -658,14 +675,14 @@ service cloud.firestore {
           && (request.resource.data.kind != 'settlement' || request.resource.data.paidBy == request.auth.uid)
           && (request.resource.data.kind == 'settlement' || allows(spaceId, 'expenses')
             || chargesItemCost(request.resource.data));
-        allow update: if isMember(spaceId)
+        allow update: if isMember(spaceId) && activeSpaceAfter(spaceId)
           && keepsCreation()
           && !changedKeys().hasAny(['kind', 'itemId'])
           && (resource.data.kind != 'settlement' || !changedKeys().hasAny(['paidBy']))
           && isExpense(request.resource.data)
           && (allows(spaceId, 'expenses')
             || (resource.data.kind == 'settlement' && resource.data.createdBy == request.auth.uid));
-        allow delete: if isMember(spaceId)
+        allow delete: if isMember(spaceId) && activeSpaceAfter(spaceId)
           && (resource.data.createdBy == request.auth.uid || isAdminOrOwner(spaceId));
       }
     }
@@ -683,6 +700,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['spaceId', 'createdBy', 'createdAt', 'expiresAt', 'revoked'])
         && request.resource.data.keys().hasAll(['spaceId', 'createdBy', 'createdAt', 'expiresAt', 'revoked'])
         && request.resource.data.spaceId is string
+        && activeSpace(request.resource.data.spaceId)
         && allows(request.resource.data.spaceId, 'invite')
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time
@@ -693,6 +711,7 @@ service cloud.firestore {
       // Revoking is the only change, and it cannot be undone.
       allow update: if isAuthenticated()
         && allows(resource.data.spaceId, 'invite')
+        && activeSpace(resource.data.spaceId)
         && changedKeys().hasOnly(['revoked'])
         && request.resource.data.revoked == true;
       allow delete: if false;

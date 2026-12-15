@@ -121,6 +121,7 @@
     <string name="join_error_already_member">Fai già parte di questo spazio.</string>
     <string name="join_error_failed">Impossibile unirsi allo spazio. Controlla la connessione e riprova.</string>
     <string name="spaces_section">I tuoi spazi</string>
+    <string name="spaces_archived">Spazi archiviati</string>
     <string name="spaces_all_clear">Tutto fatto</string>
     <plurals name="spaces_members">
         <item quantity="one">%1$d membro</item>
@@ -434,6 +435,14 @@
     <string name="delete_space_failed">Impossibile eliminare lo spazio. Riprova.</string>
     <string name="space_settings_leave">Lascia spazio</string>
     <string name="space_settings_delete">Elimina spazio</string>
+    <string name="space_archive">Archivia spazio</string>
+    <string name="space_archive_confirm">Archivia per tutti</string>
+    <string name="space_archive_body">Sposta questo spazio in Spazi archiviati per tutti i membri. Le attività e le spese saranno conservate. Lo spazio sarà di sola lettura fino al ripristino.</string>
+    <string name="space_read_only">Spazio archiviato</string>
+    <string name="space_read_only_body">Puoi consultare questo spazio. Il proprietario deve ripristinarlo prima che si possano fare modifiche.</string>
+    <string name="space_restore">Ripristina spazio</string>
+    <string name="space_restore_body">Riporta questo spazio nella lista principale di tutti i membri.</string>
+    <string name="space_archive_failed">Impossibile aggiornare lo spazio. Riprova.</string>
     <string name="space_settings_leave_body">Smetti di vederlo. Quello che hai aggiunto resta.</string>
     <string name="space_settings_delete_body">Eliminalo per tutti, con tutto ciò che contiene.</string>
     <string name="space_settings">Impostazioni dello spazio</string>

@@ -237,7 +237,7 @@ private fun PaymentRow(payment: SuggestedPayment, state: SpaceExpensesUiState, o
                 sentence = sentence,
                 amount = amount,
                 modifier = Modifier.fillMaxWidth(),
-                action = stringResource(Res.string.expenses_mark_paid),
+                action = stringResource(Res.string.expenses_mark_paid).takeUnless { state.archived },
                 actionDescription = stringResource(Res.string.expenses_mark_paid_of, sentence),
                 onPaid = { onRequest(payment) },
                 enabled = !state.submitting,

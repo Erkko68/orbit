@@ -149,6 +149,7 @@ fun ItemScreen(
         collapsingTopBar = true,
         list = { itemBody(state, viewModel, spaceId, itemId, onOpenCost) },
     )
+    if (state.archived) return
     state.scheduleDraft?.let { editor -> ScheduleEditorSheet(editor, state, viewModel) }
     state.checklistDraft.editing?.let { editor -> ChecklistEditorSheet(editor, state, viewModel) }
     if (state.pickingMember) AssigneeSheet(state, viewModel)
@@ -186,6 +187,8 @@ private fun ItemHeader(state: ItemUiState, viewModel: ItemViewModel, onBack: () 
 
 /** Create on a new item; Mark done, or quietly Reopen, on a written one without entries. */
 private fun primaryAction(state: ItemUiState, viewModel: ItemViewModel): (@Composable () -> Unit)? = when {
+    state.archived -> null
+
     state.isNew -> {
         {
             OrbitButton(
@@ -395,7 +398,7 @@ private fun LazyListScope.checklist(state: ItemUiState, viewModel: ItemViewModel
     val rows: List<Any> = if (state.does) state.shownEntries + ADD_ENTRY else state.shownEntries
     orbitGroup(rows, key = { (it as? ChecklistEntry)?.id ?: ADD_ENTRY }) { row ->
         if (row is ChecklistEntry) {
-            EntryRow(row, viewModel)
+            EntryRow(row, viewModel, enabled = !state.archived)
         } else {
             OrbitAddRow(
                 value = state.checklistDraft.newEntry,
@@ -410,11 +413,12 @@ private fun LazyListScope.checklist(state: ItemUiState, viewModel: ItemViewModel
 }
 
 @Composable
-private fun EntryRow(entry: ChecklistEntry, viewModel: ItemViewModel) {
+private fun EntryRow(entry: ChecklistEntry, viewModel: ItemViewModel, enabled: Boolean) {
     OrbitEntryRow(
         text = entry.text,
         quantity = entry.quantity?.let { stringResource(Res.string.module_checklist_quantity, it) },
         checked = entry.checked,
+        enabled = enabled,
         onCheckedChange = { viewModel.toggleChecklistEntry(entry.id) },
         checkDescription = stringResource(
             if (entry.checked) Res.string.checklist_uncheck_entry else Res.string.checklist_check_entry,

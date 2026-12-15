@@ -65,6 +65,29 @@ class ExpenseViewModelTest {
     }
 
     @Test
+    fun anArchivedExpenseKeepsItsSavedValuesAndCannotBeChanged() = runTest {
+        signIn()
+        val space = InMemorySpaceRepository(auth)
+        val spaceId = space.createSpace("Trip", accent = 0)
+        val id = ledger.add(
+            spaceId,
+            NewExpense("Train", "ana", mapOf("ana" to 1200L), LocalDate(2026, 11, 4)),
+        )
+        val viewModel = open(id, spaces = space)
+        space.setArchived(spaceId, true)
+
+        assertEquals("Train", viewModel.uiState.value.title)
+        assertFalse(viewModel.uiState.value.canWrite)
+        assertFalse(viewModel.uiState.value.canDelete)
+        viewModel.onTitleChange("Changed")
+        viewModel.save()
+        assertEquals("Train", ledger.observeExpenses(spaceId).first().single().title)
+
+        space.setArchived(spaceId, false)
+        assertTrue(viewModel.uiState.value.canWrite)
+    }
+
+    @Test
     fun aSpaceInYenTakesWholeAmountsOnly() = runTest {
         signIn()
         val yen = FakeSpaceRepository(

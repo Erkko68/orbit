@@ -60,7 +60,12 @@ class ActivityViewModel(
      * Who is in the space, the names the history can still give to someone who left, and what the space lets its
      * members do, which decides what they may undo (ADR 0022).
      */
-    private class Roster(val names: Map<String, String>, val members: List<Member>, val permissions: Permissions)
+    private class Roster(
+        val names: Map<String, String>,
+        val members: List<Member>,
+        val permissions: Permissions,
+        val archived: Boolean,
+    )
 
     private val roster: Flow<Roster> = combine(
         spaces.observeMembers(spaceId).decorating("Loading the members of $spaceId", emptyList()),
@@ -71,6 +76,7 @@ class ActivityViewModel(
             names = space?.formerMembers.orEmpty() + members.associate { it.userId to it.displayName },
             members = members,
             permissions = space?.permissions ?: Permissions(),
+            archived = space?.archived == true,
         )
     }
 
@@ -85,10 +91,11 @@ class ActivityViewModel(
         val now = Clock.System.now()
         val history = load.valueOrNull.orEmpty().sortedByDescending { it.at }
         val role = roster.members.roleOf(user?.id)
-        fun undo(entry: Activity) = undoOf(entry, history, now, user?.id, role, roster.permissions)
+        fun undo(entry: Activity) =
+            if (roster.archived) Undo.NotOffered else undoOf(entry, history, now, user?.id, role, roster.permissions)
         // One row per confirmation offers to undo all of it: its newest entry.
         val plans = history.filter { it.planId != null }.distinctBy { it.planId }
-            .filter { planUndoable(it.planId.orEmpty(), spaceId, history, now, user?.id, role, roster.permissions) }
+            .filter { !roster.archived && planUndoable(it.planId.orEmpty(), spaceId, history, now, user?.id, role, roster.permissions) }
             .associate { it.id to it.planId }
         ActivityUiState(
             loading = load is Load.Loading,

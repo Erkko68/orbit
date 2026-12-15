@@ -20,6 +20,7 @@ import com.orbit.app.testing.FlakySpaceRepository
 import com.orbit.app.testing.InMemoryAuthRepository
 import com.orbit.app.testing.InMemorySpaceRepository
 import com.orbit.app.testing.startTestKoin
+import kotlinx.coroutines.runBlocking
 import org.koin.core.context.stopKoin
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -150,6 +151,38 @@ class SpaceScreenTest : ComposeTest() {
         waitForIdle()
 
         assertEquals(2, asked)
+    }
+
+    @Test
+    fun anArchivedSpaceCanBeOpenedFromItsOwnSection() = runComposeUiTest {
+        val spaces = InMemorySpaceRepository(auth)
+        val archivedId = runBlocking {
+            auth.signIn("ana@orbit.app", "secret")
+            spaces.createSpace("Summer trip", accent = 0).also { spaces.setArchived(it, true) }
+        }
+        startTestKoin(auth, spaces)
+        val viewModel = SpaceViewModel(spaces, auth, PendingInvitation(), FakeConnectivity())
+        var opened: String? = null
+        setContent {
+            OrbitTheme {
+                SpaceScreen(
+                    onOpenSpace = { opened = it },
+                    onOpenAccount = {},
+                    onNewSpace = {},
+                    onOpenAssistant = {},
+                    onOpenTemplates = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        onNodeWithText("Archived spaces").performScrollTo().assertIsDisplayed()
+        onNodeWithText("No spaces yet").assertDoesNotExist()
+        onNodeWithText("Summer trip").performScrollTo().performClick()
+        runOnIdle { assertEquals(archivedId, opened) }
+
+        runBlocking { spaces.setArchived(archivedId, false) }
+        onNodeWithText("Archived spaces").assertDoesNotExist()
+        onNodeWithText("Summer trip").performScrollTo().assertIsDisplayed()
     }
 
     @Test

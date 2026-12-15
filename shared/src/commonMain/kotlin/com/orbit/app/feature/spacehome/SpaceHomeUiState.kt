@@ -19,6 +19,7 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The header of a space and its selected destination, which has its own state. */
 data class SpaceHomeUiState(
+    val archived: Boolean = false,
     val name: String = "",
     /** The signed-in user, for the account avatar in the top bar. */
     val userInitials: String = "",
@@ -38,7 +39,8 @@ data class SpaceHomeUiState(
         get() = if (may.plan) assistantUnavailable(online) else Res.string.assistant_not_allowed
 
     /** Expenses' small button starts an expense from a photo of its receipt. */
-    val offersScan: Boolean get() = may.expenses && scanAvailable
+    val offersScan: Boolean get() = !archived && may.expenses && scanAvailable
+    val offersNewExpense: Boolean get() = !archived && may.expenses
 }
 
 /** The destinations of a space's bottom bar, with what is used every day in the middle (ADR 0027). */

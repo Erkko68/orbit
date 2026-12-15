@@ -39,6 +39,7 @@ internal fun List<Member>.faces(): List<ItemFace> =
  * a new item, which keeps all of that here until the user creates it.
  */
 data class ItemUiState(
+    val archived: Boolean = false,
     /** Opened from the add button, and not written yet. */
     val isNew: Boolean = false,
     /** A proposal of the assistant's plan (#75): Done gives it back to the plan, and delete takes it out. */
@@ -113,10 +114,10 @@ data class ItemUiState(
      * The user plans this item, so everything on it changes: they plan for everyone, or it is theirs because they
      * create it or created it (ADR 0022). The rule of `Item.editableBy`.
      */
-    val plans: Boolean get() = isNew || may.plan || (createdBy != null && createdBy == currentUserId)
+    val plans: Boolean get() = !archived && (isNew || may.plan || (createdBy != null && createdBy == currentUserId))
 
     /** The user does it, completing or reopening it and ticking or adding to its checklist: they plan it, or it is theirs or no one's. */
-    val does: Boolean get() = plans || assignment == null || isAnyones || currentUserId in assigneeIds
+    val does: Boolean get() = !archived && (plans || assignment == null || isAnyones || currentUserId in assigneeIds)
 
     /** The screen can be used: a sheet can open, or a change be kept. A new item fills in in any order. */
     val canEdit: Boolean get() = loaded && plans
@@ -124,10 +125,10 @@ data class ItemUiState(
     val canDo: Boolean get() = loaded && does && !submitting
 
     /** A new item is written once it has a name. */
-    val canCreate: Boolean get() = isNew && shownTitle.isNotBlank() && !submitting
+    val canCreate: Boolean get() = !archived && isNew && shownTitle.isNotBlank() && !submitting
 
     /** Mark done shows on a written item without entries: a checklist finishes by itself (ADR 0008). */
-    val showsDone: Boolean get() = !isNew && loaded && !hasEntries
+    val showsDone: Boolean get() = !archived && !isNew && loaded && !hasEntries
     val canSaveSchedule: Boolean get() = canSubmit && scheduleDraft?.schedule != null
     val canSaveChecklist: Boolean get() = canSubmit && checklistDraft.canSaveEntry
 
@@ -148,7 +149,7 @@ data class ItemUiState(
     val draftCost: String get() = if (isNew) encodePlannedCost(cost) else ""
 
     /** What the description field shows while it is typed, and after. */
-    val shownDescription: String get() = descriptionDraft ?: description.orEmpty()
+    val shownDescription: String get() = descriptionDraft?.takeUnless { archived } ?: description.orEmpty()
 
     val assignment: Assignment? get() = modules.assignment
     val schedule: Schedule? get() = modules.schedule
@@ -192,16 +193,16 @@ data class ItemUiState(
         )
 
     /** What the name field shows while it is typed, and after. */
-    val shownTitle: String get() = titleDraft ?: title
+    val shownTitle: String get() = titleDraft?.takeUnless { archived } ?: title
 
     /**
      * The rule of `firestore.rules`: its creator, or someone who manages the space. Until it is written there is nothing
      * to delete, except a proposal, which leaves the plan.
      */
     val canDelete: Boolean
-        get() = proposing || !isNew && currentUserId != null && (
+        get() = !archived && (proposing || !isNew && currentUserId != null && (
                 createdBy == currentUserId || members.roleOf(currentUserId)?.managesSpace == true
-                )
+                ))
 
     val memberFaces: List<ItemFace> get() = members.faces()
 
@@ -223,7 +224,7 @@ data class ItemUiState(
         get() = loaded && !isNew && currentUserId?.let { assignmentRecord.canDecline(assignment, it) } == true
 
     /** The card with Accept and Decline shows while there is something to answer and the item is still to do. */
-    val showsReply: Boolean get() = (mustReply || canDecline) && !isDone
+    val showsReply: Boolean get() = !archived && (mustReply || canDecline) && !isDone
 
     /** Answering is one write at a time. */
     val canReply: Boolean get() = !submitting && showsReply

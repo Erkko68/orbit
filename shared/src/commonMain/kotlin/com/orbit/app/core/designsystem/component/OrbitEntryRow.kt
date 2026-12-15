@@ -45,6 +45,7 @@ fun OrbitEntryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     quantity: String? = null,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -54,6 +55,7 @@ fun OrbitEntryRow(
     var lines by remember { mutableStateOf<TextLayoutResult?>(null) }
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
         shape = groupShape(interaction),
         color = fill,
@@ -65,7 +67,7 @@ fun OrbitEntryRow(
             horizontalArrangement = Arrangement.spacedBy(OrbitSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OrbitCheck(checked, onCheckedChange, checkDescription, compact = true)
+            OrbitCheck(checked, onCheckedChange, checkDescription, enabled = enabled, compact = true)
             Text(
                 text = text,
                 modifier = Modifier

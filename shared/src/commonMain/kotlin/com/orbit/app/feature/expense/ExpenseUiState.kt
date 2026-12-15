@@ -24,6 +24,7 @@ import com.orbit.app.feature.item.ItemFace
 import kotlinx.datetime.LocalDate
 
 data class ExpenseUiState(
+    val archived: Boolean = false,
     val loading: Boolean = true,
     val loadFailed: Boolean = false,
     val missing: Boolean = false,
@@ -131,7 +132,9 @@ data class ExpenseUiState(
      * its payer's to correct whatever it says (ADR 0022).
      */
     val canWrite: Boolean
-        get() = may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
+        get() = !archived && (
+            may.expenses || original?.let { it.kind == ExpenseKind.SETTLEMENT && it.createdBy == member?.userId } == true
+        )
 
     /** What is typed here can change: the user may write the expense and it is not being saved. */
     val editable: Boolean get() = canWrite && !submitting
@@ -178,7 +181,7 @@ data class ExpenseUiState(
 
     /** A planned cost is the item's, which every member edits; an entry is its creator's or a manager's to delete. */
     val canDelete: Boolean
-        get() = member != null && (
+        get() = !archived && member != null && (
                 if (planning) {
                     saved != null
                 } else {

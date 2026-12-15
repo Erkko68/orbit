@@ -6,6 +6,7 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The members of a space, and the role change or handover the owner is making. */
 data class SpaceMembersUiState(
+    val archived: Boolean = false,
     /** The space's name, for the member screen's header and the handover dialog. */
     val spaceName: String = "",
     /** The members have not arrived yet. */

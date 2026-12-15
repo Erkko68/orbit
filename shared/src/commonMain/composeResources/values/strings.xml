@@ -121,6 +121,7 @@
     <string name="join_error_already_member">You are already in this space.</string>
     <string name="join_error_failed">Could not join the space. Check your connection and try again.</string>
     <string name="spaces_section">Your spaces</string>
+    <string name="spaces_archived">Archived spaces</string>
     <string name="spaces_all_clear">All clear</string>
     <plurals name="spaces_members">
         <item quantity="one">%1$d member</item>
@@ -434,6 +435,14 @@
     <string name="delete_space_failed">Could not delete the space. Try again.</string>
     <string name="space_settings_leave">Leave space</string>
     <string name="space_settings_delete">Delete space</string>
+    <string name="space_archive">Archive space</string>
+    <string name="space_archive_confirm">Archive for everyone</string>
+    <string name="space_archive_body">Move this space to Archived spaces for all members. Its tasks and expenses are kept. The space will be read-only until restored.</string>
+    <string name="space_read_only">Archived space</string>
+    <string name="space_read_only_body">You can view this space. The owner must restore it before anyone can make changes.</string>
+    <string name="space_restore">Restore space</string>
+    <string name="space_restore_body">Move this space back to the main list for all members.</string>
+    <string name="space_archive_failed">Couldn&apos;t update the space. Try again.</string>
     <string name="space_settings_leave_body">You stop seeing it. What you added stays.</string>
     <string name="space_settings_delete_body">Remove it for everyone, with everything in it.</string>
     <string name="space_settings">Space settings</string>

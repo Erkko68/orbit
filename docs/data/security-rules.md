@@ -79,6 +79,8 @@ Read and written by its owner only. A `displayName` written is at most 30 charac
 
 ### `spaces/{spaceId}`
 
+- **Archive and restore (#110):** a new space starts active (`archived` absent or false). Only the owner may change `archived`, to a boolean in a write that changes no other field. Existing members can read the space, but content, roles, settings and invitations cannot change until the space is restored. Personal account maintenance can still update the member's profile copy, leave a membership or delete an owned space with no other members.
+
 - **Read:** a member.
 - **Create:** `memberIds` is exactly `[caller]`, `createdBy` and `ownerId` are the caller, `createdAt` is the server time, `name` is a non-blank string, `accent` an integer, `currency` (if there) three capital letters. Others join through an invitation (#25), never by being written in.
 - **Update:** an owner or admin, without changing `createdBy`, `createdAt` or `ownerId`, without adding to `memberIds`, and leaving `name` a non-blank string, `accent` an integer and `currency` three capital letters (`hasValidSpaceFields`), with as many decimals as before (`keepsDecimals`, the table of `currencyDecimals` in `domain/model/Currency.kt`), and `permissions` (if there) a map of only `plan`, `expenses` and `invite` to booleans: this is how the space settings change the name, the colour, the currency and what members may do. Or the space half of a join, a leave or a transfer (below).

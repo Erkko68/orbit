@@ -59,10 +59,10 @@ class SessionViewModel(
 
     private suspend fun startOfSignedInUser(): SessionStart {
         val spaceId = lastSpace.lastSpaceId() ?: return SessionStart.Spaces
-        val belongs = attempt("Checking that the last space still belongs to the user") {
-            withTimeoutOrNull(SPACES_WAIT) { spaces.observeSpaces().first().any { it.id == spaceId } }
+        val canReopen = attempt("Checking that the last space is active and still belongs to the user") {
+            withTimeoutOrNull(SPACES_WAIT) { spaces.observeSpaces().first().any { it.id == spaceId && !it.archived } }
         }.getOrNull()
-        return when (belongs) {
+        return when (canReopen) {
             true -> SessionStart.Space(spaceId)
             false -> {
                 lastSpace.forget()

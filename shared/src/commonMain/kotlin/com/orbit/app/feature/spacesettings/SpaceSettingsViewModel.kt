@@ -39,6 +39,7 @@ class SpaceSettingsViewModel(
             spaceName = space?.name.orEmpty(),
             currency = space?.currency ?: DEFAULT_CURRENCY,
             permissions = space?.permissions ?: Permissions(),
+            archived = space?.archived,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceSettingsUiState())
 
@@ -100,13 +101,40 @@ class SpaceSettingsViewModel(
         }
     }
 
-    fun openTidyUp() = form.update { it.copy(tidyUpOpen = true) }
+    fun openTidyUp() {
+        if (!uiState.value.readOnly) form.update { it.copy(tidyUpOpen = true) }
+    }
 
     fun closeTidyUp() = form.update { it.copy(tidyUpOpen = false) }
 
+    fun openArchiveConfirmation() {
+        val state = uiState.value
+        val archived = state.archived ?: return
+        if (state.canChangeArchive) {
+            form.update { it.copy(archiveTarget = !archived, archiveFailed = false) }
+        }
+    }
+
+    fun dismissArchiveConfirmation() = form.update {
+        if (it.savingArchive) it else it.copy(archiveTarget = null, archiveFailed = false)
+    }
+
+    fun confirmArchiveChange() {
+        val target = form.value.archiveTarget ?: return
+        if (!uiState.value.canChangeArchive || form.value.savingArchive) return
+        form.update { it.copy(savingArchive = true, archiveFailed = false) }
+        viewModelScope.launch {
+            attempt("Changing archive status of space $spaceId") { spaces.setArchived(spaceId, target) }
+                .onSuccess { form.update { it.copy(archiveTarget = null, savingArchive = false, gone = true) } }
+                .onFailure { form.update { it.copy(savingArchive = false, archiveFailed = true) } }
+        }
+    }
+
     /** Asks to confirm leaving the space, or deleting it for the owner. */
     fun confirmExit() {
-        if (uiState.value.role != null) form.update { it.copy(confirmingExit = true, exitFailed = false) }
+        if (uiState.value.role != null && !uiState.value.readOnly) {
+            form.update { it.copy(confirmingExit = true, exitFailed = false) }
+        }
     }
 
     fun cancelExit() {
@@ -116,7 +144,7 @@ class SpaceSettingsViewModel(
     /** Deletes the space as its owner, or leaves it. The dialog stays open, saying so, if that fails. */
     fun exit() {
         val state = uiState.value
-        if (!state.confirmingExit || state.exiting) return
+        if (!state.confirmingExit || state.exiting || state.readOnly) return
         val deletes = state.deletes
         form.update { it.copy(exiting = true, exitFailed = false) }
         viewModelScope.launch {
