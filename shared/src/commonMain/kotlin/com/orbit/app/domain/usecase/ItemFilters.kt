@@ -2,13 +2,15 @@ package com.orbit.app.domain.usecase
 
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Item
+import kotlinx.datetime.LocalDate
 
-/** Person and kind combine; they only select rows and never change an item. */
+/** Person, kind and time combine; they only select rows and never change an item. */
 data class ItemFilters(
     val member: MemberFilter = MemberFilter.All,
     val kind: ItemKindFilter = ItemKindFilter.ALL,
+    val range: DateRange = DateRange.ANY,
 ) {
-    fun matches(item: Item, userId: String?): Boolean {
+    fun matches(item: Item, userId: String?, today: LocalDate): Boolean {
         val personMatches = when (val person = member) {
             MemberFilter.All -> true
             MemberFilter.Mine -> userId != null && item.modules.isAssignedTo(userId)
@@ -20,7 +22,7 @@ data class ItemFilters(
             ItemKindFilter.CHORES -> item.modules.assignment is Assignment.Rotation
             ItemKindFilter.BILLS -> item.modules.cost != null
         }
-        return personMatches && kindMatches
+        return personMatches && kindMatches && range.dueBy(item.modules.schedule?.deadline, today)
     }
 }
 

@@ -129,7 +129,9 @@ internal fun SpaceItemsTab(
             }
         },
     )
-    SpaceItemFilterSheet(state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::dismissFilters)
+    SpaceItemFilterSheet(
+        state.filters, viewModel::selectMemberFilter, viewModel::selectKind, viewModel::selectRange, viewModel::dismissFilters,
+    )
 }
 
 /** How much there is to do, and the buttons over the list, the most used one first. */

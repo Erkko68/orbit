@@ -16,6 +16,7 @@ import com.orbit.app.domain.model.validateExpense
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.domain.usecase.calculateBalances
 import com.orbit.app.feature.item.ItemFace
@@ -77,6 +78,7 @@ class SpaceExpensesViewModel(
             failed = form.failed,
             filter = form.filter,
             memberFilter = form.memberFilter,
+            range = form.range,
             filtering = form.filtering,
             onBalances = form.onBalances,
         )
@@ -84,6 +86,10 @@ class SpaceExpensesViewModel(
 
     fun selectFilter(filter: ExpenseFilter) {
         form.update { it.copy(filter = filter) }
+    }
+
+    fun selectRange(range: DateRange) {
+        form.update { it.copy(range = range) }
     }
 
     /** A member who is not in the list is ignored. */

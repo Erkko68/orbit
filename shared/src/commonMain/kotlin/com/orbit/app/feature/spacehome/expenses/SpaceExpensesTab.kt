@@ -50,6 +50,7 @@ import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.feature.contextualtip.ContextualTipCard
 import com.orbit.app.feature.item.ui.face
 import com.orbit.app.feature.item.ui.itemDueLabel
+import com.orbit.app.feature.spacehome.RangeFilter
 import kotlin.math.absoluteValue
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.close
@@ -307,7 +308,7 @@ private fun LazyListScope.ledger(state: SpaceExpensesUiState, onOpenExpense: (St
     }
 }
 
-/** One sheet for the ledger's filters: whose entries, which kind, or one person's. */
+/** One sheet for the ledger's filters: whose entries, which kind, when, or one person's. */
 @Composable
 private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesViewModel) {
     OrbitSheet(
@@ -330,6 +331,7 @@ private fun FilterSheet(state: SpaceExpensesUiState, viewModel: SpaceExpensesVie
             ExpenseFilter.entries.map { OrbitFilterOption(stringResource(it.label), it == state.filter) },
             { viewModel.selectFilter(ExpenseFilter.entries[it]) },
         )
+        RangeFilter(state.range, viewModel::selectRange)
         OrbitSectionHeader(stringResource(Res.string.expenses_filter_member), Modifier.fillMaxWidth())
         OrbitGroup(state.filterMembers, key = { it.id }, Modifier.fillMaxWidth()) { person ->
             OrbitMemberRow(

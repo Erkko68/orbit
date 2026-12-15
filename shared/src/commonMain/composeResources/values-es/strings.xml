@@ -137,6 +137,11 @@
     </plurals>
     <string name="filter_all">Todos</string>
     <string name="filter_mine">Míos</string>
+    <string name="filter_when">Cuándo</string>
+    <string name="filter_any_time">Cuando sea</string>
+    <string name="filter_today">Hoy</string>
+    <string name="filter_this_week">Esta semana</string>
+    <string name="filter_this_month">Este mes</string>
     <string name="filter_everyone">Todos</string>
     <string name="filter_lists">Listas</string>
     <string name="filter_expenses">Gastos</string>

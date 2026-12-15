@@ -19,6 +19,7 @@ import com.orbit.app.domain.model.roleOf
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.DateRange
 import com.orbit.app.domain.usecase.ItemKindFilter
 import com.orbit.app.domain.usecase.MemberFilter
 import com.orbit.app.domain.usecase.nextTurn
@@ -88,7 +89,7 @@ class SpaceItemsViewModel(
         fun row(item: Item) = toSpaceItem(item, faces).allowing(item, user?.id, may)
             .copy(nextUp = item.nextUp(members, today)?.let { next -> faces.firstOrNull { it.id == next }?.name })
         val all = load.valueOrNull.orEmpty()
-        val visible = all.filter { form.filters.selection.matches(it, user?.id) }
+        val visible = all.filter { form.filters.selection.matches(it, user?.id, today) }
         val open = visible.filter { it.status is ItemStatus.Open }
         // Shown checked, even when a recurring item went on to its next date and is open again.
         val done = completions.distinctBy { it.itemId }.mapNotNull { completion ->
@@ -118,6 +119,8 @@ class SpaceItemsViewModel(
     fun selectMemberFilter(member: MemberFilter) = form.update { it.copy(filters = it.filters.selectMember(member)) }
 
     fun selectKind(kind: ItemKindFilter) = form.update { it.copy(filters = it.filters.selectKind(kind)) }
+
+    fun selectRange(range: DateRange) = form.update { it.copy(filters = it.filters.selectRange(range)) }
 
     fun openFilters() = form.update { it.copy(filters = it.filters.copy(open = true)) }
 

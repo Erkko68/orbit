@@ -137,6 +137,11 @@
     </plurals>
     <string name="filter_all">Tots</string>
     <string name="filter_mine">Meus</string>
+    <string name="filter_when">Quan</string>
+    <string name="filter_any_time">Quan sigui</string>
+    <string name="filter_today">Avui</string>
+    <string name="filter_this_week">Aquesta setmana</string>
+    <string name="filter_this_month">Aquest mes</string>
     <string name="filter_everyone">Tothom</string>
     <string name="filter_lists">Llistes</string>
     <string name="filter_expenses">Despeses</string>

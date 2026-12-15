@@ -6,15 +6,16 @@ The [architecture overview](overview.md) says where code lives; this page says w
 
 Tasks (`spacehome/items/`) is one destination with two views of the same open items: the list by day and the month ([ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)). `SpaceItemsViewModel` holds both, so one listener and one set of filters serve them. A row opens in place, one at a time, and completing from it offers an undo that reopens the item. A repeating item offers none: completing it already moved it to its next date.
 
-**Filters (#107).** A person filter and a kind filter, for both views. Filtering changes no stored data or permission.
+**Filters (#107, #392).** A person filter, a kind filter and a time range, for both views. Filtering changes no stored data or permission.
 
 | Filter | Choices | Matches |
 |---|---|---|
 | Person | All, Mine, or a member picked in a sheet | Mine and a member match explicit assignees. Anyone's and unassigned items appear under All. A rotation matches its current assignee, projections included; filters never predict turns |
 | Type | All kinds, Lists, Chores, Bills | Lists have a non-empty checklist, Chores a rotation, Bills a cost module. Kinds may overlap |
+| When | Any time, Today, This week, This month (`DateRange`) | Due by the end of the range, late items included; an item without a date only under Any time. Weeks start on Monday |
 
-- They filter the list, its counts, the month's markers and the picked day's open and completed rows. The filter button counts the active filters; its sheet holds both groups and stays open until Done.
-- Expenses filters the ledger only, never the balances or the payments, through the same kind of button and sheet: whose entries, which kind, or one member's.
+- They filter the list, its counts, the month's markers and the picked day's open and completed rows. The filter button counts the active filters; its sheet holds every group and stays open until Done.
+- Expenses filters the ledger only, never the balances or the payments, through the same kind of button and sheet: whose entries, which kind, when, or one member's.
 - Each keyed tab ViewModel keeps its choices and its view in its `UiState` when the user switches tabs. They are not stored. Names fall back to ids if the decorative member read fails.
 
 **Completed (`completed/`, `CompletedRoute`).** Everything done, by the day it was completed in the device's time zone, with who did it and when. While a recurring item is open, each completion is its own row, which cannot be reopened. Once the item is done, only the item shows, with its latest completion; the events remain in its History. Rows use the item's current title. Reopening a final item keeps its history. Undoing one roll-forward is done from the activity history (#84, [ADR 0021](../adr/0021-undo-from-the-history.md)): it puts the schedule and the turn back, and the completion record stays.
@@ -45,7 +46,7 @@ The shared add button opens `ExpenseRoute(spaceId)`; selecting an entry opens th
 
 **Balances.** `SpaceExpensesViewModel` derives balances and suggested payments with `calculateBalances(ledger, memberIds)` ([ADR 0003](../adr/0003-balances-on-device.md), #56). Current members stay visible at zero; former members with a balance use the names in `Space.formerMembers`. Text says whether each person pays, receives or is settled up, so colour never carries the meaning. Nothing is persisted. `OrbitAmountRow` and `OrbitTransferRow` take plain values and callbacks.
 
-**Ledger filters.** A person (all, the user, or a member picked in a sheet) and a type (`EXPENSES` or `REIMBURSEMENTS`).
+**Ledger filters.** A person (all, the user, or a member picked in a sheet), a type (`EXPENSES` or `REIMBURSEMENTS`) and a time range (`DateRange`: an entry dated in today's day, week or month).
 
 - A person matches the payer, saved debt participants and selected zero shares in `customAllocation`, so a reimbursement belongs to both payer and recipient. Former members stay available by their saved names.
 - `filterExpenses` keeps the ledger's order, which goes by the expense's `LocalDate`, not its creation time.

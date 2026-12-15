@@ -137,6 +137,11 @@
     </plurals>
     <string name="filter_all">All</string>
     <string name="filter_mine">Mine</string>
+    <string name="filter_when">When</string>
+    <string name="filter_any_time">Any time</string>
+    <string name="filter_today">Today</string>
+    <string name="filter_this_week">This week</string>
+    <string name="filter_this_month">This month</string>
     <string name="filter_everyone">Everyone</string>
     <string name="filter_lists">Lists</string>
     <string name="filter_expenses">Expenses</string>
