@@ -17,12 +17,13 @@ import project_sync as ps
 # The Sprint 0 cost plan (section 7.2 of the Sprint 0 document).
 RATE = 15.69  # € per hour: employer cost of a junior developer in Spain
 DEPRECIATION = 85.42 + 52.78  # € per month: development computers + test devices
-BAC = 9164.28  # the plan's total as stated; its own rounding puts the rows 0.02 above it
-PLAN = {"Sprint 1": (160, 1), "Sprint 2": (160, 1), "Sprint 3": (160, 1), "Sprint 4 (final)": (60, 0.5)}  # hours, months
+# Sprint 4 (final) is left out: it only prepares the final presentation (burn_charts.PRESENTATION).
+PLAN = {"Sprint 1": (160, 1), "Sprint 2": (160, 1), "Sprint 3": (160, 1)}  # hours, months
 # Sprint 0 does not say when the cash goes out, so each item is planned in the sprint that needs it.
 PLANNED_CASH = {"Sprint 1": [("Apple Developer Program", 99), ("Google Play Console", 22)],
                 "Sprint 2": [("Cloud AI API", 65), ("Firebase reserve", 10)],
                 "Sprint 3": [("Domain", 12)]}
+BAC = sum(h * RATE + m * DEPRECIATION for h, m in PLAN.values()) + sum(e for c in PLANNED_CASH.values() for _, e in c)
 # Cash really spent, as (day, item, €). Add a row when the team pays for something.
 SPENT = []
 STATES = ["done", "late", "progress", "overdue", "planned"]  # roadmap bar states, stored as their index
@@ -203,9 +204,9 @@ def curve(issues, sprints, start, end, today):
     return out
 
 
-def burn(issues, today, due):
-    """Burn data to today, with the days left to the due date empty so the ideal line reaches zero."""
-    days, scope, done, ideal = bc.series(issues, min(today, due) if due else today, due)
+def burn(issues, today, due, start=None):
+    """Burn data from `start` to today, with the days left to the due date empty so the ideal line reaches zero."""
+    days, scope, done, ideal = bc.series(issues, min(today, due) if due else today, due, start)
     if due and days[-1] < due:
         rest = [days[-1] + timedelta(n) for n in range(1, (due - days[-1]).days + 1)]
         span = max((due - days[0]).days, 1)
@@ -217,7 +218,8 @@ def burn(issues, today, due):
 def build(items, sprints, today):
     values_by = {i["content"]["number"]: {k: ps.value(i, k) for k in ("estimate", "actual", "size")} for i in items}
     generated = datetime.now(timezone.utc)
-    items = [i for i in items if i["content"]["title"] != bc.TITLE]
+    items = [i for i in items if i["content"]["title"] != bc.TITLE
+             and (i["content"]["milestone"] or {}).get("title") != bc.PRESENTATION]
     issues = [{**bc.issue(i["content"], values_by, generated), "url": i["content"]["url"]} for i in items]
     sprints = {t: w for t, w in sprints.items() if t in PLAN}
     start = min(day(w[0]) for w in sprints.values())
@@ -232,7 +234,7 @@ def build(items, sprints, today):
                            "budget": budget(title), "passed": v["passed"], "earned_h": v["earned_h"], "scope_h": v["scope_h"],
                            **indicators(v["PV"], v["EV"], v["AC"], budget(title)),
                            "h": indicators(v["PV_h"], v["EV_h"], v["AC_h"], PLAN[title][0]),
-                           "cost": breakdown(title, v), "burn": burn(own, today, day(due)) if own else None})
+                           "cost": breakdown(title, v), "burn": burn(own, today, day(due), day(first)) if own else None})
     return {"generated": generated.isoformat(timespec="minutes"), "today": today.isoformat(), "rate": RATE,
             "total": now["total"], "total_h": now["total_h"], "sprints": sprint_out,
             "history": {(start + timedelta(n)).isoformat(): overview(issues, sprints, start + timedelta(n), today)
