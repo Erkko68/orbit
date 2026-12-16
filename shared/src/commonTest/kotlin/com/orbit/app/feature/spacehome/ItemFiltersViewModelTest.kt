@@ -155,11 +155,11 @@ class ItemFiltersViewModelTest {
         for ((kind, names) in expected) {
             vm.selectKind(kind)
             assertEquals(names, titles())
-            assertEquals(setOf(today), vm.uiState.value.calendar.marked)
+            assertEquals(setOf(today), vm.uiState.value.calendar.days.keys)
         }
         vm.selectMemberFilter(MemberFilter.Member("bea"))
         assertTrue(titles().isEmpty())
-        assertTrue(vm.uiState.value.calendar.marked.isEmpty())
+        assertTrue(vm.uiState.value.calendar.days.keys.isEmpty())
         assertEquals(today, vm.uiState.value.calendar.selected)
         vm.selectKind(ItemKindFilter.CHORES)
         assertEquals(setOf("Bea chore"), titles())
@@ -209,7 +209,7 @@ class ItemFiltersViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.selectKind(ItemKindFilter.CHORES)
         vm.selectMemberFilter(MemberFilter.Mine)
-        assertTrue(vm.uiState.value.calendar.marked.isEmpty())
+        assertTrue(vm.uiState.value.calendar.days.keys.isEmpty())
         vm.selectDay(yesterday)
         assertTrue(vm.uiState.value.calendar.items.isEmpty())
         vm.selectMemberFilter(MemberFilter.Member("bea"))

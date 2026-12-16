@@ -81,8 +81,30 @@ class CalendarMonthTest {
         val state = viewModel.uiState.first { !it.loading }
         assertEquals(firstOfMonth, state.calendar.month)
         assertEquals(today, state.calendar.selected)
-        assertEquals(setOf(today, firstOfMonth, firstOfMonth.plus(1, DateTimeUnit.DAY)), state.calendar.marked)
+        assertEquals(setOf(today, firstOfMonth, firstOfMonth.plus(1, DateTimeUnit.DAY)), state.calendar.days.keys)
         assertTrue("Bins" in state.calendar.items.map { it.item.title })
+    }
+
+    @Test
+    fun summarizesCompletedAndLateItemsWithoutLoadingMonthlyHistory() = runTest {
+        val id = space()
+        val yesterday = today.minus(1, DateTimeUnit.DAY)
+        dated(id, "Overdue", yesterday)
+        val finished = dated(id, "Finished", today)
+        items.complete(id, finished, next = null)
+        val viewModel = SpaceItemsViewModel(id, items, spaces, auth)
+        watch(viewModel)
+
+        val state = viewModel.uiState.first { !it.loading }
+        assertEquals(CalendarDaySummary(done = 1), state.calendar.days[today])
+        assertTrue(state.calendar.items.single().item.done)
+
+        if (yesterday.month != today.month) viewModel.previousMonth()
+        assertEquals(CalendarDaySummary(open = 1, late = 1), viewModel.uiState.value.calendar.days[yesterday])
+
+        viewModel.goToToday()
+        dated(id, "Still open", today)
+        assertEquals(CalendarDaySummary(open = 1, done = 1), viewModel.uiState.value.calendar.days[today])
     }
 
     @Test
@@ -95,7 +117,7 @@ class CalendarMonthTest {
 
         // The month is loaded one at a time: the day is marked once its month shows.
         while (viewModel.uiState.value.calendar.month != LocalDate(later.year, later.month, 1)) viewModel.nextMonth()
-        assertTrue(later in viewModel.uiState.value.calendar.marked)
+        assertTrue(later in viewModel.uiState.value.calendar.days.keys)
 
         assertNull(viewModel.uiState.value.pickedDay)
 
@@ -117,7 +139,7 @@ class CalendarMonthTest {
             .takeWhile { it.month == first.month }
             .toList()
         val state = viewModel.uiState.first { !it.loading }
-        assertEquals(expected.toSet(), state.calendar.marked)
+        assertEquals(expected.toSet(), state.calendar.days.keys)
 
         viewModel.selectDay(expected.last())
         assertEquals(listOf("Bins"), viewModel.uiState.value.calendar.items.map { it.item.title })

@@ -163,7 +163,11 @@
     <string name="space_add_on_day">Afegeix el %1$s</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes següent</string>
-    <string name="calendar_marked">Té elements</string>
+    <plurals name="calendar_day_items">
+        <item quantity="one">%1$d tasca</item>
+        <item quantity="other">%1$d tasques</item>
+    </plurals>
+    <string name="calendar_day_done">totes completades</string>
     <string name="calendar_day_empty_title">Res aquest dia</string>
     <string name="calendar_day_empty_body">Aquí apareixen les tasques i els esdeveniments programats per a aquest dia.</string>
     <string name="tasks_show_calendar">Mostra el calendari</string>
