@@ -37,8 +37,10 @@ class OrbitMonthTest : ComposeTest() {
                     month = LocalDate(2026, 11, 1),
                     today = LocalDate(2026, 11, 10),
                     selected = selected,
-                    marked = setOf(LocalDate(2026, 11, 20)),
-                    markedLabel = "Has items",
+                    days = mapOf(
+                        LocalDate(2026, 11, 20) to OrbitMonthDay(5, OrbitMonthStatus.Late, "5 tasks, 1 late"),
+                        LocalDate(2026, 11, 9) to OrbitMonthDay(2, OrbitMonthStatus.Done, "2 tasks, all done"),
+                    ),
                     onSelect = { selected = it },
                     previousLabel = "Previous month",
                     onPrevious = { moves-- },
@@ -52,7 +54,10 @@ class OrbitMonthTest : ComposeTest() {
         onNodeWithText("30").assertIsDisplayed()
         onNodeWithText("31").assertDoesNotExist()
         onNodeWithText("10").assertIsSelected()
-        onNode(hasText("20") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Has items"))
+        onNode(hasText("20") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "5 tasks, 1 late"))
+            .assertIsDisplayed()
+
+        onNode(hasText("9") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 tasks, all done"))
             .assertIsDisplayed()
 
         onNodeWithText("20").performClick()
@@ -74,8 +79,7 @@ class OrbitMonthTest : ComposeTest() {
                     month = LocalDate(2026, 11, 1),
                     today = null,
                     selected = null,
-                    marked = emptySet(),
-                    markedLabel = "Has items",
+                    days = emptyMap(),
                     onSelect = {},
                     previousLabel = "Previous month",
                     onPrevious = { moves-- },
@@ -102,8 +106,7 @@ class OrbitMonthTest : ComposeTest() {
                     month = LocalDate(2026, 11, 1),
                     today = null,
                     selected = null,
-                    marked = emptySet(),
-                    markedLabel = "Has items",
+                    days = emptyMap(),
                     onSelect = {},
                     previousLabel = "Previous month",
                     onPrevious = { moves-- },

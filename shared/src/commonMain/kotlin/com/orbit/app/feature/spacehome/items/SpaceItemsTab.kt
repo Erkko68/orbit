@@ -27,6 +27,8 @@ import com.orbit.app.core.designsystem.component.OrbitFilterButton
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitLoadingState
 import com.orbit.app.core.designsystem.component.OrbitMonth
+import com.orbit.app.core.designsystem.component.OrbitMonthDay
+import com.orbit.app.core.designsystem.component.OrbitMonthStatus
 import com.orbit.app.core.designsystem.component.OrbitScreen
 import com.orbit.app.core.designsystem.component.orbitGroup
 import com.orbit.app.core.designsystem.component.orbitItem
@@ -40,7 +42,8 @@ import kotlinx.datetime.LocalDate
 import orbit.shared.generated.resources.Res
 import orbit.shared.generated.resources.calendar_day_empty_body
 import orbit.shared.generated.resources.calendar_day_empty_title
-import orbit.shared.generated.resources.calendar_marked
+import orbit.shared.generated.resources.calendar_day_items
+import orbit.shared.generated.resources.calendar_day_done
 import orbit.shared.generated.resources.calendar_next_month
 import orbit.shared.generated.resources.calendar_previous_month
 import orbit.shared.generated.resources.completed_title
@@ -197,8 +200,21 @@ private fun LazyListScope.calendar(state: SpaceItemsUiState, viewModel: SpaceIte
             month = calendar.month,
             today = state.today,
             selected = calendar.selected,
-            marked = calendar.marked,
-            markedLabel = stringResource(Res.string.calendar_marked),
+            days = calendar.days.mapValues { (_, summary) ->
+                val status = when {
+                    summary.late > 0 -> OrbitMonthStatus.Late
+                    summary.open > 0 -> OrbitMonthStatus.Open
+                    else -> OrbitMonthStatus.Done
+                }
+                val descriptions = listOfNotNull(
+                    pluralStringResource(Res.plurals.calendar_day_items, summary.total, summary.total),
+                    if (status == OrbitMonthStatus.Done) stringResource(Res.string.calendar_day_done) else null,
+                    if (summary.late > 0) {
+                        pluralStringResource(Res.plurals.items_late, summary.late, summary.late)
+                    } else null,
+                )
+                OrbitMonthDay(summary.total, status, descriptions.joinToString())
+            },
             onSelect = viewModel::selectDay,
             previousLabel = stringResource(Res.string.calendar_previous_month),
             onPrevious = viewModel::previousMonth,

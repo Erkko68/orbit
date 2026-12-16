@@ -163,7 +163,11 @@
     <string name="space_add_on_day">Añadir el %1$s</string>
     <string name="calendar_previous_month">Mes anterior</string>
     <string name="calendar_next_month">Mes siguiente</string>
-    <string name="calendar_marked">Tiene elementos</string>
+    <plurals name="calendar_day_items">
+        <item quantity="one">%1$d tarea</item>
+        <item quantity="other">%1$d tareas</item>
+    </plurals>
+    <string name="calendar_day_done">todas completadas</string>
     <string name="calendar_day_empty_title">Nada este día</string>
     <string name="calendar_day_empty_body">Aquí aparecen las tareas y los eventos programados para este día.</string>
     <string name="tasks_show_calendar">Ver el calendario</string>

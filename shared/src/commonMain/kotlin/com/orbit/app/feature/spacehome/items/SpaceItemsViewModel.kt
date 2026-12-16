@@ -109,7 +109,7 @@ class SpaceItemsViewModel(
             rotationTurn = open.any { item ->
                 item.modules.assignment is Assignment.Rotation && user != null && item.modules.isAssignedTo(user.id)
             },
-            calendar = form.calendar.filled(open, done, ::row),
+            calendar = form.calendar.filled(open, done, visible, today, ::row),
             today = today,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceItemsUiState(loading = true))

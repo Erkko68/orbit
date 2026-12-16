@@ -37,6 +37,7 @@ class ComponentContrastTest {
         "error on a panel" to (error to surfaceBright),
         "error on a field" to (error to surfaceContainer),
         "turn card and floating field" to (inverseOnSurface to inverseSurface),
+        "the calendar's completed indicators on a panel" to (onSurfaceVariant to surfaceBright),
         "on the assistant's soft blue" to (onSecondaryContainer to secondaryContainer),
         "the assistant's blue as text on a panel" to (secondary to surfaceBright),
     )
@@ -49,7 +50,8 @@ class ComponentContrastTest {
         "a tile and a header on vivid" to (Ink to brand.vivid),
         "the peek of a header on vivid" to (InkSoft to brand.vivid),
         "the turn card's partner" to (Ink to brand.partner),
-        "the selected tab" to (scheme.onSurface to brand.selected),
+        "the selected tab and calendar date" to (scheme.onSurface to brand.selected),
+        "a selected past calendar date" to (scheme.onSurfaceVariant to brand.selected),
         "a row that is done" to (scheme.onSurface to brand.done),
         "the quiet title of a row that is done" to (scheme.onSurfaceVariant to brand.done),
         "a balance to get back" to (Ink to credit),
@@ -94,6 +96,24 @@ class ComponentContrastTest {
         assertAA(scheme.textOnFill(), HIGH_CONTRAST_TEXT)
         assertAA(colors.textOnAccents(scheme), HIGH_CONTRAST_TEXT)
         assertAA(colors.textOnStates(scheme), HIGH_CONTRAST_TEXT)
+    }
+
+    @Test
+    fun calendarLateBarsStandApartFromThePanelAndSelection() {
+        val themes = listOf(
+            LightColors to LightOrbitColors, DarkColors to DarkOrbitColors,
+            LightHighContrastColors to LightHighContrastOrbitColors,
+            DarkHighContrastColors to DarkHighContrastOrbitColors,
+        )
+        for ((scheme, colors) in themes) {
+            assertStandsApart(
+                mapOf(
+                    "late bar on the calendar panel" to (scheme.tertiary to scheme.surfaceBright),
+                    "late bar on the selected date" to (scheme.tertiary to colors.brand.selected),
+                ),
+                step = 3f,
+            )
+        }
     }
 
     @Test

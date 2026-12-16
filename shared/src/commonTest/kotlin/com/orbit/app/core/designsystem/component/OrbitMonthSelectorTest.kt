@@ -8,7 +8,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
-import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -36,20 +35,18 @@ class OrbitMonthSelectorTest : ComposeTest() {
     }
 
     @Test
-    fun todaysNumberLeadsBackToTodayOnlyWhenAsked() = runComposeUiTest {
+    fun theLabeledTodayButtonLeadsBackToTodayOnlyWhenAsked() = runComposeUiTest {
         var today = 0
-        var day by mutableStateOf<Int?>(null)
+        var label by mutableStateOf<String?>(null)
         setContent {
             OrbitTheme {
-                OrbitMonthSelector("December 2026", "Previous", {}, "Next", {}, today = day, todayLabel = "Today", onToday = { today++ })
+                OrbitMonthSelector("December 2026", "Previous", {}, "Next", {}, todayLabel = label, onToday = { today++ })
             }
         }
-        onNodeWithContentDescription("Today").assertDoesNotExist()
+        onNodeWithText("Today").assertDoesNotExist()
 
-        day = 9
-        // Read as "Today", not as a bare number, and at least as big as a finger.
-        onNodeWithContentDescription("Today").assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp).performClick()
-        onNodeWithText("9").assertDoesNotExist()
+        label = "Today"
+        onNodeWithText("Today").assertIsDisplayed().assertTouchHeightIsEqualTo(56.dp).performClick()
 
         assertEquals(1, today)
     }

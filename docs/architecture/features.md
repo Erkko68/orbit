@@ -14,6 +14,12 @@ change its content. Reminders and push preferences keep their existing behavior.
 
 Tasks (`spacehome/items/`) is one destination with two views of the same open items: the list by day and the month ([ADR 0027](../adr/0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md)). `SpaceItemsViewModel` holds both, so one listener and one set of filters serve them. A row opens in place, one at a time, and completing from it offers an undo that reopens the item. A repeating item offers none: completing it already moved it to its next date.
 
+**Month indicators (#394).** One to three bars below each date summarize the visible items. Filled bars show open work,
+outlined bars show a day with only known completions, and thicker coral bars flag overdue work. The accessible label
+gives the exact item and overdue counts. The month projects open recurrences and uses completion dates from items that
+are currently done. Historical completions of recurring items that advanced remain available on the selected past day.
+The indicators add no Firestore reads.
+
 **Filters (#107, #392).** A person filter, a kind filter and a time range, for both views. Filtering changes no stored data or permission.
 
 | Filter | Choices | Matches |

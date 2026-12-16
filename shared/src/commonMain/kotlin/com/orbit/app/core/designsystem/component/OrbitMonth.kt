@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +29,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.orbit.app.core.designsystem.theme.Ink
 import com.orbit.app.core.designsystem.theme.OrbitSpacing
 import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.core.firstDayOfWeek
@@ -40,24 +41,37 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 
 private const val DAYS_IN_WEEK = 7
-private val TodayRing = 2.dp
+private val SelectedBorder = 2.dp
+private val TodayBorder = 1.dp
+private val GridBorder = 1.dp
 private val DayGap = 2.dp
 private val SwipeDistance = 48.dp
+private val IndicatorWidth = 12.dp
+private val DayCellHeight = 44.dp
+private val IndicatorHeight = 16.dp
+private val LateBarHeight = 4.dp
+private val BarHeight = 3.dp
+private val BarGap = 1.dp
+private val IndicatorStroke = 1.dp
+
+/** The indicators and localized accessibility summary of a day. */
+data class OrbitMonthDay(val count: Int, val status: OrbitMonthStatus, val description: String)
+
+enum class OrbitMonthStatus { Open, Late, Done }
 
 /**
  * A month on a panel, laid out like the date picker: its name with the buttons to the month before and after, then its
- * weeks, starting on the day the phone's region starts them. [marked] days are filled, the [selected] one is ink,
- * today has a ring and the days before it are greyed out, as done. [month] is any day of the month to show. [markedLabel] tells a screen reader that a day is marked.
- * Swiping the panel left or right does what [onNext] and [onPrevious] do. With a [todayLabel] the head shows today's
- * number as the way back to it, in the accent when [todayHighlighted] (what is shown is not today).
+ * weeks, starting on the day the phone's region starts them. [days] have indicators below their dates.
+ * A border distinguishes today and the [selected] date. Past dates are muted.
+ * Swiping the panel left or right does what [onNext] and [onPrevious] do. With a [todayLabel] the head shows a
+ * button that returns to today, in the accent when [todayHighlighted].
  */
 @Composable
 fun OrbitMonth(
     month: LocalDate,
     today: LocalDate?,
     selected: LocalDate?,
-    marked: Set<LocalDate>,
-    markedLabel: String,
+    days: Map<LocalDate, OrbitMonthDay>,
     onSelect: (LocalDate) -> Unit,
     previousLabel: String,
     onPrevious: () -> Unit,
@@ -100,8 +114,7 @@ fun OrbitMonth(
     ) {
         OrbitMonthSelector(
             formatMonth(first, language), previousLabel, onPrevious, nextLabel, onNext,
-            today = today?.day?.takeIf { todayLabel != null },
-            todayLabel = todayLabel.orEmpty(),
+            todayLabel = todayLabel.takeIf { today != null },
             todayHighlighted = todayHighlighted,
             onToday = onToday,
         )
@@ -121,10 +134,10 @@ fun OrbitMonth(
                 Row {
                     for (index in 0 until DAYS_IN_WEEK) {
                         val day = week.getOrNull(index)
-                        Box(Modifier.weight(1f).aspectRatio(1f).padding(DayGap), Alignment.Center) {
+                        Box(Modifier.weight(1f).padding(horizontal = DayGap), Alignment.Center) {
                             if (day != null) {
                                 val past = today != null && day < today
-                                Day(day, day == today, past, day == selected, day in marked, markedLabel) { onSelect(day) }
+                                Day(day, day == today, past, day == selected, days[day]) { onSelect(day) }
                             }
                         }
                     }
@@ -140,29 +153,54 @@ private fun Day(
     today: Boolean,
     past: Boolean,
     selected: Boolean,
-    marked: Boolean,
-    markedLabel: String,
+    summary: OrbitMonthDay?,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val (fill, ink) = when {
-        selected -> scheme.primary to scheme.onPrimary
-        past && marked -> OrbitTheme.accent.done to scheme.onSurfaceVariant
-        past -> Color.Transparent to scheme.onSurfaceVariant
-        marked -> OrbitTheme.accent.vivid to Ink
-        else -> Color.Transparent to scheme.onSurface
+    val shape = MaterialTheme.shapes.medium
+    val fill = if (selected) OrbitTheme.accent.selected else Color.Transparent
+    val ink = if (past) scheme.onSurfaceVariant else scheme.onSurface
+    val borderColor = when {
+        today -> scheme.secondary
+        selected -> scheme.primary
+        else -> scheme.onSurfaceVariant.copy(alpha = 0.18f)
     }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(CircleShape)
+    val borderWidth = when {
+        selected -> SelectedBorder
+        today -> TodayBorder
+        else -> GridBorder
+    }
+    Column(
+        Modifier.fillMaxWidth()
+            .heightIn(min = DayCellHeight)
+            .clip(shape)
             .background(fill)
-            .then(if (today && !selected) Modifier.border(TodayRing, scheme.onSurface, CircleShape) else Modifier)
+            .border(borderWidth, borderColor, shape)
             .selectable(selected = selected, onClick = onClick)
-            .semantics { if (marked) stateDescription = markedLabel },
-        Alignment.Center,
+            .semantics { if (summary != null) stateDescription = summary.description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(day.day.toString(), style = MaterialTheme.typography.titleSmall, color = ink)
+        Box(Modifier.height(IndicatorHeight), contentAlignment = Alignment.TopCenter) {
+            if (summary != null) DayIndicators(summary)
+        }
+    }
+}
+
+@Composable
+private fun DayIndicators(summary: OrbitMonthDay) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(BarGap)) {
+        repeat(summary.count.coerceIn(0, 3)) {
+            val bar = Modifier.width(IndicatorWidth)
+            Box(
+                when (summary.status) {
+                    OrbitMonthStatus.Open -> bar.height(BarHeight).background(scheme.secondary, CircleShape)
+                    OrbitMonthStatus.Late -> bar.height(LateBarHeight).background(scheme.tertiary, CircleShape)
+                    OrbitMonthStatus.Done -> bar.height(BarHeight).border(IndicatorStroke, scheme.onSurfaceVariant, CircleShape)
+                },
+            )
+        }
     }
 }
