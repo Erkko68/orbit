@@ -157,6 +157,8 @@ tr.total td { font-weight: 600; border-bottom: 0; }
 .road-controls button[aria-pressed="true"] { font-weight: 600; border-color: var(--ink); }
 /* The plan an issue was held to, drawn behind its real bar: on time, the bar sits inside it. */
 .g-plan { position: absolute; top: 3px; height: 20px; box-sizing: border-box; border: 1.5px dashed var(--ink-2); border-radius: 6px; pointer-events: none; }
+/* Days an issue ended after (+) or before (−) the plan it entered its sprint with, just after its bar. */
+.g-dev { position: absolute; top: 6px; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 .g-head { position: sticky; top: 0; z-index: 4; background: var(--surface); border-bottom: 1px solid var(--grid); }
 .g-head .g-track { height: 30px; }
 .g-tick { position: absolute; top: 8px; font-size: 11px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
@@ -688,8 +690,8 @@ function renderMetrics() {
 
   $("m-forecast").innerHTML = [
     { abbr: "BAC", name: "Budget at completion", value: fmt(t.BAC),
-      meaning: s ? `The sprint's budget, ${fmtDay(s.start)} – ${fmtDay(s.due)}.` : "The whole Sprint 0 plan.",
-      formula: H ? (s ? "the sprint's planned hours" : "Σ sprints' planned hours") : (s ? "labour + equipment + planned cash" : "the Sprint 0 total") },
+      meaning: s ? `The sprint's budget, ${fmtDay(s.start)} – ${fmtDay(s.due)}.` : "The Sprint 0 plan for Sprints 1 to 3.",
+      formula: H ? (s ? "the sprint's planned hours" : "Σ sprints' planned hours") : (s ? "labour + equipment + planned cash" : "the Sprint 0 total for Sprints 1 to 3") },
     { abbr: "EAC", name: "Estimate at completion", value: fmt(t.EAC),
       meaning: t.EAC == null ? "Needs earned value first." : `At this efficiency ${scopeName} ends at ${fmt(t.EAC)}; ${fmt(t.EAC_atypical)} if the overrun was one-off.`,
       formula: `BAC ÷ CPI = ${b(t.BAC)} ÷ <b>${ratio(t.CPI)}</b>` },
@@ -813,7 +815,7 @@ function renderCost() {
     : `All sprints, as of ${fmtDay(data.today)}. Planned is the full plan; actual is to date.`;
   const spent = scoped().reduce((a, i) => a + i.spent, 0);
   $("cost-tiles").innerHTML = [
-    ["Planned cost", eur(sum("planned")), s ? "The full sprint" : "The full Sprint 0 plan"],
+    ["Planned cost", eur(sum("planned")), s ? "The full sprint" : "The full Sprint 0 plan for Sprints 1 to 3"],
     ["Actual cost to date", eur(sum("actual")), `${hours(spent)} of team effort`],
     ["Unplanned effort", eur(rows["Team effort, unplanned issues"]?.actual || 0), "Issues added without an Estimate"],
     ["Cash spent", eur(list.filter((r) => !/Team effort|depreciation/.test(r.item)).reduce((a, r) => a + r.actual, 0)), "Accounts, services and tools"],
@@ -874,14 +876,20 @@ function renderRoadmap() {
   const bars = r.days[when].filter((b) => byNumber[b[0]] && (!s || byNumber[b[0]].sprint === s.title));
   const offset = (day) => (parse(day) - parse(start)) / 864e5;
   // The plan an issue was held to, once it had entered its sprint by the chosen day.
-  const planOf = (n) => { const p = showPlan && r.plan?.[n]; return p && p[2] <= offset(when) ? p : null; };
+  const heldTo = (n) => { const p = r.plan?.[n]; return p && p[2] <= offset(when) ? p : null; };
+  const planOf = (n) => showPlan ? heldTo(n) : null;
+  // Days the bar ends after (+) or before (−) that plan, for work that has started; the planned ones are the plan.
+  const devOf = (b) => b[3] <= 3 && heldTo(b[0]) ? b[2] - heldTo(b[0])[1] : null;
+  const devText = (d) => d === 0 ? "on plan" : `${d > 0 ? "+" : "−"}${Math.abs(d)} d`;
   const counts = {};
   bars.forEach((b) => { counts[r.states[b[3]]] = (counts[r.states[b[3]]] || 0) + 1; });
   legend($("road-legend"), [...Object.entries(STATE).map(([k, [label, color]]) => [`${label} (${counts[k] || 0})`, css(color), "box"]),
     ...(showPlan ? [["Plan when it entered its sprint", css("--ink-2"), "ref"]] : [])]);
-  const after = bars.filter((b) => b[3] <= 1 && planOf(b[0]) && b[2] > planOf(b[0])[1]).length;
+  const ended = bars.filter((b) => b[3] <= 1 && devOf(b) != null), late = ended.filter((b) => devOf(b) > 0);
+  const mean = ended.length ? ended.reduce((a, b) => a + devOf(b), 0) / ended.length : 0;
   $("road-summary").textContent = `${fmtDay(when, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}: ${bars.length} issues on the board.` +
-    (showPlan ? ` ${after} of the done ones ended after their plan.` : "");
+    (ended.length ? ` ${late.length} of ${ended.length} done ended after their plan; on average ${mean > 0 ? "+" : mean < 0 ? "−" : ""}${Math.abs(mean).toFixed(1)} days.` +
+      " The number after each bar is its deviation from the plan it entered its sprint with." : "");
 
   const plans = bars.map((b) => planOf(b[0])).filter(Boolean);
   const last = Math.max(...(s ? [offset(s.due)] : data.sprints.map((x) => offset(x.due))), ...bars.map((b) => b[2]), ...plans.map((p) => p[1])) + 2;
@@ -909,10 +917,12 @@ function renderRoadmap() {
     const done = rows.filter(([b]) => b[3] <= 1).length;
     return `<details class="g-group" ${title === current || title === scope ? "open" : ""}><summary>${esc(title)}<span class="note">${done} of ${rows.length} done</span></summary>` +
       rows.map(([b, i]) => {
-        const state = r.states[b[3]], [label, color] = STATE[state], p = planOf(i.number);
+        const state = r.states[b[3]], [label, color] = STATE[state], p = planOf(i.number), dev = devOf(b);
         return `<div class="g-row"><div class="g-label"><a href="${esc(i.url)}">#${i.number}</a> ${esc(i.title)}</div><div class="g-track" style="width:${width}px">` +
           (p ? `<div class="g-plan" style="left:${left(p[0]) - 2}px;width:${(p[1] - p[0] + 1) * px + 2}px"></div>` : "") +
-          `<div class="g-bar" style="--c:var(${color});left:${left(b[1])}px;width:${(b[2] - b[1] + 1) * px - 2}px" data-n="${i.number}" data-s="${state}" data-a="${b[1]}" data-b="${b[2]}"></div></div></div>`;
+          `<div class="g-bar" style="--c:var(${color});left:${left(b[1])}px;width:${(b[2] - b[1] + 1) * px - 2}px" data-n="${i.number}" data-s="${state}" data-a="${b[1]}" data-b="${b[2]}" data-d="${dev ?? ""}"></div>` +
+          (dev == null ? "" : `<span class="g-dev" style="left:${left(b[2] + 1) + 4}px;color:var(${dev > 0 ? "--critical-text" : dev < 0 ? "--good-text" : "--muted"})">${devText(dev)}</span>`) +
+          `</div></div>`;
       }).join("") + `</details>`;
   }).join("");
   $("gantt").innerHTML = `<div class="gantt-inner" style="width:${260 + width}px"><div class="g-row g-head"><div class="g-label"></div><div class="g-track" style="width:${width}px">${ticks.join("")}</div></div>${html}${lines}</div>`;
@@ -921,7 +931,8 @@ function renderRoadmap() {
       const i = byNumber[bar.dataset.n], [label, color] = STATE[bar.dataset.s];
       showTip(`<b>#${i.number} ${esc(i.title)}</b>` + tipRow(label, "", css(color)) +
         tipRow("From", fmtDay(addDays(start, +bar.dataset.a))) + tipRow("To", fmtDay(addDays(start, +bar.dataset.b))) +
-        (planOf(i.number) ? tipRow("Planned", `${fmtDay(addDays(start, planOf(i.number)[0]))} – ${fmtDay(addDays(start, planOf(i.number)[1]))}`) : "") +
+        (heldTo(i.number) ? tipRow("Planned", `${fmtDay(addDays(start, heldTo(i.number)[0]))} – ${fmtDay(addDays(start, heldTo(i.number)[1]))}`) : "") +
+        (bar.dataset.d ? tipRow("Deviation", devText(+bar.dataset.d)) : "") +
         tipRow("Assignee", esc(i.who || "–")) + tipRow("Estimate", hours(i.estimate)), e.clientX, e.clientY);
     });
     bar.addEventListener("pointerleave", hideTip);
