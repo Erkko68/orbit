@@ -490,7 +490,7 @@
     <string name="assignment_rotation">A turno</string>
     <string name="assignment_rotation_hint">Tocca un membro per dargli il turno.</string>
     <string name="assignment_rotation_fair">Rotazione equa</string>
-    <string name="assignment_rotation_fair_hint">Il prossimo turno va al membro disponibile che ha registrato meno impegno negli ultimi 30 giorni. In caso di parità, si segue l’ordine di rotazione.</string>
+    <string name="assignment_rotation_fair_hint">Il prossimo turno va al membro disponibile con meno impegno, svolto negli ultimi 30 giorni o in attesa. In caso di parità, si segue l’ordine di rotazione. Richiede l’impegno dell’elemento.</string>
     <string name="assignment_rotation_add">Aggiungi all'ordine</string>
     <string name="assignment_move_up">Sposta %1$s prima</string>
     <string name="assignment_move_down">Sposta %1$s dopo</string>
@@ -666,15 +666,14 @@
     <string name="plan_change_changed">Modificata</string>
     <string name="effort_title">Impegno</string>
     <string name="effort_add">Aggiungi impegno</string>
-    <string name="effort_points">Punti: %1$d</string>
     <string name="effort_remove">Rimuovi impegno</string>
     <string name="effort_save">Salva</string>
-    <string name="effort_body">Riaprire e completare di nuovo non assegna altri punti. Le modifiche non cambiano i contributi già registrati.</string>
+    <string name="effort_body">Quanto tempo richiede a chi lo fa. Riaprire e completare di nuovo non lo conta due volte. Le modifiche non cambiano i contributi già registrati.</string>
     <string name="fairness_period">Impegno · ultimi 30 giorni</string>
-    <string name="fairness_empty">Nessun punto di impegno registrato negli ultimi 30 giorni.</string>
+    <string name="fairness_empty">Nessun impegno registrato negli ultimi 30 giorni.</string>
     <string name="fairness_failed">Impossibile caricare l’impegno</string>
     <string name="fairness_share">%1$d% · quota uguale %2$d%</string>
-    <string name="fairness_points">%1$d punti su %2$d · percentuali arrotondate</string>
+    <string name="fairness_time">%1$s su %2$s · percentuali arrotondate</string>
 
     <string name="space_currency">Valuta</string>
     <string name="space_currency_value">Valuta: %1$s</string>

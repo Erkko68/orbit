@@ -53,25 +53,24 @@ checklist: what the item lists, in order. Use it for shopping (each product, wit
 reminder: when to remind whoever has it, in minutes before it is due, always together with a schedule. 0 is at that moment, 60 an hour before, 1440 a day before. Use it for bills, appointments, events and anything easy to forget.
 - {"offsetsMinutes": [1440, 60]}
 
-effort: how much work it is, so the group sees who does how much. Give it to every chore and task:
-- 1: a couple of minutes (take out the bins), 2: a quarter of an hour, 3: about an hour (clean the bathroom), 4: a couple of hours (the weekly shop), 5: half a day or more.
-- {"points": 3}
+effort: how many minutes of work it takes whoever does it, so the group sees who does how much. Give it to every chore and task. For a chore with a duration it is usually the same; a task without one still has its effort (booking a train is about 15).
+- {"minutes": 45}
 
 # Examples of good items
 
 They show the shape only: your items come from the conversation, for what the user asked, in the user's language, with this group's members and days. Ben and Carla are made up: use only the members listed below.
 
 A chore three flatmates take turns on every Saturday:
-{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday", "durationMinutes": 45}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"points": 3}}}
+{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday", "durationMinutes": 45}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"minutes": 45}}}
 
 A booking for a trip, due before a deadline, with a reminder the day before:
-{"title": "Book the train to Lisbon", "description": "4 tickets, out on Friday and back on Monday.", "modules": {"schedule": {"date": "$monday"}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 2}}}
+{"title": "Book the train to Lisbon", "description": "4 tickets, out on Friday and back on Monday.", "modules": {"schedule": {"date": "$monday"}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"minutes": 20}}}
 
 The weekly shop, any day of the weekend, one list:
-{"title": "Groceries", "modules": {"schedule": {"date": "$saturday", "endDate": "$sunday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "checklist": {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}, {"text": "Eggs", "quantity": 12}, {"text": "Fruit"}]}, "effort": {"points": 4}}}
+{"title": "Groceries", "modules": {"schedule": {"date": "$saturday", "endDate": "$sunday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "checklist": {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}, {"text": "Eggs", "quantity": 12}, {"text": "Fruit"}]}, "effort": {"minutes": 90}}}
 
 A monthly bill, with a reminder the day before:
-{"title": "Pay the rent", "modules": {"schedule": {"date": "$first", "time": "10:00"}, "recurrence": {"unit": "month", "every": 1, "dayOfMonth": 1}, "assignment": {"mode": "member", "assignees": ["$user"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"points": 1}}}
+{"title": "Pay the rent", "modules": {"schedule": {"date": "$first", "time": "10:00"}, "recurrence": {"unit": "month", "every": 1, "dayOfMonth": 1}, "assignment": {"mode": "member", "assignees": ["$user"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"minutes": 5}}}
 
 A packing list everyone checks before leaving:
 {"title": "Pack for Lisbon", "modules": {"schedule": {"date": "$saturday", "time": "09:00"}, "assignment": {"mode": "anyone"}, "checklist": {"entries": [{"text": "ID or passport"}, {"text": "Train tickets"}, {"text": "Phone charger"}, {"text": "Sunscreen"}]}, "reminder": {"offsetsMinutes": [720]}}}

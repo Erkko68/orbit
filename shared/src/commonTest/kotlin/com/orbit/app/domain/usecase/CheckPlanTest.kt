@@ -26,11 +26,11 @@ class CheckPlanTest {
     private val sunday = LocalDate(2026, 12, 13)
     private val nextMonday = LocalDate(2026, 12, 14)
     private val members = listOf("ana", "ben", "cam").map { Member(it, it, null, Role.MEMBER) }
-    private fun proposal(id: String, points: Int? = null, who: Set<String> = setOf("ana"), day: LocalDate = monday) =
+    private fun proposal(id: String, minutes: Int? = null, who: Set<String> = setOf("ana"), day: LocalDate = monday) =
         Proposal(
             id, NewItem(
                 id, modules = ItemModules(
-                    schedule = Schedule(day), assignment = Assignment.ToMembers(who), effort = points?.let(::Effort),
+                    schedule = Schedule(day), assignment = Assignment.ToMembers(who), effort = minutes?.let(::Effort),
                 )
             )
         )
@@ -48,25 +48,25 @@ class CheckPlanTest {
     @Test
     fun emptyOrSingleMemberPlansHaveNoOverload() {
         assertTrue(checkPlan(emptyList(), emptyList(), members).isEmpty())
-        assertTrue(checkPlan(listOf(proposal("a", 5)), emptyList(), members.take(1)).getValue("a").isEmpty())
+        assertTrue(checkPlan(listOf(proposal("a", 100)), emptyList(), members.take(1)).getValue("a").isEmpty())
     }
 
     @Test
-    fun overloadNeedsBothTheRatioAndThreePointGap() {
-        val tooSmall = listOf(proposal("a", 2))
+    fun overloadNeedsBothTheRatioAndAnHourGap() {
+        val tooSmall = listOf(proposal("a", 40))
         assertTrue(checkPlan(tooSmall, emptyList(), members).getValue("a").isEmpty())
-        val atBoundary = listOf(proposal("a", 5), proposal("b", 2, setOf("ben")), proposal("c", 2, setOf("cam")))
+        val atBoundary = listOf(proposal("a", 100), proposal("b", 40, setOf("ben")), proposal("c", 40, setOf("cam")))
         assertEquals(
             listOf(PlanWarning.Overloaded("ana", monday)),
             checkPlan(atBoundary, emptyList(), members).getValue("a")
         )
-        val belowRatio = listOf(proposal("a", 5), proposal("b", 3, setOf("ben")), proposal("c", 3, setOf("cam")))
+        val belowRatio = listOf(proposal("a", 100), proposal("b", 60, setOf("ben")), proposal("c", 60, setOf("cam")))
         assertTrue(checkPlan(belowRatio, emptyList(), members).getValue("a").isEmpty())
     }
 
     @Test
     fun mondayAndSundayShareAWeekButNextMondayDoesNot() {
-        val plan = listOf(proposal("a", 2), proposal("b", 2, day = sunday), proposal("c", 2, day = nextMonday))
+        val plan = listOf(proposal("a", 40), proposal("b", 40, day = sunday), proposal("c", 40, day = nextMonday))
         val result = checkPlan(plan, emptyList(), members)
         assertEquals(listOf(PlanWarning.Overloaded("ana", monday)), result.getValue("b"))
         assertTrue(result.getValue("c").isEmpty())
@@ -74,8 +74,8 @@ class CheckPlanTest {
 
     @Test
     fun existingOpenWorkCountsButCompletedWorkDoesNot() {
-        val a = proposal("a", 2)
-        val b = proposal("b", 2)
+        val a = proposal("a", 40)
+        val b = proposal("b", 40)
         assertEquals(
             listOf(PlanWarning.Overloaded("ana", monday)),
             checkPlan(listOf(a), listOf(existing(b)), members).getValue("a")
@@ -91,8 +91,8 @@ class CheckPlanTest {
 
     @Test
     fun sharedWorkIsSplitAndMissingEffortOrAssigneesIsNotGuessed() {
-        val shared = proposal("shared", 5, setOf("ana", "ben"))
-        val anyone = proposal("anyone", 5, emptySet())
+        val shared = proposal("shared", 100, setOf("ana", "ben"))
+        val anyone = proposal("anyone", 100, emptySet())
         val missing = proposal("missing")
         assertTrue(checkPlan(listOf(shared, anyone, missing), emptyList(), members).values.flatten().isEmpty())
     }
@@ -101,7 +101,7 @@ class CheckPlanTest {
     fun dailyRecurrencesCountEachDeadlineAndRespectUntil() {
         val one = proposal(
             "a",
-            1
+            20
         ).let { it.copy(item = it.item.copy(modules = it.item.modules.copy(recurrence = Recurrence.Days(1, sunday)))) }
         assertEquals(
             listOf(PlanWarning.Overloaded("ana", monday)),
@@ -116,7 +116,7 @@ class CheckPlanTest {
     fun windowsCountOnceOnTheirDeadlineNotOnEveryOverlappingDay() {
         val window = proposal(
             "a",
-            2
+            40
         ).let {
             it.copy(
                 item = it.item.copy(
@@ -134,12 +134,12 @@ class CheckPlanTest {
 
     @Test
     fun anOlderRecurringAnchorStillContributesInAProposalsWeek() {
-        val old = proposal("old", 1, day = LocalDate(2026, 11, 1)).let {
+        val old = proposal("old", 20, day = LocalDate(2026, 11, 1)).let {
             it.copy(item = it.item.copy(modules = it.item.modules.copy(recurrence = Recurrence.Days(1))))
         }
         assertEquals(
             listOf(PlanWarning.Overloaded("ana", monday)),
-            checkPlan(listOf(proposal("a", 1)), listOf(existing(old)), members).getValue("a")
+            checkPlan(listOf(proposal("a", 20)), listOf(existing(old)), members).getValue("a")
         )
     }
 

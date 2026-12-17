@@ -60,19 +60,20 @@ class EffortViewModelTest {
         val model = model("")
         assertNull(model.uiState.value.effort)
         model.openEffort()
-        assertEquals(1, model.uiState.value.effortDraft?.points)
-        model.selectEffort(4)
+        assertFalse(model.uiState.value.canSaveEffort)
+        model.onEffortMinutesChange(40)
         model.dismissEffort()
         assertNull(model.uiState.value.effort)
         model.openEffort()
-        model.selectEffort(0)
-        assertEquals(1, model.uiState.value.effortDraft?.points)
+        assertFalse(model.uiState.value.canSaveEffort)
+        model.onEffortHoursChange(1)
+        model.onEffortMinutesChange(15)
         model.saveEffort()
-        assertEquals(Effort(1), model.uiState.value.effort)
+        assertEquals(Effort(75), model.uiState.value.effort)
         assertTrue(items.observeItems("space-1").first().isEmpty())
         model.onTitleChange("Bins")
         model.create()
-        assertEquals(Effort(1), items.observeItems("space-1").first().single().modules.effort)
+        assertEquals(Effort(75), items.observeItems("space-1").first().single().modules.effort)
     }
 
     @Test
@@ -93,11 +94,11 @@ class EffortViewModelTest {
         }
         val model = model(id, repo)
         model.openEffort()
-        model.selectEffort(5)
+        model.onEffortMinutesChange(5)
         model.saveEffort()
         assertTrue(model.uiState.value.failed)
         assertTrue(model.uiState.value.editingEffort)
-        assertEquals(5, model.uiState.value.effortDraft?.points)
+        assertEquals(5, model.uiState.value.effortDraft?.minutes)
         fail = false
         model.saveEffort()
         assertFalse(model.uiState.value.editingEffort)
@@ -128,6 +129,7 @@ class EffortViewModelTest {
         }
         val model = model(id, repo)
         model.openEffort()
+        model.onEffortMinutesChange(10)
         model.saveEffort()
         model.saveEffort()
         model.dismissEffort()
@@ -154,17 +156,17 @@ class EffortViewModelTest {
         items.setModule("space-1", id, Effort(5))
         items.complete("space-1", id, null)
         val history = items.observeCompletions("space-1", id).first()
-        assertEquals(listOf(original), history.filter { it.effortPoints != null && it.effortCredited })
-        assertEquals(5, history.first().effortPoints)
+        assertEquals(listOf(original), history.filter { it.effortMinutes != null && it.effortCredited })
+        assertEquals(5, history.first().effortMinutes)
         assertFalse(history.first().effortCredited)
         assertEquals("a", original.completedBy)
-        assertEquals(3, original.effortPoints)
+        assertEquals(3, original.effortMinutes)
         items.removeModule("space-1", id, ModuleType.EFFORT)
         assertEquals(original, items.observeCompletions("space-1", id).first().last())
     }
 
     @Test
-    fun noModuleEarnsNoPointsEvenIfEffortIsAddedAfterReopening() = runTest {
+    fun noModuleEarnsNoEffortEvenIfEffortIsAddedAfterReopening() = runTest {
         auth.signIn("a", "secret")
         val id = items.create("space-1", NewItem("Bins"))
         items.complete("space-1", id, null)
@@ -172,7 +174,7 @@ class EffortViewModelTest {
         items.setModule("space-1", id, Effort(4))
         items.complete("space-1", id, null)
         assertTrue(
-            items.observeCompletions("space-1", id).first().none { it.effortPoints != null && it.effortCredited })
+            items.observeCompletions("space-1", id).first().none { it.effortMinutes != null && it.effortCredited })
     }
 
     @Test
@@ -182,6 +184,6 @@ class EffortViewModelTest {
         items.complete("space-1", id, Schedule(LocalDate(2026, 11, 17)))
         items.setModule("space-1", id, Effort(4))
         items.complete("space-1", id, null)
-        assertEquals(listOf(4, 2), items.observeCompletions("space-1", id).first().map { it.effortPoints })
+        assertEquals(listOf(4, 2), items.observeCompletions("space-1", id).first().map { it.effortMinutes })
     }
 }

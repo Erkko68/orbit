@@ -41,6 +41,12 @@ data class ItemModules(
     /** The item is [userId]'s by name, not just because it is anyone's. Backs the "mine" filter. */
     fun isAssignedTo(userId: String): Boolean = assignment?.assigneeIds.orEmpty().contains(userId)
 
+    /**
+     * Turns go by effort (ADR 0015): a fair rotation on an item with effort. Without effort, completing it would earn
+     * nothing and the member with the least would keep it, so it takes turns in order instead.
+     */
+    val fairTurns: Boolean get() = (assignment as? Assignment.Rotation)?.fair == true && effort != null
+
     /** A checklist with something on it: a list, which finishes by ticking its entries (ADR 0008). */
     val hasEntries: Boolean get() = checklist?.entries.orEmpty().isNotEmpty()
 
@@ -68,13 +74,13 @@ data class ItemModules(
     }
 }
 
-/** Optional effort credited to whoever completes the item, from 1 to 5 points. */
-data class Effort(val points: Int) : Module {
+/** Optional effort credited to whoever completes the item: the [minutes] it takes, as expected (ADR 0029). */
+data class Effort(val minutes: Int) : Module {
     override val type get() = ModuleType.EFFORT
 
     companion object {
-        /** The points an item can be worth. */
-        val POINTS = 1..5
+        /** What an item can take: from a minute to the most the time wheel holds, 99 h 99 min. */
+        val MINUTES = 1..99 * 60 + 99
     }
 }
 

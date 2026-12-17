@@ -8,8 +8,8 @@ import kotlin.time.Instant
 
 class CalculateFairnessTest {
     private val now = Instant.parse("2026-11-16T12:00:00Z")
-    private fun entry(id: String, by: String, points: Int?, at: Instant = now, reopened: Boolean = false) =
-        Completion(id, "item", by, at, reopened, points)
+    private fun entry(id: String, by: String, minutes: Int?, at: Instant = now, reopened: Boolean = false) =
+        Completion(id, "item", by, at, reopened, minutes)
 
     @Test
     fun noCompletionsOrNoMembersHasNoMeasuredShare() {
@@ -26,7 +26,7 @@ class CalculateFairnessTest {
             entry("1", "a", 5, now - 30.days), entry("2", "b", 3),
             entry("old", "a", 5, now - 31.days), entry("future", "a", 5, now + 1.days),
             entry("reopen", "a", 5, reopened = true), entry("legacy", "b", null),
-            entry("invalid", "a", 6), entry("repeat", "b", null),
+            entry("invalid", "a", 0), entry("repeat", "b", null),
             entry("recompleted", "b", 5).copy(effortCredited = false),
         )
         assertEquals(
@@ -44,7 +44,7 @@ class CalculateFairnessTest {
     }
 
     @Test
-    fun leavingExcludesTheirPointsAndRejoiningRestoresTheRecentOnes() {
+    fun leavingExcludesTheirEffortAndRejoiningRestoresTheRecentOnes() {
         val entries = listOf(entry("1", "a", 2), entry("2", "left", 5))
         assertEquals(listOf(EffortShare("a", 2, 2, 1)), calculateFairness(entries, listOf("a"), now))
         assertEquals(

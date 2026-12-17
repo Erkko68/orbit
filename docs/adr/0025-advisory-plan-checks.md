@@ -9,7 +9,7 @@
 Structural validation cannot tell whether two valid tasks duplicate one another or a plan assigns much more work
 to one member. The review board and manual item editors need the same deterministic scheduling checks, offline,
 without asking the model or saving a second result. The estimate uses Monday-Sunday weeks and an overload threshold
-of at least twice the other members' average, with a gap of at least three effort points.
+of at least twice the other members' average, with a gap of at least an hour of effort (three points before [ADR 0029](0029-effort-as-time.md)).
 
 ## Decision
 
@@ -24,8 +24,8 @@ invalid data: an advisory does not make a malformed item valid.
 - Each proposed deadline selects its calendar week (Monday-Sunday). Estimate all open work and current proposals
   in those weeks, including recurring deadlines, once per occurrence on its deadline. A window is counted on its
   last day, never on every day it overlaps. This is a bounded estimate, not an infinite forecast of a recurrence.
-- Count only explicit effort points (1-5), divided equally among explicit current assignees. Missing effort,
-  undated tasks, anyone and unassigned tasks add no guessed points. Rotation estimates retain today's current
+- Count only explicit effort minutes, divided equally among explicit current assignees. Missing effort,
+  undated tasks, anyone and unassigned tasks add no guessed effort. Rotation estimates retain today's current
   assignee without predicting future turns, as Calendar's projections do. Departed members are excluded. Compare
   each member with all other current members, zero work included. A one-member space has no overload comparison.
 - A rotation warns when every participant still in the space is away on its deadline. It leaves `nextTurn`'s

@@ -2,6 +2,10 @@ package com.orbit.app.domain.usecase
 
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Completion
+import com.orbit.app.domain.model.Effort
+import com.orbit.app.domain.model.Item
+import com.orbit.app.domain.model.ItemModules
+import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Role
 import kotlinx.datetime.LocalDate
@@ -106,15 +110,15 @@ class NextTurnTest {
         val members = everyone("ana", "ben", "cy")
         val order = rotation("ana", "ana", "cy", "ben").copy(fair = true)
         val completions = listOf(
-            Completion("1", "task", "ana", now, effortPoints = 5),
-            Completion("2", "task", "cy", now, effortPoints = 5),
+            Completion("1", "task", "ana", now, effortMinutes = 5),
+            Completion("2", "task", "cy", now, effortMinutes = 5),
         )
-        fun shares(history: List<Completion>) = calculateFairness(history, members.map { it.userId }, now)
+        fun shares(history: List<Completion>) = turnLoad(calculateFairness(history, members.map { it.userId }, now), emptyList(), "task")
 
         assertEquals("ben", nextTurn(order, members, day, shares(completions)))
-        val benCompleted = completions + Completion("3", "task", "ben", now, effortPoints = 2)
+        val benCompleted = completions + Completion("3", "task", "ben", now, effortMinutes = 2)
         assertEquals("ben", nextTurn(order.copy(current = "ben"), members, day, shares(benCompleted)))
-        val benCaughtUp = benCompleted + Completion("4", "task", "ben", now, effortPoints = 3)
+        val benCaughtUp = benCompleted + Completion("4", "task", "ben", now, effortMinutes = 3)
         assertEquals("ana", nextTurn(order.copy(current = "ben"), members, day, shares(benCaughtUp)))
     }
 
@@ -122,7 +126,7 @@ class NextTurnTest {
     fun tiedSharesFollowTheCyclicOrderEvenWithNoHistory() {
         val members = everyone("ana", "ben", "cy")
         val order = rotation("cy", "ana", "cy", "ben").copy(fair = true)
-        val tied = members.map { EffortShare(it.userId, 3, 9, 3) }
+        val tied = members.associate { it.userId to 3L }
         assertEquals("ben", nextTurn(order, members, day, tied))
         assertEquals("ben", nextTurn(order, members, day))
     }
@@ -131,7 +135,7 @@ class NextTurnTest {
     fun lowEffortMembersWhoAreAwayOrLeftAreSkipped() {
         val members = listOf(member("ana"), member("ben", day, day), member("cy"))
         val order = rotation("ana", "ana", "ben", "former", "cy").copy(fair = true)
-        val shares = listOf(EffortShare("ana", 5, 6, 3), EffortShare("cy", 1, 6, 3))
+        val shares = mapOf("ana" to 5L, "cy" to 1L)
         assertEquals("cy", nextTurn(order, members, day, shares))
         assertEquals("ben", nextTurn(order, members, LocalDate(2026, 11, 21), shares))
     }
@@ -140,7 +144,7 @@ class NextTurnTest {
     fun decliningPassesEvenIfTheCurrentMemberHasTheLeastEffort() {
         val members = everyone("ana", "ben", "cy")
         val order = rotation("ana", "ana", "ben", "cy").copy(fair = true)
-        val shares = listOf(EffortShare("ben", 5, 6, 3), EffortShare("cy", 1, 6, 3))
+        val shares = mapOf("ben" to 5L, "cy" to 1L)
         assertEquals("cy", nextTurn(order, members, day, shares, declining = true))
         assertEquals("ana", nextTurn(order, everyone("ana"), day, shares, declining = true))
     }
@@ -153,5 +157,48 @@ class NextTurnTest {
             nextTurn(turn, members, day).also { turn = turn.copy(current = it) }
         }
         assertEquals(listOf("ben", "cy", "ana", "ben", "cy", "ana"), seen)
+    }
+
+    private fun item(id: String, assignment: Assignment?, points: Int?, status: ItemStatus = ItemStatus.Open) = Item(
+        id, id, null, status, "ana", Instant.parse("2026-11-01T00:00:00Z"),
+        ItemModules(assignment = assignment, effort = points?.let(::Effort)),
+    )
+
+    @Test
+    fun theLoadAddsTheEffortOfOpenItemsHeldAloneToWhatWasDone() {
+        val done = Instant.parse("2026-11-20T00:00:00Z")
+        val shares = listOf(EffortShare("ana", 4, 4, 3))
+        val items = listOf(
+            item("dishes", rotation("ben", "ana", "ben"), 2),
+            item("bins", Assignment.ToMembers(setOf("ben")), 3),
+            item("deciding", rotation("cy", "ana", "cy"), 5),
+            item("shared", Assignment.ToMembers(setOf("ana", "cy")), 5),
+            item("anyone", Assignment.Anyone, 5),
+            item("no effort", Assignment.ToMembers(setOf("cy")), null),
+            item("finished", Assignment.ToMembers(setOf("cy")), 5, ItemStatus.Done("cy", done)),
+        )
+        assertEquals(mapOf("ana" to 4L, "ben" to 5L), turnLoad(shares, items, "deciding"))
+    }
+
+    @Test
+    fun fairItemsPassedOnTheSameDaySpreadInsteadOfPilingOnTheLeastBusy() {
+        val members = everyone("ana", "ben", "cy")
+        val shares = listOf(EffortShare("ana", 6, 6, 3))
+        val chores = listOf("dishes", "bins", "floor").map { item(it, rotation("ana", "ana", "ben", "cy").copy(fair = true), 2) }
+        var held = chores
+        val turns = chores.map { chore ->
+            val turn = nextTurn(chore.modules.assignment as Assignment.Rotation, members, day, turnLoad(shares, held, chore.id))
+            held = held.map { if (it.id == chore.id) item(it.id, rotation(turn, "ana", "ben", "cy"), 2) else it }
+            turn
+        }
+        assertEquals(listOf("ben", "cy", "ben"), turns)
+    }
+
+    @Test
+    fun onlyAFairRotationOnAnItemWithEffortTakesTurnsByEffort() {
+        val fair = rotation("ana", "ana", "ben").copy(fair = true)
+        assertEquals(true, ItemModules(assignment = fair, effort = Effort(1)).fairTurns)
+        assertEquals(false, ItemModules(assignment = fair).fairTurns)
+        assertEquals(false, ItemModules(assignment = fair.copy(fair = false), effort = Effort(1)).fairTurns)
     }
 }

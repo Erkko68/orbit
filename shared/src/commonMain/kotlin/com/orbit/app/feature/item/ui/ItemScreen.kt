@@ -44,7 +44,6 @@ import orbit.shared.generated.resources.checklist_check_entry
 import orbit.shared.generated.resources.checklist_uncheck_entry
 import orbit.shared.generated.resources.cost_invalid
 import orbit.shared.generated.resources.effort_add
-import orbit.shared.generated.resources.effort_points
 import orbit.shared.generated.resources.effort_title
 import orbit.shared.generated.resources.ic_arrow_back
 import orbit.shared.generated.resources.ic_delete
@@ -87,6 +86,7 @@ import orbit.shared.generated.resources.space_item_entry_count
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import kotlin.time.Duration.Companion.minutes
 
 private const val ADD_ENTRY = "add-entry"
 
@@ -373,7 +373,7 @@ private fun ItemActionRow(row: ItemRow, state: ItemUiState, viewModel: ItemViewM
 
         ItemRow.EFFORT -> OrbitActionRow(
             title = stringResource(Res.string.effort_title),
-            supporting = state.effort?.let { stringResource(Res.string.effort_points, it.points) }
+            supporting = state.effort?.let { hoursMinutesLabel(it.minutes.minutes) }
                 ?: stringResource(Res.string.effort_add),
             icon = Res.drawable.ic_zap,
             onClick = if (state.canEdit) viewModel::openEffort else null,

@@ -150,7 +150,7 @@ private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
             OrbitCheck(member.id == turn, { viewModel.giveTurn(member.id) }, member.name, compact = true)
         }
     }
-    OrbitGroup(listOf(rotation.fair), key = { Unit }, modifier = Modifier.fillMaxWidth()) { fair ->
+    OrbitGroup(listOf(state.pickingFairRotation), key = { Unit }, modifier = Modifier.fillMaxWidth()) { fair ->
         OrbitSwitchRow(
             title = stringResource(Res.string.assignment_rotation_fair),
             checked = fair,

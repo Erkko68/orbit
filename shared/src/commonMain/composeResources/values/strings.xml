@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Take turns</string>
     <string name="assignment_rotation_hint">Tap a member to give them the turn.</string>
     <string name="assignment_rotation_fair">Fair rotation</string>
-    <string name="assignment_rotation_fair_hint">Give the next turn to the available member who logged the least effort in the last 30 days. Ties follow the rotation order.</string>
+    <string name="assignment_rotation_fair_hint">Give the next turn to the available member with the least effort, done in the last 30 days or waiting for them. Ties follow the rotation order. Needs the item’s effort.</string>
     <string name="assignment_rotation_add">Add to the order</string>
     <string name="assignment_move_up">Move %1$s earlier</string>
     <string name="assignment_move_down">Move %1$s later</string>
@@ -666,15 +666,14 @@
     <string name="plan_change_changed">Changed</string>
     <string name="effort_title">Effort</string>
     <string name="effort_add">Add effort</string>
-    <string name="effort_points">Points: %1$d</string>
     <string name="effort_remove">Remove effort</string>
     <string name="effort_save">Save</string>
-    <string name="effort_body">Reopening and completing again does not award points again. Changes do not alter past contributions.</string>
+    <string name="effort_body">How long it takes whoever does it. Reopening and completing again does not count it twice. Changes do not alter past contributions.</string>
     <string name="fairness_period">Effort · last 30 days</string>
-    <string name="fairness_empty">No effort points recorded in the last 30 days.</string>
+    <string name="fairness_empty">No effort recorded in the last 30 days.</string>
     <string name="fairness_failed">Could not load effort</string>
     <string name="fairness_share">%1$d% · equal share %2$d%</string>
-    <string name="fairness_points">%1$d of %2$d points · rounded percentages</string>
+    <string name="fairness_time">%1$s of %2$s · rounded percentages</string>
 
     <string name="space_currency">Currency</string>
     <string name="space_currency_value">Currency: %1$s</string>

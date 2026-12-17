@@ -358,14 +358,14 @@ service cloud.firestore {
           return after == null || after == before || isCost(after);
         }
 
-        // Effort is optional, but a newly written value must have exactly one valid points field.
+        // Effort is optional, but a newly written value must have exactly one valid minutes field (ADR 0029).
         function keepsEffort() {
           let before = resource == null ? null : resource.data.get('modules', {}).get('effort', null);
           let modules = request.resource.data.get('modules', {});
           let after = modules.get('effort', null);
           return !('effort' in modules) || (after != null && after == before) || (after is map
-            && after.keys().hasOnly(['points']) && after.keys().hasAll(['points'])
-            && after.points is int && after.points >= 1 && after.points <= 5);
+            && after.keys().hasOnly(['minutes']) && after.keys().hasAll(['minutes'])
+            && after.minutes is int && after.minutes >= 1 && after.minutes <= 6039);
         }
 
         // Existing reminders remain readable; a changed repeat is absent, hourly or daily and needs a date.
@@ -586,18 +586,18 @@ service cloud.firestore {
           let before = get(item(entry.itemId)).data;
           let after = getAfter(item(entry.itemId)).data;
           let expected = entry.get('action', '') != 'reopen'
-            ? before.get('modules', {}).get('effort', {}).get('points', null) : null;
+            ? before.get('modules', {}).get('effort', {}).get('minutes', null) : null;
           return entry.get('effortCredited', true) is bool
-            && entry.get('effortPoints', null) == expected
-            && (expected != null || !('effortPoints' in entry.keys()))
-            && (expected == null || (expected is int && expected >= 1 && expected <= 5
+            && entry.get('effortMinutes', null) == expected
+            && (expected != null || !('effortMinutes' in entry.keys()))
+            && (expected == null || (expected is int && expected >= 1 && expected <= 6039
               && entry.get('effortCredited', true) == (before.status == 'open' && !before.get('effortRecorded', false))
               && (after.get('effortRecorded', false) || rollsForward(entry.itemId))));
         }
 
         allow read: if isMember(spaceId);
         allow create: if isMember(spaceId) && activeSpaceAfter(spaceId)
-          && request.resource.data.keys().hasOnly(['itemId', 'completedBy', 'completedAt', 'action', 'effortPoints', 'effortCredited'])
+          && request.resource.data.keys().hasOnly(['itemId', 'completedBy', 'completedAt', 'action', 'effortMinutes', 'effortCredited'])
           && request.resource.data.itemId is string
           && request.resource.data.completedBy == request.auth.uid
           && request.resource.data.completedAt == request.time

@@ -27,6 +27,7 @@ import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.NewItem
@@ -621,7 +622,7 @@ class ItemScreenTest : ComposeTest() {
 
     @Test
     fun fairRotationAppearsOnlyForTurnsAndIsSavedWithTheAssignment() = runComposeUiTest {
-        val id = createItem(NewItem("Bins"))
+        val id = createItem(NewItem("Bins", modules = ItemModules(effort = Effort(2))))
         val viewModel = model(id, items)
         setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
 
@@ -862,11 +863,11 @@ class ItemScreenTest : ComposeTest() {
         onNodeWithText("Effort").performScrollTo().performClick()
         waitForIdle()
         assertTrue(viewModel.uiState.value.editingEffort)
-        onNodeWithText("Points: 4").performScrollTo().performClick()
+        onNodeWithContentDescription("Min").performTextInput("45")
         assertEquals(null, runBlocking { items.observeItems("space-1").first().single().modules.effort })
         onNodeWithText("Save").performScrollTo().performClick()
         waitForIdle()
-        assertEquals(4, runBlocking { items.observeItems("space-1").first().single().modules.effort?.points })
+        assertEquals(45, runBlocking { items.observeItems("space-1").first().single().modules.effort?.minutes })
         list().performScrollToIndex(3)
         onNodeWithText("Effort").performScrollTo().performClick()
         waitForIdle()

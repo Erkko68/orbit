@@ -51,7 +51,7 @@ function modulesFor(kind, today, uid, next) {
     modules.assignment = { mode: 'member', assigneeIds: [uid] };
     modules.checklist = { entries: structuredClone(STEPS) };
   }
-  if (kind === 6) modules.effort = { points: 1 + Math.floor(next() * 5) };
+  if (kind === 6) modules.effort = { minutes: 5 * (1 + Math.floor(next() * 24)) };
   if (kind === 7) modules.reminder = { offsetsMinutes: [60] };
   return modules;
 }

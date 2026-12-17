@@ -9,14 +9,14 @@ data class FairnessUiState(
     val shares: List<EffortShare> = emptyList(),
 ) {
     val loadFailed: Boolean get() = historyFailed || membersFailed
-    val hasPoints: Boolean get() = shares.any { it.totalPoints > 0 }
-    /** The share of [memberId], once anyone has points: without any there is nothing to compare. */
-    fun share(memberId: String): EffortShare? = shares.firstOrNull { it.memberId == memberId }?.takeIf { hasPoints }
+    val hasEffort: Boolean get() = shares.any { it.totalMinutes > 0 }
+    /** The share of [memberId], once anyone has effort: without any there is nothing to compare. */
+    fun share(memberId: String): EffortShare? = shares.firstOrNull { it.memberId == memberId }?.takeIf { hasEffort }
 }
 
-/** Display-only rounding; exact point totals remain available to the calculation and future callers. */
+/** Display-only rounding; exact minute totals remain available to the calculation and future callers. */
 internal val EffortShare.roundedPercentage: Int
-    get() = if (totalPoints == 0L) 0 else ((points * 100 + totalPoints / 2) / totalPoints).toInt()
+    get() = if (totalMinutes == 0L) 0 else ((minutes * 100 + totalMinutes / 2) / totalMinutes).toInt()
 
 internal val EffortShare.roundedEqualPercentage: Int
     get() = if (memberCount == 0) 0 else (100 + memberCount / 2) / memberCount

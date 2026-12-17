@@ -185,11 +185,11 @@
         },
         "effort": {
           "type": "object",
-          "description": "How much work it is, from 1 (a couple of minutes) to 5 (hours): whoever completes it is credited, so the group sees who does how much.",
+          "description": "How many minutes of work it takes: whoever completes it is credited, so the group sees who does how much.",
           "properties": {
-            "points": {"type": "integer", "minimum": 1, "maximum": 5}
+            "minutes": {"type": "integer", "minimum": 1, "maximum": 6039}
           },
-          "required": ["points"],
+          "required": ["minutes"],
           "additionalProperties": false
         }
       },

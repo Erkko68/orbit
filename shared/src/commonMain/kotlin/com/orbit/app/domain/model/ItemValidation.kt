@@ -43,7 +43,7 @@ fun validateItem(
     reminderErrors(modules.reminder, hasSchedule = modules.schedule != null) +
     listOfNotNull(
         ItemError.InvalidCost.takeIf { costErrors(title, modules.cost, memberIds).isNotEmpty() },
-        ItemError.InvalidEffort.takeIf { modules.effort.let { it != null && it.points !in Effort.POINTS } },
+        ItemError.InvalidEffort.takeIf { modules.effort.let { it != null && it.minutes !in Effort.MINUTES } },
     )
 
 /** A cost holds when the expense it adds would: the expense screen's own rules, the item's title as its title. */

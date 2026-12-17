@@ -84,4 +84,4 @@ internal data class ProposedEntryDocument(val text: String, val quantity: Int? =
 internal data class ProposedReminderDocument(val offsetsMinutes: List<Int>)
 
 @Serializable
-internal data class ProposedEffortDocument(val points: Int)
+internal data class ProposedEffortDocument(val minutes: Int)

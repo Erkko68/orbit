@@ -23,7 +23,9 @@ Everything that reads an item (the agenda, the "mine" filter, the turn card, rem
 
 ### Fair rotation (#51)
 
-The Who sheet can opt a rotation into effort weighting. The completing device uses the same rolling 30-day credited effort as the fairness indicator, counting the completion in the batch before choosing the next turn. It skips former members and those away on the next occurrence date, then picks the lowest share, with the cyclic order breaking ties. The current member can be chosen again. A decline uses the same ranking for today but excludes the current member and credits no effort. Offline, the decision uses available cached history; an empty history ties every candidate. Existing rotations default to round-robin.
+The Who sheet can opt a rotation into effort weighting, once the item has effort. The completing device weighs each member's load: the same rolling 30-day credited effort as the fairness indicator, counting the completion in the batch before choosing the next turn, plus the effort of the open items that are theirs alone (a rotation's turn or a single assignee), except the item being passed on. It skips former members and those away on the next occurrence date, then picks the lowest load, with the cyclic order breaking ties. The current member can be chosen again.
+
+Counting what members hold keeps several fair items passed on the same day from all landing on whoever did the least: done effort alone only moves once they finish. Effort is required because an item without it earns nothing, so whoever had the least would keep it until others' effort aged out. A fair rotation whose effort is later removed takes turns in order, and its switch shows off until effort returns. A decline uses the same ranking for today but excludes the current member and credits no effort. Offline, the decision uses available cached history; an empty history ties every candidate. Existing rotations default to round-robin.
 
 ## Alternatives considered
 

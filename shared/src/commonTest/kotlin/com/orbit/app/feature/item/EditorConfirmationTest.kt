@@ -121,7 +121,7 @@ class EditorConfirmationTest {
         model.toggleAnyone()
         model.saveAssignment()
         model.openEffort()
-        model.selectEffort(5)
+        model.onEffortMinutesChange(5)
         model.dismissEffort()
         assertNull(model.uiState.value.effort)
         assertEquals(Assignment.Anyone, model.uiState.value.assignment)
@@ -200,7 +200,7 @@ class EditorConfirmationTest {
         fun change(model: ItemViewModel) = when (this) {
             WHO -> model.toggleAnyone()
             WHEN -> model.onDurationHoursChange(2)
-            EFFORT -> model.selectEffort(5)
+            EFFORT -> model.onEffortMinutesChange(5)
             REMINDER -> model.addReminderOffset(20.minutes)
             CHECKLIST -> model.onChecklistTextChange("Oat milk")
         }

@@ -11,6 +11,7 @@ import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.core.navigation.encodePlannedCost
 import com.orbit.app.domain.model.Cost
+import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
@@ -851,7 +852,7 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
         model.openEffort()
-        model.selectEffort(3)
+        model.onEffortMinutesChange(3)
         model.saveEffort()
         assertTrue(model.uiState.value.submitting)
 
@@ -1986,10 +1987,11 @@ class ItemViewModelTest {
     @Test
     fun fairRotationIsDraftedAndCanBeSavedOrDiscardedWithoutChangingTheTurn() = runTest {
         val rotation = Assignment.Rotation(listOf("ana@orbit.app", "mika@orbit.app"), "ana@orbit.app")
-        val (model, id) = rotationModel(ItemModules(assignment = rotation))
+        val (model, id) = rotationModel(ItemModules(assignment = rotation, effort = Effort(2)))
 
         model.openMemberPicker()
         model.setFairRotation(true)
+        assertTrue(model.uiState.value.pickingFairRotation)
         assertEquals(rotation.copy(fair = true), model.uiState.value.pickingRotation)
         assertEquals(rotation, assignmentOf(id))
         model.saveAssignment()
@@ -1999,6 +2001,19 @@ class ItemViewModelTest {
         model.setFairRotation(false)
         model.dismissMemberPicker()
         assertEquals(rotation.copy(fair = true), assignmentOf(id))
+    }
+
+    @Test
+    fun fairRotationWaitsForTheItemsEffort() = runTest {
+        val rotation = Assignment.Rotation(listOf("ana@orbit.app", "mika@orbit.app"), "ana@orbit.app", fair = true)
+        val (model, id) = rotationModel(ItemModules(assignment = rotation))
+
+        model.openMemberPicker()
+        assertFalse(model.uiState.value.canSetFairRotation)
+        assertFalse(model.uiState.value.pickingFairRotation)
+        model.setFairRotation(false)
+        model.saveAssignment()
+        assertEquals(rotation, assignmentOf(id))
     }
 
     @Test

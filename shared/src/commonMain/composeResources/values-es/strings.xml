@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Por turnos</string>
     <string name="assignment_rotation_hint">Toca a un miembro para darle el turno.</string>
     <string name="assignment_rotation_fair">Rotación equitativa</string>
-    <string name="assignment_rotation_fair_hint">El siguiente turno es para el miembro disponible que haya registrado menos esfuerzo en los últimos 30 días. En caso de empate, se sigue el orden de rotación.</string>
+    <string name="assignment_rotation_fair_hint">El siguiente turno es para el miembro disponible con menos esfuerzo, hecho en los últimos 30 días o pendiente. En caso de empate, se sigue el orden de rotación. Necesita el esfuerzo del elemento.</string>
     <string name="assignment_rotation_add">Añadir al orden</string>
     <string name="assignment_move_up">Subir a %1$s</string>
     <string name="assignment_move_down">Bajar a %1$s</string>
@@ -666,15 +666,14 @@
     <string name="plan_change_changed">Cambiada</string>
     <string name="effort_title">Esfuerzo</string>
     <string name="effort_add">Añadir esfuerzo</string>
-    <string name="effort_points">Puntos: %1$d</string>
     <string name="effort_remove">Quitar esfuerzo</string>
     <string name="effort_save">Guardar</string>
-    <string name="effort_body">Reabrir y volver a completar no otorga más puntos. Los cambios no modifican las contribuciones anteriores.</string>
+    <string name="effort_body">Cuánto tarda quien lo hace. Reabrir y volver a completar no lo cuenta dos veces. Los cambios no modifican las contribuciones anteriores.</string>
     <string name="fairness_period">Esfuerzo · últimos 30 días</string>
-    <string name="fairness_empty">No hay puntos de esfuerzo registrados en los últimos 30 días.</string>
+    <string name="fairness_empty">No hay esfuerzo registrado en los últimos 30 días.</string>
     <string name="fairness_failed">No se pudo cargar el esfuerzo</string>
     <string name="fairness_share">%1$d% · parte igual %2$d%</string>
-    <string name="fairness_points">%1$d de %2$d puntos · porcentajes redondeados</string>
+    <string name="fairness_time">%1$s de %2$s · porcentajes redondeados</string>
 
     <string name="space_currency">Moneda</string>
     <string name="space_currency_value">Moneda: %1$s</string>

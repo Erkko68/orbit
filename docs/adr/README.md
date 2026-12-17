@@ -20,7 +20,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0013](0013-expense-allocation-intent.md) | Expense allocation intent is optional metadata beside authoritative cents | Proposed |
 | [0014](0014-item-cost-per-occurrence.md) | An item's cost is a planned expense, added to the ledger once per occurrence | Proposed |
 | [0015](0015-rotation-in-the-assignment.md) | A rotation is an assignment whose current turn is the one assignee | Proposed |
-| [0016](0016-effort-per-occurrence.md) | Optional effort is credited once per occurrence; fairness uses recent snapshots and current members | Proposed |
+| [0016](0016-effort-per-occurrence.md) | Optional effort is credited once per occurrence; fairness uses recent snapshots and current members (in minutes since 0029) | Proposed |
 | [0017](0017-monetisation-spike-revenuecat-and-admob.md) | RevenueCat and AdMob fit the stack; billing stays simulated until the team wants real stores | Proposed |
 | [0018](0018-activity-history.md) | The activity history is an append-only collection written in the batch of each change | Proposed |
 | [0019](0019-item-changes-pushed-through-fcm-topics.md) | Item changes are pushed through an FCM topic per space, by the assistant server | Proposed |
@@ -33,6 +33,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0026](0026-assignment-acceptance.md) | An assignment made by someone else is accepted or declined by its assignee | Proposed |
 | [0027](0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md) | Calendar and Tasks are one destination, and the assistant is a chat with its plan inside | Proposed |
 | [0028](0028-shared-space-archive.md) | Archived spaces are read-only for all members | Proposed |
+| [0029](0029-effort-as-time.md) | Effort is the time an item takes, in minutes on the time wheel | Proposed |
 
 ## Writing one
 

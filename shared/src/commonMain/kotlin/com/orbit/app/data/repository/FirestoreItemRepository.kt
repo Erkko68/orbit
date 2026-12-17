@@ -44,7 +44,6 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
-import com.orbit.app.domain.usecase.EffortShare
 import com.orbit.app.domain.usecase.calculateFairness
 import com.orbit.app.domain.usecase.canDecline
 import com.orbit.app.domain.usecase.declined
@@ -53,6 +52,7 @@ import com.orbit.app.domain.usecase.itemCostExpense
 import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.nextTurn
 import com.orbit.app.domain.usecase.recordAfterWrite
+import com.orbit.app.domain.usecase.turnLoad
 import dev.gitlive.firebase.firestore.Direction
 import dev.gitlive.firebase.firestore.DocumentSnapshot
 import dev.gitlive.firebase.firestore.FieldPath
@@ -166,7 +166,7 @@ class FirestoreItemRepository(
                 is Checklist -> path.to(ChecklistDocument.serializer(), checklistDocument(module))
                 is Reminder -> path.to(ReminderDocument.serializer(), reminderDocument(module))
                 is Cost -> path.to(CostDocument.serializer(), costDocument(module))
-                is Effort -> path.to(EffortDocument.serializer(), EffortDocument(module.points))
+                is Effort -> path.to(EffortDocument.serializer(), EffortDocument(module.minutes))
             }
         }
     }
@@ -208,8 +208,8 @@ class FirestoreItemRepository(
         val assignment = checkNotNull(item.modules.assignment) { "Item $itemId has no assignment" }
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
             val members = rotationMembers(spaceId)
-            val shares = if (rotation.fair) effortShares(spaceId, members, Clock.System.now()) else emptyList()
-            nextTurn(rotation, members, today(), shares, declining = true)
+            val load = if (item.modules.fairTurns) fairLoad(spaceId, members, itemId, Clock.System.now()) else emptyMap()
+            nextTurn(rotation, members, today(), load, declining = true)
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, _) = declined(assignment, item.assignmentRecord, userId, turn)
@@ -291,15 +291,20 @@ class FirestoreItemRepository(
     private suspend fun rotationMembers(spaceId: String) =
         firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE).documents.map { it.toMember() }
 
-    /** Uses current history when online and Firestore's cached history when offline. */
-    private suspend fun effortShares(
+    /**
+     * What a fair turn of [itemId] weighs (ADR 0015). Uses current history when online and Firestore's cached history
+     * when offline; the items held come from the cache the screen's listeners keep.
+     */
+    private suspend fun fairLoad(
         spaceId: String,
         members: List<Member>,
+        itemId: String,
         now: Instant,
         pending: Completion? = null,
-    ): List<EffortShare> {
+    ): Map<String, Long> {
         val history = recentCompletions(spaceId, now - effortWindow).get().documents.mapNotNull(::toCompletion)
-        return calculateFairness(history + listOfNotNull(pending), members.map { it.userId }, now)
+        val shares = calculateFairness(history + listOfNotNull(pending), members.map { it.userId }, now)
+        return turnLoad(shares, items(spaceId).get(Source.CACHE).documents.mapNotNull(::toItem), itemId)
     }
 
     /**
@@ -322,16 +327,16 @@ class FirestoreItemRepository(
         val rotation = item.modules.assignment as? Assignment.Rotation
         val turn = if (next != null && rotation != null) {
             val members = rotationMembers(spaceId)
-            val shares = if (rotation.fair) {
+            val load = if (item.modules.fairTurns) {
                 val now = Clock.System.now()
                 // Count this occurrence before assigning the next one; its completion is written in the batch below.
                 val pending = Completion(
                     completion.id, itemId, userId, now,
-                    effortPoints = item.modules.effort?.points, effortCredited = !item.effortRecorded,
+                    effortMinutes = item.modules.effort?.minutes, effortCredited = !item.effortRecorded,
                 )
-                effortShares(spaceId, members, now, pending)
-            } else emptyList()
-            nextTurn(rotation, members, next.date, shares)
+                fairLoad(spaceId, members, itemId, now, pending)
+            } else emptyMap()
+            nextTurn(rotation, members, next.date, load)
         } else {
             null
         }
@@ -355,7 +360,7 @@ class FirestoreItemRepository(
         }
         val entry = CompletionDocument(
             itemId, userId, Timestamp.ServerTimestamp,
-            effortPoints = item.modules.effort?.points,
+            effortMinutes = item.modules.effort?.minutes,
             effortCredited = !item.effortRecorded,
         )
         batch.set(completion, entry) { encodeDefaults = false }
@@ -420,7 +425,7 @@ class FirestoreItemRepository(
         }
         return Completion(
             document.id, itemId, completedBy, completedAt, document.field<String>("action") == ACTION_REOPEN,
-            document.field<Int>("effortPoints")?.takeIf { it in Effort.POINTS },
+            document.field<Int>("effortMinutes")?.takeIf { it in Effort.MINUTES },
             document.field<Boolean>("effortCredited") != false,
         )
     }

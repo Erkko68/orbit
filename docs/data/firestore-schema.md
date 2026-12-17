@@ -63,7 +63,7 @@ erDiagram
         string completedBy FK
         timestamp completedAt
         string action "optional: reopen"
-        int effortPoints "optional: snapshot, 1 to 5"
+        int effortMinutes "optional: snapshot, 1 to 6039"
         bool effortCredited "optional: false on repeat completion"
     }
     EXPENSE {
@@ -218,7 +218,7 @@ The next occurrence is the first date after both the schedule's date and the com
 | `mode` | string | yes | `member`, `anyone`, `rotation` or `claim` (read only). Unknown skips the module. |
 | `assigneeIds` | array of uid | for `member` and `rotation` | The members who have it by name. Never for `anyone`. For `rotation`, exactly one: the member whose turn it is. Must be in `memberIds` (the app checks it). Older items have a single `assigneeId`, still read. |
 | `rotation` | array of uid | for `rotation` | The order of the turns (ADR 0015): two or more different members, the one in `assigneeIds` among them. Members who left stay in it and are skipped. Completing a recurring item rewrites `assigneeIds` in the same batch that moves the schedule (ADR 0011). |
-| `fair` | boolean | no, only for `rotation` | Missing or false means round-robin. When true (#51), the next turn goes to the available member in the order with the lowest credited effort over the last 30 days, including the completion being saved. Equal shares follow the order starting after the current turn. A decline excludes the current member and records no effort. |
+| `fair` | boolean | no, only for `rotation` | Missing or false means round-robin. When true (#51) and the item has `effort`, the next turn goes to the available member in the order with the lowest load: credited effort over the last 30 days, including the completion being saved, plus the effort of the open items assigned to them alone, but this one. Without `effort` it is round-robin. Equal shares follow the order starting after the current turn. A decline excludes the current member and records no effort. |
 | `assignedBy` | uid | no | Who wrote the assignment, stamped by the app when a write adds an assignee (ADR 0026). Absent on older items, which never ask for acceptance. |
 | `acceptedBy` | array of uid | no | The assignees who accepted an assignment made by someone else. Only the assignee adds themselves; a reassignment keeps the replies of those who still have the item. |
 | `declinedBy` | array of uid | no | Who declined and has not been given the item again. Only the decliner adds themselves. Declining a `member` assignment removes them from `assigneeIds` (the module becomes `anyone` when no one is left, with an empty `assigneeIds`); declining a rotation only passes the turn, and records nothing. |
@@ -258,9 +258,9 @@ A new item plans it before Create and writes it with the item. Completing copies
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `points` | integer | yes | 1 to 5. The module is optional; adding it starts at 1. Items without it earn no points. |
+| `minutes` | integer | yes | The time the item takes, 1 to 6039 (99 h 99 min, the time wheel's most) ([ADR 0029](../adr/0029-effort-as-time.md)). The module is optional; the sheet opens on the item's duration. Items without it earn no effort. |
 
-Completing snapshots the points to the history, in the item's batch. Editing or removing effort does not rewrite
+Completing snapshots the minutes to the history, in the item's batch. Editing or removing effort does not rewrite
 past contributions. A repeat completion records its current snapshot but does not earn another contribution for
 that occurrence ([ADR 0016](../adr/0016-effort-per-occurrence.md)).
 
@@ -274,13 +274,13 @@ The history of an item: who completed it or reopened it and when, one document e
 | `completedBy` | uid | yes | The caller: who completed or reopened it |
 | `completedAt` | timestamp | yes | Server time |
 | `action` | string | for a reopening | `reopen`. Absent on a completion, which is what every entry was before it |
-| `effortPoints` | integer | when completing with effort | Snapshot of the item's points (1 to 5). Missing on reopenings, old history and completions without effort. |
-| `effortCredited` | boolean | on repeat completions | `false` when this occurrence already recorded its effort decision. Omitted means `true`; entries without points still earn none. The original credited event keeps its timestamp and actual completer. |
+| `effortMinutes` | integer | when completing with effort | Snapshot of the item's minutes (1 to 6039). Missing on reopenings, old history and completions without effort. |
+| `effortCredited` | boolean | on repeat completions | `false` when this occurrence already recorded its effort decision. Omitted means `true`; entries without minutes still earn none. The original credited event keeps its timestamp and actual completer. |
 
-`calculateFairness(completions, memberIds, now)` computes current members' points and the total in the inclusive
+`calculateFairness(completions, memberIds, now)` computes current members' minutes and the total in the inclusive
 last-30-days window on the device. Reopenings and uncredited or missing snapshots are excluded. Former members'
-points are excluded from both their rows and the current total, without deleting history; rejoining restores
-still-recent contributions. Current members with no contributions remain at zero. No points means no measured
+minutes are excluded from both their rows and the current total, without deleting history; rejoining restores
+still-recent contributions. Current members with no contributions remain at zero. No effort means no measured
 share. Exact totals stay integer; the UI rounds percentages only, comparing against `1 / memberCount`.
 
 ### `spaces/{spaceId}/activity/{entryId}`

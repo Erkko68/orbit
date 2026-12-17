@@ -149,6 +149,12 @@ internal fun itemDurationLabel(duration: Duration): String {
         val days = duration.inWholeDays.toInt()
         return pluralStringResource(Res.plurals.duration_days, days, days)
     }
+    return hoursMinutesLabel(duration)
+}
+
+/** A length of time in hours and minutes ("1 h 30 min"), never in days: how long effort takes, or a sum of it. */
+@Composable
+internal fun hoursMinutesLabel(duration: Duration): String {
     val hours = duration.inWholeHours.toInt()
     val minutes = (duration.inWholeMinutes % 60).toInt()
     return when {

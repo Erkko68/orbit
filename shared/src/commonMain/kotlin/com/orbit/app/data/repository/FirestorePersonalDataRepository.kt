@@ -122,7 +122,7 @@ private fun DocumentSnapshot.itemFields(builder: JsonObjectBuilder) {
 private fun DocumentSnapshot.completionFields(builder: JsonObjectBuilder) {
     text(builder, "itemId", COMPLETED_BY, "action")
     time(builder, "completedAt")
-    get<Int?>("effortPoints")?.let { builder.put("effortPoints", it) }
+    get<Int?>("effortMinutes")?.let { builder.put("effortMinutes", it) }
     get<Boolean?>("effortCredited")?.let { builder.put("effortCredited", it) }
 }
 

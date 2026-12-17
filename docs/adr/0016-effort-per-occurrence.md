@@ -1,6 +1,6 @@
 # ADR 0016: Effort is credited once per occurrence
 
-- Status: Proposed
+- Status: Proposed; its unit, points from 1 to 5, replaced by minutes in [ADR 0029](0029-effort-as-time.md)
 - Date: 2026-11-16
 - Issue: #50
 

@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Per torns</string>
     <string name="assignment_rotation_hint">Toca un membre per donar-li el torn.</string>
     <string name="assignment_rotation_fair">Rotació equitativa</string>
-    <string name="assignment_rotation_fair_hint">El torn següent és per al membre disponible que hagi registrat menys esforç en els darrers 30 dies. En cas d’empat, se segueix l’ordre de rotació.</string>
+    <string name="assignment_rotation_fair_hint">El torn següent és per al membre disponible amb menys esforç, fet en els darrers 30 dies o pendent. En cas d’empat, se segueix l’ordre de rotació. Necessita l’esforç de l’element.</string>
     <string name="assignment_rotation_add">Afegeix a l'ordre</string>
     <string name="assignment_move_up">Puja %1$s</string>
     <string name="assignment_move_down">Baixa %1$s</string>
@@ -666,15 +666,14 @@
     <string name="plan_change_changed">Canviada</string>
     <string name="effort_title">Esforç</string>
     <string name="effort_add">Afegeix esforç</string>
-    <string name="effort_points">Punts: %1$d</string>
     <string name="effort_remove">Elimina l’esforç</string>
     <string name="effort_save">Desa</string>
-    <string name="effort_body">Reobrir i tornar a completar no atorga més punts. Els canvis no modifiquen les contribucions ja registrades.</string>
+    <string name="effort_body">Quant triga qui ho fa. Reobrir i tornar a completar no ho compta dues vegades. Els canvis no modifiquen les contribucions ja registrades.</string>
     <string name="fairness_period">Esforç · últims 30 dies</string>
-    <string name="fairness_empty">No hi ha punts d’esforç registrats en els últims 30 dies.</string>
+    <string name="fairness_empty">No hi ha esforç registrat en els últims 30 dies.</string>
     <string name="fairness_failed">No s’ha pogut carregar l’esforç</string>
     <string name="fairness_share">%1$d% · part igual %2$d%</string>
-    <string name="fairness_points">%1$d de %2$d punts · percentatges arrodonits</string>
+    <string name="fairness_time">%1$s de %2$s · percentatges arrodonits</string>
 
     <string name="space_currency">Moneda</string>
     <string name="space_currency_value">Moneda: %1$s</string>

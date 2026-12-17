@@ -9,7 +9,7 @@ from assistant.proposals import item_errors, with_handles
 
 SIGNED_IN = "ana"
 BINS = {"title": "Take out the bins", "modules": {"assignment": {"mode": "member", "assignees": ["m1"]}}}
-BATHROOM = {"title": "Clean the bathroom", "modules": {"effort": {"points": 3}}}
+BATHROOM = {"title": "Clean the bathroom", "modules": {"effort": {"minutes": 45}}}
 
 
 def request(text="Ben does the bins, and forget the bathroom", **changes):
