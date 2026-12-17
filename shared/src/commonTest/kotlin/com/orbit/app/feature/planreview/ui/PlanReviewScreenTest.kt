@@ -49,7 +49,7 @@ class PlanReviewScreenTest : ComposeTest() {
         val context = FakeSpaceRepository(Space("space-1", "Flat", 0, listOf("ana", "ben")), members)
         val task = NewItem(
             "Bins", modules = ItemModules(
-                schedule = Schedule(day), effort = Effort(5),
+                schedule = Schedule(day), effort = Effort(90),
                 assignment = Assignment.Rotation(listOf("ana", "ben"), "ana"), reminder = Reminder(listOf((-1).minutes))
             )
         )

@@ -141,7 +141,7 @@ internal fun proposalDocument(item: NewItem, members: List<String>): ItemProposa
             reminder = modules.reminder?.offsets?.takeIf { it.isNotEmpty() }?.let { offsets ->
                 ProposedReminderDocument(offsets.map { it.inWholeMinutes.toInt() })
             },
-            effort = modules.effort?.let { ProposedEffortDocument(it.points) },
+            effort = modules.effort?.let { ProposedEffortDocument(it.minutes) },
         ),
     )
 }
@@ -208,7 +208,7 @@ private fun modulesOf(document: ProposedModulesDocument, members: List<String>):
             )
         },
         reminder = document.reminder?.let { Reminder(it.offsetsMinutes.map { offset -> offset.minutes }) },
-        effort = document.effort?.let { Effort(it.points) },
+        effort = document.effort?.let { Effort(it.minutes) },
     )
 } catch (_: IllegalArgumentException) {
     null

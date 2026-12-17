@@ -185,7 +185,7 @@ class InMemoryItemRepository(
         }
         val entry = Completion(
             "completion-${++createdCompletions}", itemId, done.by, done.at,
-            effortPoints = item.modules.effort?.points, effortCredited = !item.effortRecorded,
+            effortMinutes = item.modules.effort?.minutes, effortCredited = !item.effortRecorded,
         )
         val rotation = item.modules.assignment as? Assignment.Rotation
         val turn = if (next != null && rotation != null) {

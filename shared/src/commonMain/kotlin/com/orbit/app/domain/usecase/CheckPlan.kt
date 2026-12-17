@@ -1,6 +1,7 @@
 package com.orbit.app.domain.usecase
 
 import com.orbit.app.domain.model.Assignment
+import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
@@ -44,7 +45,8 @@ fun scheduleWarnings(modules: ItemModules, members: List<Member>): List<PlanWarn
  * Checks the board's current proposals against each other and the space's open items. Removed proposals are
  * excluded by the caller. Each proposal's first deadline selects a Monday–Sunday week; recurring occurrences
  * of all open items in those weeks count once at their deadline. Undated items have no weekly estimate.
- * Effort is divided among explicit current assignees; anyone/unassigned and missing effort add no guessed points.
+ * Effort is divided among explicit current assignees; anyone/unassigned and missing effort add no guessed time.
+ * A member is overloaded with twice the others' average and at least an hour more.
  * Rotations use the current assignee, as Calendar does, without predicting future turns.
  */
 fun checkPlan(
@@ -77,18 +79,20 @@ private fun overloadedMembers(items: List<NewItem>, memberIds: List<String>, wee
     val current = memberIds.toSet()
     items.forEach { item ->
         val assignees = item.modules.assignment?.assigneeIds.orEmpty().intersect(current)
-        val points = item.modules.effort?.points?.takeIf { it in 1..5 }
-        if (assignees.isNotEmpty() && points != null) {
-            val share = points.toDouble() * item.modules.deadlinesIn(week).size / assignees.size
+        val minutes = item.modules.effort?.minutes?.takeIf { it in Effort.MINUTES }
+        if (assignees.isNotEmpty() && minutes != null) {
+            val share = minutes.toDouble() * item.modules.deadlinesIn(week).size / assignees.size
             assignees.forEach { totals[it] = totals.getValue(it) + share }
         }
     }
     return memberIds.filter { id ->
         val own = totals.getValue(id)
         val others = totals.filterKeys { it != id }.values.average()
-        own >= 2 * others && own - others >= 3
+        own >= 2 * others && own - others >= OVERLOAD_MINUTES
     }
 }
+
+private const val OVERLOAD_MINUTES = 60
 
 private val Whitespace = Regex("\\s+")
 

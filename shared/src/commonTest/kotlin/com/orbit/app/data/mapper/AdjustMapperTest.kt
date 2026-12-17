@@ -50,7 +50,7 @@ class AdjustMapperTest {
                 checklist = Checklist(listOf(ChecklistEntry("form-id", "Glass", quantity = 2, order = 0))),
                 reminder = Reminder(listOf(60.minutes)),
                 cost = Cost("uid-ana", mapOf("uid-ana" to 500L)),
-                effort = Effort(1),
+                effort = Effort(10),
             ),
         ),
     )
@@ -73,7 +73,7 @@ class AdjustMapperTest {
                 """"recurrence":{"unit":"week","every":1,"weekdays":[1,4]},""" +
                 """"assignment":{"mode":"rotation","order":["m2","m3","m1"]},""" +
                 """"checklist":{"entries":[{"text":"Glass","quantity":2}]},"reminder":{"offsetsMinutes":[60]},""" +
-                """"effort":{"points":1}}}""",
+                """"effort":{"minutes":10}}}""",
             proposals[0].toString(),
         )
         assertEquals("""{"title":"Groceries","description":"For the week","modules":{}}""", proposals[1].toString())

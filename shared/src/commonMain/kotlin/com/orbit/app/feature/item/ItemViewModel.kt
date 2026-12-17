@@ -200,13 +200,15 @@ class ItemViewModel(
 
     fun openEffort() {
         if (uiState.value.canSubmit) {
-            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort), failed = false) }
+            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort, uiState.value.schedule?.duration), failed = false) }
         }
     }
 
     fun dismissEffort() = dismissEditor { it.copy(effortDraft = null) }
 
-    fun selectEffort(points: Int) = updateEffort { it.select(points) }
+    fun onEffortHoursChange(hours: Int) = updateEffort { it.withHours(hours) }
+
+    fun onEffortMinutesChange(minutes: Int) = updateEffort { it.withMinutes(minutes) }
 
     fun clearEffort() = updateEffort { it.remove() }
 

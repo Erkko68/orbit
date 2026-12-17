@@ -74,13 +74,13 @@ data class ItemModules(
     }
 }
 
-/** Optional effort credited to whoever completes the item, from 1 to 5 points. */
-data class Effort(val points: Int) : Module {
+/** Optional effort credited to whoever completes the item: the [minutes] it takes, as expected (ADR 0029). */
+data class Effort(val minutes: Int) : Module {
     override val type get() = ModuleType.EFFORT
 
     companion object {
-        /** The points an item can be worth. */
-        val POINTS = 1..5
+        /** What an item can take: from a minute to the most the time wheel holds, 99 h 99 min. */
+        val MINUTES = 1..99 * 60 + 99
     }
 }
 

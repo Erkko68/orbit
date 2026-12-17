@@ -41,9 +41,9 @@ fun nextTurn(
  */
 fun turnLoad(shares: List<EffortShare>, items: List<Item>, itemId: String): Map<String, Long> {
     val held = items.mapNotNull { item ->
-        val points = item.modules.effort?.points?.takeIf { item.id != itemId && item.status == ItemStatus.Open }
+        val minutes = item.modules.effort?.minutes?.takeIf { item.id != itemId && item.status == ItemStatus.Open }
         val holder = item.modules.assignment?.assigneeIds?.singleOrNull()
-        if (points != null && holder != null) holder to points.toLong() else null
+        if (minutes != null && holder != null) holder to minutes.toLong() else null
     }
-    return (shares.map { it.memberId to it.points } + held).groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
+    return (shares.map { it.memberId to it.minutes } + held).groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 }

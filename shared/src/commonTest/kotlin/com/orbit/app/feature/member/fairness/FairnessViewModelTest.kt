@@ -43,16 +43,16 @@ class FairnessViewModelTest {
     fun readsAllRecentCompletionsAndShowsCurrentMembersAtZero() = runTest {
         val repo = object : ItemRepository by items {
             override fun observeRecentCompletions(spaceId: String, since: Instant): Flow<List<Completion>> = flow {
-                emit((1..12).map { Completion("$it", "item", "a", Clock.System.now(), effortPoints = 1) })
+                emit((1..12).map { Completion("$it", "item", "a", Clock.System.now(), effortMinutes = 1) })
             }
         }
         val model = FairnessViewModel("space-1", repo, spaces)
         store.put("fairness", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         assertFalse(model.uiState.value.loading)
-        assertTrue(model.uiState.value.hasPoints)
-        assertEquals(12L, model.uiState.value.share("a")?.points)
-        assertEquals(0L, model.uiState.value.share("b")?.points)
+        assertTrue(model.uiState.value.hasEffort)
+        assertEquals(12L, model.uiState.value.share("a")?.minutes)
+        assertEquals(0L, model.uiState.value.share("b")?.minutes)
     }
 
     @Test
@@ -70,7 +70,7 @@ class FairnessViewModelTest {
         assertTrue(model.uiState.value.loadFailed)
         model.retry()
         assertFalse(model.uiState.value.loadFailed)
-        assertFalse(model.uiState.value.hasPoints)
+        assertFalse(model.uiState.value.hasEffort)
     }
 
     @Test

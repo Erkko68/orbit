@@ -166,7 +166,7 @@ class FirestoreItemRepository(
                 is Checklist -> path.to(ChecklistDocument.serializer(), checklistDocument(module))
                 is Reminder -> path.to(ReminderDocument.serializer(), reminderDocument(module))
                 is Cost -> path.to(CostDocument.serializer(), costDocument(module))
-                is Effort -> path.to(EffortDocument.serializer(), EffortDocument(module.points))
+                is Effort -> path.to(EffortDocument.serializer(), EffortDocument(module.minutes))
             }
         }
     }
@@ -332,7 +332,7 @@ class FirestoreItemRepository(
                 // Count this occurrence before assigning the next one; its completion is written in the batch below.
                 val pending = Completion(
                     completion.id, itemId, userId, now,
-                    effortPoints = item.modules.effort?.points, effortCredited = !item.effortRecorded,
+                    effortMinutes = item.modules.effort?.minutes, effortCredited = !item.effortRecorded,
                 )
                 fairLoad(spaceId, members, itemId, now, pending)
             } else emptyMap()
@@ -360,7 +360,7 @@ class FirestoreItemRepository(
         }
         val entry = CompletionDocument(
             itemId, userId, Timestamp.ServerTimestamp,
-            effortPoints = item.modules.effort?.points,
+            effortMinutes = item.modules.effort?.minutes,
             effortCredited = !item.effortRecorded,
         )
         batch.set(completion, entry) { encodeDefaults = false }
@@ -425,7 +425,7 @@ class FirestoreItemRepository(
         }
         return Completion(
             document.id, itemId, completedBy, completedAt, document.field<String>("action") == ACTION_REOPEN,
-            document.field<Int>("effortPoints")?.takeIf { it in Effort.POINTS },
+            document.field<Int>("effortMinutes")?.takeIf { it in Effort.MINUTES },
             document.field<Boolean>("effortCredited") != false,
         )
     }

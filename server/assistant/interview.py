@@ -19,7 +19,7 @@ from assistant.proposals import PLAN_SCHEMA, by_name, checked_plan, with_handles
 from assistant.removals import REMOVAL_SCHEMA, Removable, checked_removal, parse_removable, removable_text
 
 QUESTION_PROMPT = Template((PROMPTS / "question.v4.md").read_text(encoding="utf-8"))
-PLAN_PROMPT = Template((PROMPTS / "plan.v4.md").read_text(encoding="utf-8"))
+PLAN_PROMPT = Template((PROMPTS / "plan.v5.md").read_text(encoding="utf-8"))
 REMOVAL_PROMPT = Template((PROMPTS / "removal.v1.md").read_text(encoding="utf-8"))
 
 # The model decides how many questions it needs, and never sees this: it is only a safety net, MAX_QUESTIONS in the

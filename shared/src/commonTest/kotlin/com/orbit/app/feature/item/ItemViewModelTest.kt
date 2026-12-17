@@ -852,7 +852,7 @@ class ItemViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         model.uiState.first { !it.loading }
         model.openEffort()
-        model.selectEffort(3)
+        model.onEffortMinutesChange(3)
         model.saveEffort()
         assertTrue(model.uiState.value.submitting)
 

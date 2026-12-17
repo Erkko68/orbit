@@ -95,7 +95,7 @@ internal class CostDocument(
 )
 
 @Serializable
-internal class EffortDocument(val points: Int)
+internal class EffortDocument(val minutes: Int)
 
 /** An item's fields as read, each null when missing or not of the expected type. */
 internal data class StoredItem(
@@ -122,7 +122,7 @@ internal class CompletionDocument(
     val completedAt: Timestamp.ServerTimestamp,
     /** [ACTION_REOPEN] for a reopening. Missing on a completion, which is what every entry was before it. */
     val action: String? = null,
-    val effortPoints: Int? = null,
+    val effortMinutes: Int? = null,
     val effortCredited: Boolean = true,
 )
 

@@ -72,13 +72,13 @@ class ProposalMapperTest {
     fun readsARotationInItsOrderAndTheEffort() {
         val proposal = item(
             """"schedule":{"date":"2026-11-21"},"recurrence":{"unit":"week","every":1,"weekdays":[6]},""" +
-                """"assignment":{"mode":"rotation","order":["m2","m1"]},"effort":{"points":3}""",
+                """"assignment":{"mode":"rotation","order":["m2","m1"]},"effort":{"minutes":45}""",
         )
 
         val modules = plan(proposal).items.single().modules
 
         assertEquals(Assignment.Rotation(listOf("uid-biel", "uid-ana"), current = "uid-biel"), modules.assignment)
-        assertEquals(Effort(3), modules.effort)
+        assertEquals(Effort(45), modules.effort)
     }
 
     @Test
@@ -87,7 +87,7 @@ class ProposalMapperTest {
         assertEquals(emptyList(), plan(item(""""assignment":{"mode":"rotation","order":[]}""")).items)
         assertEquals(emptyList(), plan(item(""""assignment":{"mode":"rotation","order":["m1"]}""")).items)
         assertEquals(emptyList(), plan(item(""""assignment":{"mode":"rotation","order":["m1","m1"]}""")).items)
-        assertEquals(emptyList(), plan(item(""""effort":{"points":6}""")).items)
+        assertEquals(emptyList(), plan(item(""""effort":{"minutes":0}""")).items)
     }
 
     @Test

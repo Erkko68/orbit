@@ -134,11 +134,11 @@ Reminder writes (`keepsReminder`) require a schedule, an `offsetsMinutes` list a
 
 ### `spaces/{spaceId}/completions/{completionId}`
 
-Effort (#50, [ADR 0016](../adr/0016-effort-per-occurrence.md)) adds optional `effortPoints` and `effortCredited`.
+Effort (#50, [ADR 0016](../adr/0016-effort-per-occurrence.md)) adds optional `effortMinutes` and `effortCredited` (minutes since [ADR 0029](../adr/0029-effort-as-time.md)).
 `matchesEffort` requires the snapshot to equal the item's effort before completion; a reopening has none.
-With points present, the credit flag must match whether the occurrence was open and not yet recorded. The
+With minutes present, the credit flag must match whether the occurrence was open and not yet recorded. The
 batch records `effortRecorded: true` or advances the recurring item. A changed `modules.effort` must contain
-only integer `points` from 1 to 5 (`keepsEffort`). `keepsEffortRecord` prevents edits or reopenings from clearing
+only integer `minutes` from 1 to 6039 (`keepsEffort`). `keepsEffortRecord` prevents edits or reopenings from clearing
 an already recorded occurrence; only advancing recurrence clears it. These checks do not change who may reopen.
 
 - **Read:** a member.

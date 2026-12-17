@@ -17,7 +17,7 @@ class FairnessIndicatorTest : ComposeTest() {
     @Test
     fun noContributionsSaysNoDataInsteadOfAnUnfairShare() = runComposeUiTest {
         setContent { OrbitTheme { FairnessStatus(FairnessUiState(loading = false), {}) } }
-        onNodeWithText("No effort points recorded in the last 30 days.").assertIsDisplayed()
+        onNodeWithText("No effort recorded in the last 30 days.").assertIsDisplayed()
     }
 
     @Test
@@ -30,9 +30,9 @@ class FairnessIndicatorTest : ComposeTest() {
     }
 
     @Test
-    fun showsPointsAndComparisonWithAnExplicitRoundedLabel() = runComposeUiTest {
-        setContent { OrbitTheme { MemberEffort(EffortShare("a", 2, 3, 3)) } }
+    fun showsTimeAndComparisonWithAnExplicitRoundedLabel() = runComposeUiTest {
+        setContent { OrbitTheme { MemberEffort(EffortShare("a", 120, 180, 3)) } }
         onNodeWithText("67% · equal share 33%").assertIsDisplayed()
-        onNodeWithText("2 of 3 points · rounded percentages").assertIsDisplayed()
+        onNodeWithText("2 h of 3 h · rounded percentages").assertIsDisplayed()
     }
 }

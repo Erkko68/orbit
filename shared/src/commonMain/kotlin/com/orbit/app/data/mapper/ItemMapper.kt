@@ -55,7 +55,7 @@ internal fun itemDocument(spaceId: String, item: NewItem, creatorId: String) = I
         checklist = item.modules.checklist?.let(::checklistDocument),
         reminder = item.modules.reminder?.let(::reminderDocument),
         cost = item.modules.cost?.let(::costDocument),
-        effort = item.modules.effort?.let { EffortDocument(it.points) },
+        effort = item.modules.effort?.let { EffortDocument(it.minutes) },
     ),
 )
 
@@ -177,7 +177,7 @@ private fun modulesOf(id: String, stored: StoredItem): ItemModules {
         checklist = modules.checklist?.let(::checklistOf),
         reminder = modules.reminder?.let(::reminderOf),
         cost = modules.cost?.let { Cost(it.paidBy, it.split, it.customAllocation) },
-        effort = modules.effort?.points?.takeIf { it in Effort.POINTS }?.let(::Effort),
+        effort = modules.effort?.minutes?.takeIf { it in Effort.MINUTES }?.let(::Effort),
     )
     stored.moduleKeys.mapNotNull(known::get).filter { read[it] == null }.forEach {
         Logger.w { "Item $id has a malformed or unknown ${moduleKey(it)} module, skipped" }

@@ -12,15 +12,15 @@ import kotlin.time.Duration.Companion.minutes
 class ItemValidationTest {
 
     @Test
-    fun effortIsOptionalAndOnlyAcceptsOneToFiveWholePoints() {
-        for (points in 1..5) assertEquals(
+    fun effortIsOptionalAndTakesFromAMinuteToTheMostTheWheelHolds() {
+        for (minutes in listOf(1, 45, 99 * 60 + 99)) assertEquals(
             emptyList(),
-            validateItem("Bins", ItemModules(effort = Effort(points)), emptyList())
+            validateItem("Bins", ItemModules(effort = Effort(minutes)), emptyList())
         )
-        for (points in listOf(-1, 0, 6)) {
+        for (minutes in listOf(-1, 0, 99 * 60 + 100)) {
             assertEquals(
                 listOf(ItemError.InvalidEffort),
-                validateItem("Bins", ItemModules(effort = Effort(points)), emptyList())
+                validateItem("Bins", ItemModules(effort = Effort(minutes)), emptyList())
             )
         }
         val modules = ItemModules().with(Effort(3))

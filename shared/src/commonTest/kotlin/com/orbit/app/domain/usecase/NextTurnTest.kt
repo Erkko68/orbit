@@ -110,15 +110,15 @@ class NextTurnTest {
         val members = everyone("ana", "ben", "cy")
         val order = rotation("ana", "ana", "cy", "ben").copy(fair = true)
         val completions = listOf(
-            Completion("1", "task", "ana", now, effortPoints = 5),
-            Completion("2", "task", "cy", now, effortPoints = 5),
+            Completion("1", "task", "ana", now, effortMinutes = 5),
+            Completion("2", "task", "cy", now, effortMinutes = 5),
         )
         fun shares(history: List<Completion>) = turnLoad(calculateFairness(history, members.map { it.userId }, now), emptyList(), "task")
 
         assertEquals("ben", nextTurn(order, members, day, shares(completions)))
-        val benCompleted = completions + Completion("3", "task", "ben", now, effortPoints = 2)
+        val benCompleted = completions + Completion("3", "task", "ben", now, effortMinutes = 2)
         assertEquals("ben", nextTurn(order.copy(current = "ben"), members, day, shares(benCompleted)))
-        val benCaughtUp = benCompleted + Completion("4", "task", "ben", now, effortPoints = 3)
+        val benCaughtUp = benCompleted + Completion("4", "task", "ben", now, effortMinutes = 3)
         assertEquals("ana", nextTurn(order.copy(current = "ben"), members, day, shares(benCaughtUp)))
     }
 

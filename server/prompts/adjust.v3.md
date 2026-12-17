@@ -31,12 +31,12 @@ The item's fields are as the proposals below show them. The modules:
 - assignment: {"mode": "member", "assignees": ["$user"]}, {"mode": "rotation", "order": ["$user", "Ben"]} (they take turns in this order, the first has it now; at least two members), or {"mode": "anyone"}. Write each member's name exactly as the space lists it below; "I", "me" and "my" are the user, $user. Ben is made up: use only the members listed below.
 - checklist: {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}]}.
 - reminder, always with a schedule, in minutes before it is due: {"offsetsMinutes": [1440, 60]}.
-- effort, 1 (a couple of minutes) to 5 (half a day or more): {"points": 3}.
+- effort, the minutes of work it takes whoever does it: {"minutes": 45}.
 
 # Example
 
 The plan has p1 "Take out the bins" for $user every Monday, p2 "Clean the bathroom" on Saturdays, and p3 "Groceries". The user wrote "Ben does the bins, and forget the bathroom". The answer keeps p3 as it is, changes p1's assignee and leaves p2 out:
-{"version": 1, "reply": "Ben has the bins now, and the bathroom is out.", "items": [{"from": "p1", "item": {"title": "Take out the bins", "modules": {"schedule": {"date": "$monday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [1]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "effort": {"points": 1}}}}, {"from": "p3"}]}
+{"version": 1, "reply": "Ben has the bins now, and the bathroom is out.", "items": [{"from": "p1", "item": {"title": "Take out the bins", "modules": {"schedule": {"date": "$monday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [1]}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "effort": {"minutes": 5}}}}, {"from": "p3"}]}
 
 # Rules
 

@@ -63,7 +63,7 @@ erDiagram
         string completedBy FK
         timestamp completedAt
         string action "optional: reopen"
-        int effortPoints "optional: snapshot, 1 to 5"
+        int effortMinutes "optional: snapshot, 1 to 6039"
         bool effortCredited "optional: false on repeat completion"
     }
     EXPENSE {
@@ -258,9 +258,9 @@ A new item plans it before Create and writes it with the item. Completing copies
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `points` | integer | yes | 1 to 5. The module is optional; adding it starts at 1. Items without it earn no points. |
+| `minutes` | integer | yes | The time the item takes, 1 to 6039 (99 h 99 min, the time wheel's most) ([ADR 0029](../adr/0029-effort-as-time.md)). The module is optional; the sheet opens on the item's duration. Items without it earn no effort. |
 
-Completing snapshots the points to the history, in the item's batch. Editing or removing effort does not rewrite
+Completing snapshots the minutes to the history, in the item's batch. Editing or removing effort does not rewrite
 past contributions. A repeat completion records its current snapshot but does not earn another contribution for
 that occurrence ([ADR 0016](../adr/0016-effort-per-occurrence.md)).
 
@@ -274,13 +274,13 @@ The history of an item: who completed it or reopened it and when, one document e
 | `completedBy` | uid | yes | The caller: who completed or reopened it |
 | `completedAt` | timestamp | yes | Server time |
 | `action` | string | for a reopening | `reopen`. Absent on a completion, which is what every entry was before it |
-| `effortPoints` | integer | when completing with effort | Snapshot of the item's points (1 to 5). Missing on reopenings, old history and completions without effort. |
-| `effortCredited` | boolean | on repeat completions | `false` when this occurrence already recorded its effort decision. Omitted means `true`; entries without points still earn none. The original credited event keeps its timestamp and actual completer. |
+| `effortMinutes` | integer | when completing with effort | Snapshot of the item's minutes (1 to 6039). Missing on reopenings, old history and completions without effort. |
+| `effortCredited` | boolean | on repeat completions | `false` when this occurrence already recorded its effort decision. Omitted means `true`; entries without minutes still earn none. The original credited event keeps its timestamp and actual completer. |
 
-`calculateFairness(completions, memberIds, now)` computes current members' points and the total in the inclusive
+`calculateFairness(completions, memberIds, now)` computes current members' minutes and the total in the inclusive
 last-30-days window on the device. Reopenings and uncredited or missing snapshots are excluded. Former members'
-points are excluded from both their rows and the current total, without deleting history; rejoining restores
-still-recent contributions. Current members with no contributions remain at zero. No points means no measured
+minutes are excluded from both their rows and the current total, without deleting history; rejoining restores
+still-recent contributions. Current members with no contributions remain at zero. No effort means no measured
 share. Exact totals stay integer; the UI rounds percentages only, comparing against `1 / memberCount`.
 
 ### `spaces/{spaceId}/activity/{entryId}`

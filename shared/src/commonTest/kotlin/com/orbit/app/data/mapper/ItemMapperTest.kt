@@ -44,9 +44,9 @@ class ItemMapperTest {
         val base = StoredItem(title = "Bins", status = "open", createdBy = "a", createdAt = Instant.fromEpochSeconds(1))
         assertNull(mapItem("item", base)?.modules?.effort)
         val document = itemDocument("space", NewItem("Bins", modules = ItemModules(effort = Effort(4))), "a")
-        assertEquals(4, document.modules.effort?.points)
+        assertEquals(4, document.modules.effort?.minutes)
         assertEquals(Effort(4), mapItem("item", base.copy(modules = document.modules))?.modules?.effort)
-        for (invalid in listOf(0, 6)) {
+        for (invalid in listOf(0, 99 * 60 + 100)) {
             assertNull(
                 mapItem(
                     "item",
