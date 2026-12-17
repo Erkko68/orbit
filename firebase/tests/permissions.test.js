@@ -107,6 +107,8 @@ describe('Space permissions', () => {
       };
       await assertFails(item(db('charlie'), 'rota').update({ ...rolled, 'modules.assignment.assigneeIds': ['david'] }));
       await assertFails(item(db('charlie'), 'rota').update({ ...rolled, 'modules.schedule': { date: '2026-11-24' } }));
+      await assertFails(item(db('charlie'), 'rota').update({ ...rolled, 'modules.assignment.fair': true }));
+      await assertSucceeds(item(db('alice'), 'rota').update({ 'modules.assignment.fair': true }));
       await assertSucceeds(item(db('charlie'), 'rota').update(rolled));
     });
 

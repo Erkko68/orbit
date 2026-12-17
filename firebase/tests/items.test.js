@@ -157,6 +157,18 @@ describe('Items subcollection', () => {
     await assertFails(item.update({ status: 'done', completedBy: 'alice' }));
   });
 
+  it('allows a boolean fairness flag only on a rotation', async () => {
+    const db = testEnv.authenticatedContext('alice').firestore();
+    const items = db.collection('spaces/s1/items');
+    const draft = { spaceId: 's1', title: 'Bins', status: 'open', createdBy: 'alice', createdAt: serverTime() };
+    const rotation = { mode: 'rotation', assigneeIds: ['alice'], rotation: ['alice', 'charlie'] };
+    await assertFails(items.doc('fair').set({ ...draft, modules: { assignment: { ...rotation, fair: 'yes' } } }));
+    await assertSucceeds(items.doc('fair').set({ ...draft, modules: { assignment: { ...rotation, fair: true } } }));
+    await assertFails(items.doc('fair').update({ 'modules.assignment.fair': null }));
+    await assertFails(items.doc('fair').update({ 'modules.assignment': { mode: 'anyone', fair: true } }));
+    await assertSucceeds(items.doc('fair').update({ 'modules.assignment.fair': firebase.firestore.FieldValue.delete() }));
+  });
+
   it('lets any member reopen an item', async () => {
     const charlieDb = testEnv.authenticatedContext('charlie').firestore();
     const item = charlieDb.collection('spaces').doc('s1').collection('items').doc('item1');

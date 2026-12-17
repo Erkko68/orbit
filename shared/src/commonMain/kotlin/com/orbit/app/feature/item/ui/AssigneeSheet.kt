@@ -18,6 +18,7 @@ import com.orbit.app.core.designsystem.component.OrbitLabeledDivider
 import com.orbit.app.core.designsystem.component.OrbitIconButton
 import com.orbit.app.core.designsystem.component.OrbitSectionHeader
 import com.orbit.app.core.designsystem.component.OrbitSheet
+import com.orbit.app.core.designsystem.component.OrbitSwitchRow
 import com.orbit.app.core.designsystem.component.OrbitWarningText
 import com.orbit.app.core.designsystem.component.memberShape
 import com.orbit.app.core.designsystem.theme.OrbitTheme
@@ -31,6 +32,8 @@ import orbit.shared.generated.resources.assignment_move_up
 import orbit.shared.generated.resources.assignment_pick_member
 import orbit.shared.generated.resources.assignment_rotation
 import orbit.shared.generated.resources.assignment_rotation_add
+import orbit.shared.generated.resources.assignment_rotation_fair
+import orbit.shared.generated.resources.assignment_rotation_fair_hint
 import orbit.shared.generated.resources.assignment_rotation_hint
 import orbit.shared.generated.resources.schedule_save
 import orbit.shared.generated.resources.close
@@ -110,7 +113,8 @@ private fun MemberRows(state: ItemUiState, viewModel: ItemViewModel) {
  */
 @Composable
 private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
-    val turn = state.pickingRotation?.current
+    val rotation = state.pickingRotation ?: return
+    val turn = rotation.current
     val last = state.pickingRotationFaces.lastIndex
     Text(
         text = stringResource(Res.string.assignment_rotation_hint),
@@ -145,6 +149,15 @@ private fun RotationRows(state: ItemUiState, viewModel: ItemViewModel) {
             }
             OrbitCheck(member.id == turn, { viewModel.giveTurn(member.id) }, member.name, compact = true)
         }
+    }
+    OrbitGroup(listOf(rotation.fair), key = { Unit }, modifier = Modifier.fillMaxWidth()) { fair ->
+        OrbitSwitchRow(
+            title = stringResource(Res.string.assignment_rotation_fair),
+            checked = fair,
+            onCheckedChange = viewModel::setFairRotation,
+            supporting = stringResource(Res.string.assignment_rotation_fair_hint),
+            enabled = state.canSetFairRotation,
+        )
     }
     if (state.pickingOutsideRotationFaces.isNotEmpty()) {
         OrbitSectionHeader(stringResource(Res.string.assignment_rotation_add), Modifier.fillMaxWidth())

@@ -35,6 +35,7 @@ import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Cost
 import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.Item
+import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
@@ -43,8 +44,11 @@ import com.orbit.app.domain.model.Reminder
 import com.orbit.app.domain.model.Schedule
 import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ItemRepository
+import com.orbit.app.domain.usecase.EffortShare
+import com.orbit.app.domain.usecase.calculateFairness
 import com.orbit.app.domain.usecase.canDecline
 import com.orbit.app.domain.usecase.declined
+import com.orbit.app.domain.usecase.effortWindow
 import com.orbit.app.domain.usecase.itemCostExpense
 import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.nextTurn
@@ -57,6 +61,7 @@ import dev.gitlive.firebase.firestore.FieldsAndValuesUpdateDSL
 import dev.gitlive.firebase.firestore.FirebaseFirestore
 import dev.gitlive.firebase.firestore.Source
 import dev.gitlive.firebase.firestore.Timestamp
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -202,8 +207,9 @@ class FirestoreItemRepository(
         check(item.canDecline(userId)) { "Item $itemId cannot be declined by the signed-in user" }
         val assignment = checkNotNull(item.modules.assignment) { "Item $itemId has no assignment" }
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
-            val members = firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE)
-            nextTurn(rotation, members.documents.map { it.toMember() }, today())
+            val members = rotationMembers(spaceId)
+            val shares = if (rotation.fair) effortShares(spaceId, members, Clock.System.now()) else emptyList()
+            nextTurn(rotation, members, today(), shares, declining = true)
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, _) = declined(assignment, item.assignmentRecord, userId, turn)
@@ -275,11 +281,26 @@ class FirestoreItemRepository(
             .retryWhileRefused()
 
     override fun observeRecentCompletions(spaceId: String, since: Instant): Flow<List<Completion>> =
-        completions(spaceId)
-            .where { COMPLETED_AT greaterThanOrEqualTo Timestamp(since.epochSeconds, since.nanosecondsOfSecond) }
-            .snapshots.map { snapshot -> snapshot.documents.mapNotNull(::toCompletion) }
+        recentCompletions(spaceId, since).snapshots.map { snapshot -> snapshot.documents.mapNotNull(::toCompletion) }
             .flowOn(Dispatchers.Default)
             .retryWhileRefused()
+
+    private fun recentCompletions(spaceId: String, since: Instant) = completions(spaceId)
+        .where { COMPLETED_AT greaterThanOrEqualTo Timestamp(since.epochSeconds, since.nanosecondsOfSecond) }
+
+    private suspend fun rotationMembers(spaceId: String) =
+        firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE).documents.map { it.toMember() }
+
+    /** Uses current history when online and Firestore's cached history when offline. */
+    private suspend fun effortShares(
+        spaceId: String,
+        members: List<Member>,
+        now: Instant,
+        pending: Completion? = null,
+    ): List<EffortShare> {
+        val history = recentCompletions(spaceId, now - effortWindow).get().documents.mapNotNull(::toCompletion)
+        return calculateFairness(history + listOfNotNull(pending), members.map { it.userId }, now)
+    }
 
     /**
      * The item, its completion and the expense of its cost go in one batch, so the history never misses one nor has one
@@ -296,11 +317,21 @@ class FirestoreItemRepository(
             val members = checkNotNull(space.field<List<String>>("memberIds")) { "No members in $spaceId" }
             itemCostExpense(item, members, today())
         }
+        val completion = completions(spaceId).document
         // A rotation passes the item on with the roll-forward, to whoever is not away on the next occurrence.
         val rotation = item.modules.assignment as? Assignment.Rotation
         val turn = if (next != null && rotation != null) {
-            val members = firestore.collection(SPACES).document(spaceId).collection(MEMBERS).get(Source.CACHE)
-            nextTurn(rotation, members.documents.map { it.toMember() }, next.date)
+            val members = rotationMembers(spaceId)
+            val shares = if (rotation.fair) {
+                val now = Clock.System.now()
+                // Count this occurrence before assigning the next one; its completion is written in the batch below.
+                val pending = Completion(
+                    completion.id, itemId, userId, now,
+                    effortPoints = item.modules.effort?.points, effortCredited = !item.effortRecorded,
+                )
+                effortShares(spaceId, members, now, pending)
+            } else emptyList()
+            nextTurn(rotation, members, next.date, shares)
         } else {
             null
         }
@@ -327,9 +358,7 @@ class FirestoreItemRepository(
             effortPoints = item.modules.effort?.points,
             effortCredited = !item.effortRecorded,
         )
-        batch.set(completions(spaceId).document, entry) {
-            encodeDefaults = false
-        }
+        batch.set(completion, entry) { encodeDefaults = false }
         val moved = if (next == null) {
             emptyMap()
         } else {

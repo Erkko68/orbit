@@ -491,7 +491,14 @@ service cloud.firestore {
             );
         }
 
-        // A rotation passes the turn to the next member in its order, and changes nothing else (ADR 0015).
+        // Only a rotation can carry a boolean fairness flag. Older assignments need no flag.
+        function hasValidFairRotation() {
+          let assignment = assignmentOf(request.resource.data);
+          return assignment == null || !('fair' in assignment)
+            || (assignment.mode == 'rotation' && assignment.fair is bool);
+        }
+
+        // A rotation passes the turn to a member in its order, and changes nothing else (ADR 0015).
         function passesTurn(before, after) {
           return before.mode == 'rotation'
             && after.diff(before).affectedKeys().hasOnly(['assigneeIds'])
@@ -527,6 +534,7 @@ service cloud.firestore {
           && keepsReminder()
           && keepsCost()
           && startsWithoutReplies()
+          && hasValidFairRotation()
           && (allowsAfter('plan') || keepsToSelf(request.resource.data))
           && (!('cost' in request.resource.data.get('modules', {})) || allowsAfter('expenses'));
         allow update: if isMember(spaceId) && activeSpace(spaceId) && activeSpaceAfter(spaceId)
@@ -539,6 +547,7 @@ service cloud.firestore {
           && keepsEffortRecord()
           && keepsCost()
           && keepsReply()
+          && (!('assignment' in changedModules()) || hasValidFairRotation())
           && (allows(spaceId, 'plan') || plansOwn() || onlyDoes() || respondsToAssignment())
           && (!('cost' in changedModules()) || allows(spaceId, 'expenses'));
         allow delete: if isMember(spaceId) && activeSpace(spaceId) && activeSpaceAfter(spaceId)

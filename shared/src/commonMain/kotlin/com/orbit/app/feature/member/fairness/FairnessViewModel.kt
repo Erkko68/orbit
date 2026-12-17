@@ -8,6 +8,7 @@ import com.orbit.app.core.valueOrNull
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
 import com.orbit.app.domain.usecase.calculateFairness
+import com.orbit.app.domain.usecase.effortWindow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,14 +16,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
 /** One comparison per space, shared by the settings' member rows or the member page. */
 class FairnessViewModel(spaceId: String, items: ItemRepository, spaces: SpaceRepository) : ViewModel() {
     private val completionRetries = Channel<Unit>(Channel.CONFLATED)
     private val memberRetries = Channel<Unit>(Channel.CONFLATED)
-    private val since = Clock.System.now() - 30.days
+    private val since = Clock.System.now() - effortWindow
     private val now = flow {
         while (true) {
             emit(Unit)

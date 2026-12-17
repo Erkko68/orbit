@@ -1984,6 +1984,24 @@ class ItemViewModelTest {
     }
 
     @Test
+    fun fairRotationIsDraftedAndCanBeSavedOrDiscardedWithoutChangingTheTurn() = runTest {
+        val rotation = Assignment.Rotation(listOf("ana@orbit.app", "mika@orbit.app"), "ana@orbit.app")
+        val (model, id) = rotationModel(ItemModules(assignment = rotation))
+
+        model.openMemberPicker()
+        model.setFairRotation(true)
+        assertEquals(rotation.copy(fair = true), model.uiState.value.pickingRotation)
+        assertEquals(rotation, assignmentOf(id))
+        model.saveAssignment()
+        assertEquals(rotation.copy(fair = true), assignmentOf(id))
+
+        model.openMemberPicker()
+        model.setFairRotation(false)
+        model.dismissMemberPicker()
+        assertEquals(rotation.copy(fair = true), assignmentOf(id))
+    }
+
+    @Test
     fun aFailedChangeOfTheRotationIsSaidAndLeavesTheOrderAsItWas() = runTest {
         val order = listOf("ana@orbit.app", "mika@orbit.app")
         val controlled = ControlledItemRepository(items).apply { beforeWrite = { error("Write denied") } }
@@ -1999,6 +2017,7 @@ class ItemViewModelTest {
 
         model.openMemberPicker()
         model.giveTurn("mika@orbit.app")
+        model.setFairRotation(true)
         model.saveAssignment()
         assertTrue(model.uiState.value.failed)
         assertEquals(Assignment.Rotation(order, "ana@orbit.app"), assignmentOf(id))
