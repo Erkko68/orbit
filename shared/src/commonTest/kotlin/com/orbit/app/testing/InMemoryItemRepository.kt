@@ -15,6 +15,7 @@ import com.orbit.app.domain.repository.AuthRepository
 import com.orbit.app.domain.repository.ExpenseRepository
 import com.orbit.app.domain.repository.ItemRepository
 import com.orbit.app.domain.repository.SpaceRepository
+import com.orbit.app.domain.usecase.calculateFairness
 import com.orbit.app.domain.usecase.canDecline
 import com.orbit.app.domain.usecase.declined
 import com.orbit.app.domain.usecase.itemCostExpense
@@ -49,6 +50,7 @@ class InMemoryItemRepository(
     private val completions = MutableStateFlow(emptyMap<String, List<Completion>>())
     private var created = 0
     private var createdEntries = 0
+    private var createdCompletions = 0
 
     override fun observeItems(spaceId: String): Flow<List<Item>> = items.map { it[spaceId].orEmpty() }
 
@@ -126,7 +128,10 @@ class InMemoryItemRepository(
         val assignment = checkNotNull(item.modules.assignment)
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
             val members = checkNotNull(spaces) { "A rotation needs the space's members" }.observeMembers(spaceId).first()
-            nextTurn(rotation, members, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+            val shares = if (rotation.fair) {
+                calculateFairness(completions.value[spaceId].orEmpty(), members.map { it.userId }, Clock.System.now())
+            } else emptyList()
+            nextTurn(rotation, members, Clock.System.todayIn(TimeZone.currentSystemDefault()), shares, declining = true)
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, record) = declined(assignment, item.assignmentRecord, userId, turn)
@@ -171,10 +176,17 @@ class InMemoryItemRepository(
             val members = checkNotNull(spaces) { "A cost needs the space's members" }.observeMembers(spaceId).first()
             itemCostExpense(item, members.map { it.userId }, Clock.System.todayIn(TimeZone.currentSystemDefault()))
         }
+        val entry = Completion(
+            "completion-${++createdCompletions}", itemId, done.by, done.at,
+            effortPoints = item.modules.effort?.points, effortCredited = !item.effortRecorded,
+        )
         val rotation = item.modules.assignment as? Assignment.Rotation
         val turn = if (next != null && rotation != null) {
             val members = checkNotNull(spaces) { "A rotation needs the space's members" }.observeMembers(spaceId).first()
-            nextTurn(rotation, members, next.date)
+            val shares = if (rotation.fair) {
+                calculateFairness(completions.value[spaceId].orEmpty() + entry, members.map { it.userId }, done.at)
+            } else emptyList()
+            nextTurn(rotation, members, next.date, shares)
         } else {
             null
         }
@@ -191,29 +203,17 @@ class InMemoryItemRepository(
                 it.copy(status = done, costExpenseId = charged ?: it.costExpenseId, effortRecorded = true)
             }
         }
-        record(spaceId, itemId, done.by, false, item.modules.effort?.points, !item.effortRecorded)
+        record(spaceId, entry)
     }
 
     override suspend fun reopen(spaceId: String, itemId: String) {
         edit(spaceId, itemId) { it.copy(status = ItemStatus.Open, effortRecorded = true) }
-        record(spaceId, itemId, auth.requireUser().id, true, null, true)
+        record(spaceId, Completion(
+            "completion-${++createdCompletions}", itemId, auth.requireUser().id, Clock.System.now(), reopened = true,
+        ))
     }
 
-    private fun record(
-        spaceId: String,
-        itemId: String,
-        userId: String,
-        reopened: Boolean,
-        effortPoints: Int?,
-        effortCredited: Boolean
-    ) = completions.update { all ->
-        val entry = Completion("completion-${all.values.sumOf { it.size } + 1}",
-            itemId,
-            userId,
-            Clock.System.now(),
-            reopened,
-            effortPoints,
-            effortCredited)
+    private fun record(spaceId: String, entry: Completion) = completions.update { all ->
         all + (spaceId to listOf(entry) + all[spaceId].orEmpty())
     }
 

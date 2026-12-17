@@ -193,6 +193,8 @@ class SpaceItemsViewModel(
 /** Who has the item after it is done this time, as completing it decides (ADR 0015). Null when its turns do not move. */
 private fun Item.nextUp(members: List<Member>, today: LocalDate): String? {
     val rotation = modules.assignment as? Assignment.Rotation ?: return null
+    // A fair turn depends on the latest space-wide effort, including who actually completes this occurrence.
+    if (rotation.fair) return null
     return modules.rolledForward(today)?.let { nextTurn(rotation, members, it.date) }
 }
 

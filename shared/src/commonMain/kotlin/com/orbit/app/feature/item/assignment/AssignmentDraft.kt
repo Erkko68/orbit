@@ -10,6 +10,11 @@ data class AssignmentDraft(val assignment: Assignment?) {
     fun move(memberId: String, later: Boolean): AssignmentDraft =
         changed((assignment as? Assignment.Rotation)?.moved(memberId, later))
 
+    fun setFairRotation(fair: Boolean): AssignmentDraft {
+        val rotation = assignment as? Assignment.Rotation ?: return this
+        return copy(assignment = rotation.copy(fair = fair))
+    }
+
     fun toggleAnyone(): AssignmentDraft = changed(assignment.anyones())
 
     private fun changed(change: AssignmentChange?): AssignmentDraft =

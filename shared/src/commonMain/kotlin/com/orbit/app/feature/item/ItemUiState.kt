@@ -94,6 +94,7 @@ data class ItemUiState(
     val pickingMember: Boolean get() = assignmentDraft != null
     val canSaveAssignment: Boolean get() = canSubmit && pickingMember
     val canToggleRotation: Boolean get() = canSubmit && (pickingRotation != null || memberFaces.size >= 2)
+    val canSetFairRotation: Boolean get() = canSubmit && assignsOthers && pickingRotation != null
 
     /** Values shown by Who while its draft is open; the task row still shows the confirmed assignment. */
     val pickingAssignment: Assignment? get() = assignmentDraft?.assignment

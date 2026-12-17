@@ -21,6 +21,10 @@ Everything that reads an item (the agenda, the "mine" filter, the turn card, rem
 - The Who sheet offers it: "Take turns" starts a rotation on the members who have the item, or on everyone, tapping a member gives them the turn, and arrows reorder them. Turning it off leaves the item with the member whose turn it is. These choices edit the Who draft; Save confirms the assignment and closes the sheet, while dismissal discards the draft.
 - The rules do not look inside modules, so they need no change. The app checks that a rotation has two or more different members and that the current one is among them (`InvalidRotation`), and that the current one is in the space.
 
+### Fair rotation (#51)
+
+The Who sheet can opt a rotation into effort weighting. The completing device uses the same rolling 30-day credited effort as the fairness indicator, counting the completion in the batch before choosing the next turn. It skips former members and those away on the next occurrence date, then picks the lowest share, with the cyclic order breaking ties. The current member can be chosen again. A decline uses the same ranking for today but excludes the current member and credits no effort. Offline, the decision uses available cached history; an empty history ties every candidate. Existing rotations default to round-robin.
+
 ## Alternatives considered
 
 - **A separate `rotation` module next to the assignment**: two modules could disagree about who has the item, and every reader would have to merge them.

@@ -179,6 +179,18 @@ class ItemMapperTest {
     }
 
     @Test
+    fun aFairRotationReadsBackAsWrittenAndOlderRotationsDefaultToRoundRobin() {
+        val rotation = Assignment.Rotation(listOf("ana", "ben"), current = "ben", fair = true)
+        val document = assignmentDocument(rotation)
+
+        assertEquals(true, document.fair)
+        assertEquals(rotation, assignmentOf(document))
+        assertEquals(rotation.copy(fair = false), assignmentOf(
+            AssignmentDocument("rotation", assigneeIds = listOf("ben"), rotation = rotation.order),
+        ))
+    }
+
+    @Test
     fun whoAssignedAnItemAndHowItWasAnsweredAreStoredWithItsAssignmentAndReadBack() {
         val record = AssignmentRecord("ana", acceptedBy = setOf("ben"), declinedBy = setOf("cy"))
         val document = assignmentDocument(Assignment.ToMembers(setOf("ben")), record)

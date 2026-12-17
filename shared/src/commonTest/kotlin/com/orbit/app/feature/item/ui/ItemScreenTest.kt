@@ -620,6 +620,22 @@ class ItemScreenTest : ComposeTest() {
     }
 
     @Test
+    fun fairRotationAppearsOnlyForTurnsAndIsSavedWithTheAssignment() = runComposeUiTest {
+        val id = createItem(NewItem("Bins"))
+        val viewModel = model(id, items)
+        setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
+
+        runOnIdle { viewModel.openMemberPicker() }
+        onNodeWithText("Fair rotation").assertDoesNotExist()
+        onNodeWithText("Take turns").performScrollTo().performClick()
+        onNodeWithText("Fair rotation").performScrollTo().performClick()
+        assertEquals(null, assignmentOf(id))
+        onNodeWithText("Save").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(true, (assignmentOf(id) as Assignment.Rotation).fair)
+    }
+
+    @Test
     fun anAssigneeSeesWhoGaveThemTheItemAndAcceptsIt() = runComposeUiTest {
         val id = createItem(NewItem("Bins", modules = ItemModules(assignment = Assignment.ToMembers(setOf("mika")))))
         runBlocking { auth.signIn("mika", "secret") }

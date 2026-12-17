@@ -84,12 +84,15 @@ internal fun assignmentDocument(assignment: Assignment, record: AssignmentRecord
     val base = when (assignment) {
         is Assignment.ToMembers -> AssignmentDocument("member", assignment.assigneeIds.toList())
         Assignment.Anyone -> AssignmentDocument("anyone")
-        is Assignment.Rotation -> AssignmentDocument("rotation", listOf(assignment.current), rotation = assignment.order)
+        is Assignment.Rotation -> AssignmentDocument(
+            "rotation", listOf(assignment.current), rotation = assignment.order, fair = assignment.fair,
+        )
     }
     return AssignmentDocument(
         mode = base.mode,
         assigneeIds = base.assigneeIds,
         rotation = base.rotation,
+        fair = base.fair,
         assignedBy = record.assignedBy,
         acceptedBy = record.acceptedBy.toList().takeIf { it.isNotEmpty() },
         declinedBy = record.declinedBy.toList().takeIf { it.isNotEmpty() },
@@ -228,7 +231,7 @@ internal fun assignmentOf(document: AssignmentDocument): Assignment? {
 private fun rotationOf(document: AssignmentDocument, current: Set<String>): Assignment.Rotation? {
     val order = document.rotation.orEmpty()
     val turn = current.singleOrNull() ?: return null
-    return Assignment.Rotation(order, turn).takeIf { order.size >= 2 && order.distinct() == order && turn in order }
+    return Assignment.Rotation(order, turn, document.fair).takeIf { order.size >= 2 && order.distinct() == order && turn in order }
 }
 
 /** Entries without text are left by a tick on a removed entry, and skipped. */

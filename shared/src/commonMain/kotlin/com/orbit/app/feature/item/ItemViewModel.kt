@@ -336,6 +336,10 @@ class ItemViewModel(
         if (state.assignsOthers) updateAssignment { it.toggleRotation(state.memberFaces.map { face -> face.id }) }
     }
 
+    fun setFairRotation(fair: Boolean) {
+        if (uiState.value.canSetFairRotation) updateAssignment { it.setFairRotation(fair) }
+    }
+
     fun giveTurn(memberId: String) {
         if (uiState.value.assignsOthers) updateAssignment { it.giveTurn(memberId) }
     }
