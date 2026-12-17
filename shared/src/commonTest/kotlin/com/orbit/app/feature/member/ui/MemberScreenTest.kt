@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,7 +83,8 @@ class MemberScreenTest : ComposeTest() {
             )
             items.complete("space-1", id, null)
         }
-        waitForIdle()
+        // The share comes from the fairness ViewModel's flow, which iOS's waitForIdle does not always wait for.
+        waitUntil(timeoutMillis = 5_000L) { onAllNodesWithText("100% · equal share 33%").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("100% · equal share 33%").performScrollTo().assertIsDisplayed()
         onNodeWithText("1 h 30 min of 1 h 30 min · rounded percentages").performScrollTo().assertIsDisplayed()
     }

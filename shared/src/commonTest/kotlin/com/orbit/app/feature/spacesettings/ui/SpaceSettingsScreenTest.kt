@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -149,7 +150,8 @@ class SpaceSettingsScreenTest : ComposeTest() {
             )
             items.complete("space-1", id, null)
         }
-        waitForIdle()
+        // The share comes from the fairness ViewModel's flow, which iOS's waitForIdle does not always wait for.
+        waitUntil(timeoutMillis = 5_000L) { onAllNodesWithText("100% · equal share 33%").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("100% · equal share 33%").performScrollTo().assertIsDisplayed()
         onNodeWithText("Effort · last 30 days").performScrollTo().assertIsDisplayed()
     }
