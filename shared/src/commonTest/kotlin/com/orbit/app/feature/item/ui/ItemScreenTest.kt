@@ -27,6 +27,7 @@ import com.orbit.app.core.designsystem.theme.OrbitTheme
 import com.orbit.app.domain.model.Assignment
 import com.orbit.app.domain.model.Checklist
 import com.orbit.app.domain.model.ChecklistEntry
+import com.orbit.app.domain.model.Effort
 import com.orbit.app.domain.model.ItemModules
 import com.orbit.app.domain.model.ItemStatus
 import com.orbit.app.domain.model.NewItem
@@ -621,7 +622,7 @@ class ItemScreenTest : ComposeTest() {
 
     @Test
     fun fairRotationAppearsOnlyForTurnsAndIsSavedWithTheAssignment() = runComposeUiTest {
-        val id = createItem(NewItem("Bins"))
+        val id = createItem(NewItem("Bins", modules = ItemModules(effort = Effort(2))))
         val viewModel = model(id, items)
         setContent { OrbitTheme { ItemScreen("space-1", id, {}, viewModel = viewModel) } }
 

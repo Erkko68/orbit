@@ -194,7 +194,7 @@ class SpaceItemsViewModel(
 private fun Item.nextUp(members: List<Member>, today: LocalDate): String? {
     val rotation = modules.assignment as? Assignment.Rotation ?: return null
     // A fair turn depends on the latest space-wide effort, including who actually completes this occurrence.
-    if (rotation.fair) return null
+    if (modules.fairTurns) return null
     return modules.rolledForward(today)?.let { nextTurn(rotation, members, it.date) }
 }
 

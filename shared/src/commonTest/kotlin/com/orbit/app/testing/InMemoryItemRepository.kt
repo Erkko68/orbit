@@ -7,6 +7,7 @@ import com.orbit.app.domain.model.ChecklistEntry
 import com.orbit.app.domain.model.Completion
 import com.orbit.app.domain.model.Item
 import com.orbit.app.domain.model.ItemStatus
+import com.orbit.app.domain.model.Member
 import com.orbit.app.domain.model.Module
 import com.orbit.app.domain.model.ModuleType
 import com.orbit.app.domain.model.NewItem
@@ -22,6 +23,7 @@ import com.orbit.app.domain.usecase.itemCostExpense
 import com.orbit.app.domain.usecase.mustReply
 import com.orbit.app.domain.usecase.nextTurn
 import com.orbit.app.domain.usecase.recordAfterWrite
+import com.orbit.app.domain.usecase.turnLoad
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -128,16 +130,21 @@ class InMemoryItemRepository(
         val assignment = checkNotNull(item.modules.assignment)
         val turn = (assignment as? Assignment.Rotation)?.let { rotation ->
             val members = checkNotNull(spaces) { "A rotation needs the space's members" }.observeMembers(spaceId).first()
-            val shares = if (rotation.fair) {
-                calculateFairness(completions.value[spaceId].orEmpty(), members.map { it.userId }, Clock.System.now())
-            } else emptyList()
-            nextTurn(rotation, members, Clock.System.todayIn(TimeZone.currentSystemDefault()), shares, declining = true)
+            val load = if (item.modules.fairTurns) fairLoad(spaceId, members, itemId, Clock.System.now()) else emptyMap()
+            nextTurn(rotation, members, Clock.System.todayIn(TimeZone.currentSystemDefault()), load, declining = true)
                 .also { check(it != rotation.current) { "Nobody else can take item $itemId" } }
         }
         val (after, record) = declined(assignment, item.assignmentRecord, userId, turn)
         item.assignmentRecord.assignedBy?.takeIf { it != userId }?.let { declinesTold += itemId to it }
         edit(spaceId, itemId) { it.copy(modules = it.modules.with(after), assignmentRecord = record) }
     }
+
+    private fun fairLoad(spaceId: String, members: List<Member>, itemId: String, now: Instant, pending: Completion? = null) =
+        turnLoad(
+            calculateFairness(completions.value[spaceId].orEmpty() + listOfNotNull(pending), members.map { it.userId }, now),
+            items.value[spaceId].orEmpty(),
+            itemId,
+        )
 
     override suspend fun setEntryChecked(spaceId: String, itemId: String, entryId: String, checked: Boolean) =
         editEntry(spaceId, itemId, entryId) { it.copy(checked = checked) }
@@ -183,10 +190,8 @@ class InMemoryItemRepository(
         val rotation = item.modules.assignment as? Assignment.Rotation
         val turn = if (next != null && rotation != null) {
             val members = checkNotNull(spaces) { "A rotation needs the space's members" }.observeMembers(spaceId).first()
-            val shares = if (rotation.fair) {
-                calculateFairness(completions.value[spaceId].orEmpty() + entry, members.map { it.userId }, done.at)
-            } else emptyList()
-            nextTurn(rotation, members, next.date, shares)
+            val load = if (item.modules.fairTurns) fairLoad(spaceId, members, itemId, done.at, entry) else emptyMap()
+            nextTurn(rotation, members, next.date, load)
         } else {
             null
         }

@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Take turns</string>
     <string name="assignment_rotation_hint">Tap a member to give them the turn.</string>
     <string name="assignment_rotation_fair">Fair rotation</string>
-    <string name="assignment_rotation_fair_hint">Give the next turn to the available member who logged the least effort in the last 30 days. Ties follow the rotation order.</string>
+    <string name="assignment_rotation_fair_hint">Give the next turn to the available member with the least effort, done in the last 30 days or waiting for them. Ties follow the rotation order. Needs the item’s effort.</string>
     <string name="assignment_rotation_add">Add to the order</string>
     <string name="assignment_move_up">Move %1$s earlier</string>
     <string name="assignment_move_down">Move %1$s later</string>

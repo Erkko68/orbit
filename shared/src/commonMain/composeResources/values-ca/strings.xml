@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Per torns</string>
     <string name="assignment_rotation_hint">Toca un membre per donar-li el torn.</string>
     <string name="assignment_rotation_fair">Rotació equitativa</string>
-    <string name="assignment_rotation_fair_hint">El torn següent és per al membre disponible que hagi registrat menys esforç en els darrers 30 dies. En cas d’empat, se segueix l’ordre de rotació.</string>
+    <string name="assignment_rotation_fair_hint">El torn següent és per al membre disponible amb menys esforç, fet en els darrers 30 dies o pendent. En cas d’empat, se segueix l’ordre de rotació. Necessita l’esforç de l’element.</string>
     <string name="assignment_rotation_add">Afegeix a l'ordre</string>
     <string name="assignment_move_up">Puja %1$s</string>
     <string name="assignment_move_down">Baixa %1$s</string>

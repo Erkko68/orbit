@@ -490,7 +490,7 @@
     <string name="assignment_rotation">Por turnos</string>
     <string name="assignment_rotation_hint">Toca a un miembro para darle el turno.</string>
     <string name="assignment_rotation_fair">Rotación equitativa</string>
-    <string name="assignment_rotation_fair_hint">El siguiente turno es para el miembro disponible que haya registrado menos esfuerzo en los últimos 30 días. En caso de empate, se sigue el orden de rotación.</string>
+    <string name="assignment_rotation_fair_hint">El siguiente turno es para el miembro disponible con menos esfuerzo, hecho en los últimos 30 días o pendiente. En caso de empate, se sigue el orden de rotación. Necesita el esfuerzo del elemento.</string>
     <string name="assignment_rotation_add">Añadir al orden</string>
     <string name="assignment_move_up">Subir a %1$s</string>
     <string name="assignment_move_down">Bajar a %1$s</string>
