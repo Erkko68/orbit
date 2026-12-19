@@ -12,7 +12,7 @@ Three things have changed since:
 
 - **The assistant runs on our own server** ([ADR 0007](0007-assistant-on-our-own-server.md)). A call costs no tokens. What it costs is the machine's time: one server answers one model call at a time, so the quota protects capacity, not a bill.
 - **Receipts are read on the phone** ([ADR 0024](0024-receipt-lines-read-on-the-phone.md)). A scan asks no model, so it costs us nothing.
-- **Templates (#105) and the personal space (#108) shipped to everyone.** Sprint 0 had templates in Plus.
+- **Templates (#105) shipped to everyone.** Sprint 0 had them in Plus.
 
 Monetisation itself went to the backlog in Sprint 3 planning (#330, ROADMAP.md), and [ADR 0017](0017-monetisation-spike-revenuecat-and-admob.md) proposed simulated billing behind a domain interface. #117 to #122 still say "to be refined". This ADR is that refinement: what each plan includes, at what price, where ads may show, and the order to build it.
 
