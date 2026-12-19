@@ -89,11 +89,13 @@ private fun totalRow(rows: List<String>, decimals: Int): IndexedValue<Long>? =
     rows.indices.mapNotNull { index ->
         val lower = rows[index].lowercase()
         if (TOTAL_WORDS.none { it in lower } || NOT_THE_TOTAL.any { it in lower }) return@mapNotNull null
-        val amount = lastAmount(rows[index], decimals)
-            ?: rows.getOrNull(index + 1)?.takeIf { next -> next.none { it.isLetter() } }?.let { lastAmount(it, decimals) }
-            ?: return@mapNotNull null
-        IndexedValue(index, amount)
+        val amount = lastAmount(rows[index], decimals) ?: amountBelow(rows, index, decimals)
+        amount?.let { IndexedValue(index, it) }
     }.maxByOrNull { it.value }
+
+/** The amount on the row under [index], when that row is only numbers: a total printed below its word. */
+private fun amountBelow(rows: List<String>, index: Int, decimals: Int): Long? =
+    rows.getOrNull(index + 1)?.takeIf { next -> next.none { it.isLetter() } }?.let { lastAmount(it, decimals) }
 
 /** The name at the top of the receipt: the first of its opening rows that reads as a name, not as numbers. */
 fun findReceiptMerchant(rows: List<String>): String? =

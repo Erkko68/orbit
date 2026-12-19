@@ -223,34 +223,7 @@ fun SpaceSettingsScreen(
         if (state.role != null) {
             MemberPermissions(state, viewModel)
             if (!state.readOnly) NotificationsSection(notificationsViewModel)
-            OrbitActionGroup(
-                listOfNotNull(
-                    OrbitAction(
-                        title = stringResource(
-                            if (state.archived == true) Res.string.space_restore else Res.string.space_archive,
-                        ),
-                        supporting = stringResource(
-                            if (state.archived == true) Res.string.spaces_section else Res.string.spaces_archived,
-                        ),
-                        icon = if (state.archived == true) Res.drawable.ic_undo else Res.drawable.ic_group,
-                        shape = OrbitShape.Cookie,
-                        onClick = viewModel::openArchiveConfirmation,
-                    ).takeIf { state.canChangeArchive },
-                    OrbitAction(
-                        title = stringResource(
-                            if (state.deletes) Res.string.space_settings_delete else Res.string.space_settings_leave,
-                        ),
-                        supporting = stringResource(
-                            if (state.deletes) Res.string.space_settings_delete_body else Res.string.space_settings_leave_body,
-                        ),
-                        icon = if (state.deletes) Res.drawable.ic_delete else Res.drawable.ic_logout,
-                        shape = OrbitShape.Burst,
-                        onClick = viewModel::confirmExit,
-                        danger = true,
-                    ).takeUnless { state.readOnly },
-                ),
-                Modifier.fillMaxWidth(),
-            )
+            ExitActions(state, viewModel)
         }
     }
     if (state.renaming && !state.readOnly) RenameSheet(state, viewModel)
@@ -274,6 +247,39 @@ fun SpaceSettingsScreen(
     if (invite.open && !state.readOnly) InviteSheet(invite, inviteViewModel, sharer)
     if (state.confirmingExit && !state.readOnly) ExitDialog(state, viewModel)
     state.archiveTarget?.let { ArchiveConfirmation(state, it, viewModel) }
+}
+
+/** The way out of the space: archive or restore it, and delete or leave it, as the member's role allows. */
+@Composable
+private fun ExitActions(state: SpaceSettingsUiState, viewModel: SpaceSettingsViewModel) {
+    OrbitActionGroup(
+        listOfNotNull(
+            OrbitAction(
+                title = stringResource(
+                    if (state.archived == true) Res.string.space_restore else Res.string.space_archive,
+                ),
+                supporting = stringResource(
+                    if (state.archived == true) Res.string.spaces_section else Res.string.spaces_archived,
+                ),
+                icon = if (state.archived == true) Res.drawable.ic_undo else Res.drawable.ic_group,
+                shape = OrbitShape.Cookie,
+                onClick = viewModel::openArchiveConfirmation,
+            ).takeIf { state.canChangeArchive },
+            OrbitAction(
+                title = stringResource(
+                    if (state.deletes) Res.string.space_settings_delete else Res.string.space_settings_leave,
+                ),
+                supporting = stringResource(
+                    if (state.deletes) Res.string.space_settings_delete_body else Res.string.space_settings_leave_body,
+                ),
+                icon = if (state.deletes) Res.drawable.ic_delete else Res.drawable.ic_logout,
+                shape = OrbitShape.Burst,
+                onClick = viewModel::confirmExit,
+                danger = true,
+            ).takeUnless { state.readOnly },
+        ),
+        Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
