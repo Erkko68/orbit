@@ -34,6 +34,7 @@ An ADR records one decision that shapes the code: the context, what was decided,
 | [0027](0027-calendar-and-tasks-in-one-and-the-assistant-as-a-chat.md) | Calendar and Tasks are one destination, and the assistant is a chat with its plan inside | Proposed |
 | [0028](0028-shared-space-archive.md) | Archived spaces are read-only for all members | Proposed |
 | [0029](0029-effort-as-time.md) | Effort is the time an item takes, in minutes on the time wheel | Proposed |
+| [0030](0030-monetisation-plan.md) | Free, Plus and Home differ only in the assistant and the ads; monetisation waits in the backlog in a fixed order | Proposed |
 
 ## Writing one
 
