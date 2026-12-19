@@ -308,6 +308,33 @@ class FirestoreItemRepository(
     }
 
     /**
+     * Who has a rotating [item] after this completion: it passes on with the roll-forward, to whoever is not away on
+     * the [next] occurrence, or null when the item does not rotate. With fair turns, this occurrence is counted before
+     * the next one is assigned, since its completion ([completionId]) is only written in the batch.
+     */
+    private suspend fun turnAfter(
+        spaceId: String,
+        item: Item,
+        next: Schedule,
+        completionId: String,
+        userId: String,
+    ): String? {
+        val rotation = item.modules.assignment as? Assignment.Rotation ?: return null
+        val members = rotationMembers(spaceId)
+        val load = if (item.modules.fairTurns) {
+            val now = Clock.System.now()
+            val pending = Completion(
+                completionId, item.id, userId, now,
+                effortMinutes = item.modules.effort?.minutes, effortCredited = !item.effortRecorded,
+            )
+            fairLoad(spaceId, members, item.id, now, pending)
+        } else {
+            emptyMap()
+        }
+        return nextTurn(rotation, members, next.date, load)
+    }
+
+    /**
      * The item, its completion and the expense of its cost go in one batch, so the history never misses one nor has one
      * too many, and a charge never lands without its completion (ADR 0014). The activity history (#83) gets the
      * completion, with the date and turn a roll-forward moves, and the charge. The item and the members come from the
@@ -323,23 +350,8 @@ class FirestoreItemRepository(
             itemCostExpense(item, members, today())
         }
         val completion = completions(spaceId).document
-        // A rotation passes the item on with the roll-forward, to whoever is not away on the next occurrence.
         val rotation = item.modules.assignment as? Assignment.Rotation
-        val turn = if (next != null && rotation != null) {
-            val members = rotationMembers(spaceId)
-            val load = if (item.modules.fairTurns) {
-                val now = Clock.System.now()
-                // Count this occurrence before assigning the next one; its completion is written in the batch below.
-                val pending = Completion(
-                    completion.id, itemId, userId, now,
-                    effortMinutes = item.modules.effort?.minutes, effortCredited = !item.effortRecorded,
-                )
-                fairLoad(spaceId, members, itemId, now, pending)
-            } else emptyMap()
-            nextTurn(rotation, members, next.date, load)
-        } else {
-            null
-        }
+        val turn = next?.let { turnAfter(spaceId, item, it, completion.id, userId) }
         val charge = firestore.collection(SPACES).document(spaceId).collection(EXPENSES).document
         val batch = firestore.batch()
         batch.updateFields(items(spaceId).document(itemId)) {

@@ -145,22 +145,32 @@ def checked_adjustment(answer: object, request: Adjustment) -> dict:
     used: set[str] = set()
     items = []
     for index, entry in enumerate(answer["items"]):
-        entry = entry if isinstance(entry, dict) else {}
-        source = entry.get("from")
-        source = source if source in request.proposals and source not in used else None
-        item = _checked_item(entry.get("item"), request.space, index)
-        if source is not None:
-            used.add(source)
-            items.append({"from": source, "item": item if item is not None else request.proposals[source]})
-        elif item is not None:
-            items.append({"item": item})
-        else:
-            logging.warning("Dropped proposal %d of the adjustment: no item and no proposal it keeps", index)
+        adjusted_entry = _adjusted_entry(entry, request, used, index)
+        if adjusted_entry is not None:
+            items.append(adjusted_entry)
     adjusted = {"version": ADJUSTMENT_VERSION, "items": items}
     reply = answer.get("reply")
     if isinstance(reply, str) and reply.strip():
         adjusted["reply"] = reply.strip()[:MAX_REPLY]
     return adjusted
+
+
+def _adjusted_entry(entry: object, request: Adjustment, used: set[str], index: int) -> dict | None:
+    """
+    One entry of the answer: a proposal it keeps (changed, or as the app sent it), a new item, or None, which is logged.
+    A proposal it keeps is added to [used], so a second entry naming it is a new item or nothing.
+    """
+    entry = entry if isinstance(entry, dict) else {}
+    source = entry.get("from")
+    source = source if source in request.proposals and source not in used else None
+    item = _checked_item(entry.get("item"), request.space, index)
+    if source is not None:
+        used.add(source)
+        return {"from": source, "item": item if item is not None else request.proposals[source]}
+    if item is not None:
+        return {"item": item}
+    logging.warning("Dropped proposal %d of the adjustment: no item and no proposal it keeps", index)
+    return None
 
 
 def _checked_item(item: object, space: Interview, index: int) -> dict | None:

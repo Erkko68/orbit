@@ -8,6 +8,7 @@ import com.orbit.app.data.mapper.PERMISSIONS
 import com.orbit.app.data.mapper.PERMISSION_EXPENSES
 import com.orbit.app.data.mapper.PERMISSION_INVITE
 import com.orbit.app.data.mapper.PERMISSION_PLAN
+import com.orbit.app.data.mapper.StoredSpace
 import com.orbit.app.data.mapper.mapSpace
 import com.orbit.app.data.mapper.ownerMemberDocument
 import com.orbit.app.data.mapper.roleValue
@@ -238,14 +239,16 @@ class FirestoreSpaceRepository(
 
     private fun toSpace(document: DocumentSnapshot): Space? =
         mapSpace(
-            id = document.id,
-            name = document.field("name"),
-            accent = document.field("accent"),
-            memberIds = document.field("memberIds"),
-            formerMembers = document.field("formerMembers"),
-            currency = document.field("currency"),
-            permissions = document.field(PERMISSIONS),
-            archived = document.field("archived"),
+            document.id,
+            StoredSpace(
+                name = document.field("name"),
+                accent = document.field("accent"),
+                memberIds = document.field("memberIds"),
+                formerMembers = document.field("formerMembers"),
+                currency = document.field("currency"),
+                permissions = document.field(PERMISSIONS),
+                archived = document.field("archived"),
+            ),
         ).also {
             if (it == null) Logger.w { "Skipping the malformed space ${document.id}" }
         }
