@@ -9,29 +9,31 @@ import com.orbit.app.domain.model.Space
 import kotlinx.datetime.LocalDate
 import dev.gitlive.firebase.firestore.Timestamp
 
+/** A space's fields as read, each null when missing or not of the expected type. */
+internal data class StoredSpace(
+    val name: String? = null,
+    val accent: Int? = null,
+    val memberIds: List<String>? = null,
+    val formerMembers: Map<String, String>? = null,
+    val currency: String? = null,
+    val permissions: Map<String, Boolean>? = null,
+    val archived: Boolean? = null,
+)
+
 /**
  * A space from the fields of its document, or null when it has no name: a malformed document is
  * skipped by the caller instead of crashing the list.
  */
-internal fun mapSpace(
-    id: String,
-    name: String?,
-    accent: Int?,
-    memberIds: List<String>?,
-    formerMembers: Map<String, String>? = null,
-    currency: String? = null,
-    permissions: Map<String, Boolean>? = null,
-    archived: Boolean? = null,
-): Space? = name?.let {
+internal fun mapSpace(id: String, stored: StoredSpace): Space? = stored.name?.let {
     Space(
         id = id,
         name = it,
-        accent = accent ?: 0,
-        memberIds = memberIds.orEmpty(),
-        formerMembers = formerMembers.orEmpty(),
-        currency = currency ?: DEFAULT_CURRENCY,
-        permissions = permissionsOf(permissions.orEmpty()),
-        archived = archived == true,
+        accent = stored.accent ?: 0,
+        memberIds = stored.memberIds.orEmpty(),
+        formerMembers = stored.formerMembers.orEmpty(),
+        currency = stored.currency ?: DEFAULT_CURRENCY,
+        permissions = permissionsOf(stored.permissions.orEmpty()),
+        archived = stored.archived == true,
     )
 }
 

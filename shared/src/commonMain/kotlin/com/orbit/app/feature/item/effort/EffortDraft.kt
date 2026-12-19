@@ -27,8 +27,14 @@ data class EffortDraft(
     companion object {
         /** The sheet opened on what the item has, or on how long its schedule says it takes, or on nothing. */
         fun of(effort: Effort?, duration: Duration?): EffortDraft {
-            val total = effort?.minutes ?: duration?.inWholeMinutes?.toInt()?.takeIf { it in Effort.MINUTES } ?: 0
+            val total = effort?.minutes ?: scheduledMinutes(duration)
             return EffortDraft(total / MINUTES_PER_HOUR, total % MINUTES_PER_HOUR)
+        }
+
+        /** How long the schedule says the item takes, when the wheel can show it, else nothing. */
+        private fun scheduledMinutes(duration: Duration?): Int {
+            val minutes = duration?.inWholeMinutes?.toInt()
+            return if (minutes != null && minutes in Effort.MINUTES) minutes else 0
         }
     }
 }

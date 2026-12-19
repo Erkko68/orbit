@@ -16,35 +16,44 @@ class SpaceMapperTest {
     @Test
     fun theNamesOfThoseWhoLeftAreKept() {
         val former = mapOf("eve" to "Eve")
-        val space = mapSpace("space-1", name = "Flat 4B", accent = 1, memberIds = listOf("ana"), formerMembers = former)
+        val space = mapSpace(
+            "space-1",
+            StoredSpace(name = "Flat 4B", accent = 1, memberIds = listOf("ana"), formerMembers = former),
+        )
 
         assertEquals(former, space?.formerMembers)
     }
 
     @Test
     fun mapsASpaceFromItsFields() {
-        val space = mapSpace("space-1", name = "Flat 4B", accent = 2, memberIds = listOf("ana", "ben"))
+        val space = mapSpace("space-1", StoredSpace(name = "Flat 4B", accent = 2, memberIds = listOf("ana", "ben")))
 
         assertEquals(Space("space-1", "Flat 4B", accent = 2, memberIds = listOf("ana", "ben")), space)
     }
 
     @Test
     fun fillsInWhatAnOlderOrOfflineSpaceLacks() {
-        val space = mapSpace("space-1", name = "Flat 4B", accent = null, memberIds = null, formerMembers = null)
+        val space = mapSpace(
+            "space-1",
+            StoredSpace(name = "Flat 4B", accent = null, memberIds = null, formerMembers = null),
+        )
 
         assertEquals(Space("space-1", "Flat 4B", accent = 0, memberIds = emptyList()), space)
     }
 
     @Test
     fun aMissingPermissionKeepsItsDefault() {
-        val space = mapSpace("space-1", name = "Flat 4B", accent = 0, memberIds = null, permissions = mapOf("plan" to false))
+        val space = mapSpace(
+            "space-1",
+            StoredSpace(name = "Flat 4B", accent = 0, memberIds = null, permissions = mapOf("plan" to false)),
+        )
 
         assertEquals(Permissions(plan = false, expenses = true, invite = false), space?.permissions)
     }
 
     @Test
     fun skipsASpaceWithoutAName() {
-        assertNull(mapSpace("space-1", name = null, accent = 1, memberIds = listOf("ana")))
+        assertNull(mapSpace("space-1", StoredSpace(name = null, accent = 1, memberIds = listOf("ana"))))
     }
 
     @Test
@@ -98,8 +107,8 @@ class SpaceMapperTest {
 
     @Test
     fun aSpaceFromBeforeCurrenciesCountsInEuros() {
-        assertEquals("EUR", mapSpace("flat", "Flat 4B", 0, listOf("ana"))?.currency)
-        assertEquals("JPY", mapSpace("flat", "Flat 4B", 0, listOf("ana"), currency = "JPY")?.currency)
+        assertEquals("EUR", mapSpace("flat", StoredSpace("Flat 4B", 0, listOf("ana")))?.currency)
+        assertEquals("JPY", mapSpace("flat", StoredSpace("Flat 4B", 0, listOf("ana"), currency = "JPY"))?.currency)
     }
 
     @Test
