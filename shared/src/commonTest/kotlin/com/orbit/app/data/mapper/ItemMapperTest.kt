@@ -62,7 +62,7 @@ class ItemMapperTest {
     private val stored = StoredItem(title = "Buy milk", status = "open", createdBy = "ana", createdAt = createdAt)
 
     private val modules = ItemModules(
-        schedule = Schedule(LocalDate(2026, 10, 9), time = LocalTime(20, 0), duration = 90.minutes),
+        schedule = Schedule(LocalDate(2026, 10, 9), time = LocalTime(20, 0)),
         recurrence = Recurrence.Weeks(2, setOf(DayOfWeek.FRIDAY, DayOfWeek.MONDAY), until = LocalDate(2027, 1, 1)),
         assignment = Assignment.ToMembers(setOf("ben")),
         checklist = Checklist(
@@ -102,7 +102,6 @@ class ItemMapperTest {
         assertEquals("2026-10-09", schedule.date)
         assertEquals("20:00", schedule.time)
         assertNull(schedule.endDate)
-        assertEquals(90, schedule.durationMinutes)
         assertEquals("member", document.assignment!!.mode)
         assertEquals(listOf("ben"), document.assignment.assigneeIds)
         val milk = document.checklist!!.entries.getValue("e2")

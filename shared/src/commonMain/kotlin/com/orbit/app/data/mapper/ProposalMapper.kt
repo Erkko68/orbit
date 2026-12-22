@@ -120,9 +120,7 @@ internal fun proposalDocument(item: NewItem, members: List<String>): ItemProposa
         description = item.description,
         modules = ProposedModulesDocument(
             schedule = modules.schedule?.let {
-                ProposedScheduleDocument(
-                    it.date.toString(), it.time?.toString(), it.endDate?.toString(), it.duration?.inWholeMinutes?.toInt(),
-                )
+                ProposedScheduleDocument(it.date.toString(), it.time?.toString(), it.endDate?.toString())
             },
             recurrence = modules.recurrence?.let(::proposedRecurrence),
             assignment = when (val assignment = modules.assignment) {
@@ -194,7 +192,6 @@ private fun modulesOf(document: ProposedModulesDocument, members: List<String>):
                 date = LocalDate.parse(schedule.date),
                 time = schedule.time?.let(LocalTime::parse),
                 endDate = schedule.endDate?.let(LocalDate::parse),
-                duration = schedule.durationMinutes?.minutes,
             )
         },
         recurrence = document.recurrence?.let(::recurrenceOf),

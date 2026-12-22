@@ -4,7 +4,7 @@
     {
       "title": "Portar els nens a l'escola",
       "modules": {
-        "schedule": {"date": "2026-11-09", "time": "08:30", "durationMinutes": 30},
+        "schedule": {"date": "2026-11-09", "time": "08:30"},
         "recurrence": {"unit": "week", "every": 1, "weekdays": [1, 2, 3, 4, 5], "until": "2027-06-22"},
         "assignment": {"mode": "member", "assignees": ["m2", "m3"]}
       }

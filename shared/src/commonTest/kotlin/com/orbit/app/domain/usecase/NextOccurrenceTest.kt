@@ -15,7 +15,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class NextOccurrenceTest {
@@ -113,9 +112,9 @@ class NextOccurrenceTest {
     }
 
     @Test
-    fun aWindowMovesWithItsStartAndKeepsTimeAndDuration() {
+    fun aWindowMovesWithItsStartAndKeepsItsTime() {
         val window = Schedule(LocalDate(2026, 11, 6), endDate = LocalDate(2026, 11, 8))
-        val timed = Schedule(LocalDate(2026, 11, 6), time = LocalTime(20, 0), duration = 30.minutes)
+        val timed = Schedule(LocalDate(2026, 11, 6), time = LocalTime(20, 0))
 
         assertEquals(
             Schedule(LocalDate(2026, 11, 13), endDate = LocalDate(2026, 11, 15)),
@@ -187,8 +186,8 @@ class NextOccurrenceTest {
     }
 
     @Test
-    fun distantMonthlyProjectionsKeepLeapDaysTimeAndDuration() {
-        val schedule = Schedule(LocalDate(2026, 1, 31), time = LocalTime(20, 0), duration = 30.minutes)
+    fun distantMonthlyProjectionsKeepLeapDaysAndTime() {
+        val schedule = Schedule(LocalDate(2026, 1, 31), time = LocalTime(20, 0))
         val recurring = item(schedule, Recurrence.Months(1, 31))
         assertEquals(
             listOf(schedule.copy(date = LocalDate(2028, 2, 29)), schedule.copy(date = LocalDate(2028, 3, 31))),

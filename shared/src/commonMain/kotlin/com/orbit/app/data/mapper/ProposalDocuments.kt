@@ -46,7 +46,6 @@ internal data class ProposedScheduleDocument(
     val date: String,
     val time: String? = null,
     val endDate: String? = null,
-    val durationMinutes: Int? = null,
 )
 
 /**

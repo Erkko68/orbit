@@ -26,7 +26,7 @@ reply: one short sentence in the user's language that says what you changed, suc
 # The modules
 
 The item's fields are as the proposals below show them. The modules:
-- schedule: date (YYYY-MM-DD, today or later, from the calendar below), time (HH:MM, only when the time matters), endDate (after date, for a window, never with time), durationMinutes.
+- schedule: date (YYYY-MM-DD, today or later, from the calendar below), time (HH:MM, only when the time matters), endDate (after date, for a window, never with time).
 - recurrence, always with a schedule whose date is its next occurrence: {"unit": "day", "every": 2}, {"unit": "week", "every": 1, "weekdays": [1, 4]} (1 is Monday, 7 is Sunday), {"unit": "month", "every": 1, "dayOfMonth": 1}, and until (YYYY-MM-DD) when it stops.
 - assignment: {"mode": "member", "assignees": ["$user"]}, {"mode": "rotation", "order": ["$user", "Ben"]} (they take turns in this order, the first has it now; at least two members), or {"mode": "anyone"}. Write each member's name exactly as the space lists it below; "I", "me" and "my" are the user, $user. Ben is made up: use only the members listed below.
 - checklist: {"entries": [{"text": "Milk", "quantity": 2}, {"text": "Bread"}]}.

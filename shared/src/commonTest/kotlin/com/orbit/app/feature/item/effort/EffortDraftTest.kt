@@ -6,16 +6,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 class EffortDraftTest {
     @Test
-    fun opensOnWhatTheItemHasThenOnItsDurationThenOnNothing() {
-        assertEquals(EffortDraft(1, 30), EffortDraft.of(Effort(90), 45.minutes))
-        assertEquals(EffortDraft(0, 45), EffortDraft.of(null, 45.minutes))
-        assertEquals(EffortDraft(), EffortDraft.of(null, null))
-        assertEquals(EffortDraft(), EffortDraft.of(null, 200.hours))
+    fun opensOnWhatTheItemHasOrOnNothing() {
+        assertEquals(EffortDraft(1, 30), EffortDraft.of(Effort(90)))
+        assertEquals(EffortDraft(), EffortDraft.of(null))
     }
 
     @Test

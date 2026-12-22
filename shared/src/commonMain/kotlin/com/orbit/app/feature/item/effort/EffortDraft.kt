@@ -1,7 +1,6 @@
 package com.orbit.app.feature.item.effort
 
 import com.orbit.app.domain.model.Effort
-import kotlin.time.Duration
 
 private const val MINUTES_PER_HOUR = 60
 
@@ -25,16 +24,10 @@ data class EffortDraft(
     fun remove(): EffortDraft = copy(removing = true)
 
     companion object {
-        /** The sheet opened on what the item has, or on how long its schedule says it takes, or on nothing. */
-        fun of(effort: Effort?, duration: Duration?): EffortDraft {
-            val total = effort?.minutes ?: scheduledMinutes(duration)
+        /** The sheet opened on what the item has, or on nothing. */
+        fun of(effort: Effort?): EffortDraft {
+            val total = effort?.minutes ?: 0
             return EffortDraft(total / MINUTES_PER_HOUR, total % MINUTES_PER_HOUR)
-        }
-
-        /** How long the schedule says the item takes, when the wheel can show it, else nothing. */
-        private fun scheduledMinutes(duration: Duration?): Int {
-            val minutes = duration?.inWholeMinutes?.toInt()
-            return if (minutes != null && minutes in Effort.MINUTES) minutes else 0
         }
     }
 }

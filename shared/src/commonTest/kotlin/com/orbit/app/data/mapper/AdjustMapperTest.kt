@@ -44,7 +44,7 @@ class AdjustMapperTest {
         NewItem(
             "Bins",
             modules = ItemModules(
-                schedule = Schedule(LocalDate(2026, 12, 14), time = LocalTime(20, 0), duration = 5.minutes),
+                schedule = Schedule(LocalDate(2026, 12, 14), time = LocalTime(20, 0)),
                 recurrence = Recurrence.Weeks(1, setOf(DayOfWeek.THURSDAY, DayOfWeek.MONDAY)),
                 assignment = Assignment.Rotation(listOf("uid-ana", "uid-biel", "uid-carla"), current = "uid-biel"),
                 checklist = Checklist(listOf(ChecklistEntry("form-id", "Glass", quantity = 2, order = 0))),
@@ -69,7 +69,7 @@ class AdjustMapperTest {
         assertEquals("""[{"mine":true,"text":"The bins"}]""", data.getValue("conversation").toString())
         val proposals = data.getValue("proposals").jsonArray
         assertEquals(
-            """{"title":"Bins","modules":{"schedule":{"date":"2026-12-14","time":"20:00","durationMinutes":5},""" +
+            """{"title":"Bins","modules":{"schedule":{"date":"2026-12-14","time":"20:00"},""" +
                 """"recurrence":{"unit":"week","every":1,"weekdays":[1,4]},""" +
                 """"assignment":{"mode":"rotation","order":["m2","m3","m1"]},""" +
                 """"checklist":{"entries":[{"text":"Glass","quantity":2}]},"reminder":{"offsetsMinutes":[60]},""" +

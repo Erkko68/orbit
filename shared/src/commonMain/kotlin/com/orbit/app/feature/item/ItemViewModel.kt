@@ -200,7 +200,7 @@ class ItemViewModel(
 
     fun openEffort() {
         if (uiState.value.canSubmit) {
-            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort, uiState.value.schedule?.duration), failed = false) }
+            form.update { it.copy(effortDraft = EffortDraft.of(uiState.value.effort), failed = false) }
         }
     }
 
@@ -425,10 +425,6 @@ class ItemViewModel(
     fun toggleRepeatWeekday(day: DayOfWeek) = updateSchedule { it.withWeekdayToggled(day) }
 
     fun clearRepeatUntil() = updateSchedule { it.withoutRepeatUntil() }
-
-    fun onDurationHoursChange(hours: Int) = updateSchedule { it.withDurationHours(hours) }
-
-    fun onDurationMinutesChange(minutes: Int) = updateSchedule { it.withDurationMinutes(minutes) }
 
     fun onScheduleDatePicked(day: LocalDate) = updateSchedule { it.withPicked(day) }
 

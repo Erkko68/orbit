@@ -342,7 +342,7 @@ class ItemScreenTest : ComposeTest() {
         val id = createItem(
             NewItem(
                 "Dinner", modules = ItemModules(
-                    schedule = Schedule(LocalDate(2026, 10, 26), time = LocalTime(20, 0), duration = 30.minutes),
+                    schedule = Schedule(LocalDate(2026, 10, 26), time = LocalTime(20, 0)),
                     reminder = Reminder(listOf(Duration.ZERO, 10.minutes)),
                     assignment = Assignment.Anyone,
                 )
@@ -491,14 +491,13 @@ class ItemScreenTest : ComposeTest() {
         onNodeWithText("Pick a time").assertIsDisplayed()
         onNodeWithText("Choose").performScrollTo().performClick()
         onNodeWithText("09:00").assertIsDisplayed()
-        onNodeWithContentDescription("Min").performScrollTo().performTextInput("30")
 
         onNodeWithText("Save").performScrollTo().assertIsEnabled().performClick()
         waitForIdle()
 
         val saved = runBlocking { items.observeItems("space-1").first().single { it.id == itemId } }
         assertEquals(
-            Schedule(LocalDate(2026, 10, 26), time = LocalTime(9, 0), duration = 30.minutes),
+            Schedule(LocalDate(2026, 10, 26), time = LocalTime(9, 0)),
             saved.modules.schedule,
         )
         onNodeWithText("Save").assertDoesNotExist()

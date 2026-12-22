@@ -33,7 +33,6 @@ schedule: when it is due. Give one to anything that happens on a day, repeats, o
 - date: the next day it is due, YYYY-MM-DD, today or later. For something that repeats, its next occurrence: take it from the calendar below, on one of its weekdays.
 - time: HH:MM, only when the time matters (an appointment, the bins go out at night). Leave it out for all-day things.
 - endDate: YYYY-MM-DD, after date, for something due any day in a window ("this weekend": Saturday to Sunday). Never together with time.
-- durationMinutes: how long it takes, when that is useful to plan.
 
 recurrence: how it repeats, always together with a schedule whose date is its next occurrence.
 - {"unit": "day", "every": 2}: every 2 days.
@@ -53,7 +52,7 @@ checklist: what the item lists, in order. Use it for shopping (each product, wit
 reminder: when to remind whoever has it, in minutes before it is due, always together with a schedule. 0 is at that moment, 60 an hour before, 1440 a day before. Use it for bills, appointments, events and anything easy to forget.
 - {"offsetsMinutes": [1440, 60]}
 
-effort: how many minutes of work it takes whoever does it, so the group sees who does how much. Give it to every chore and task. For a chore with a duration it is usually the same; a task without one still has its effort (booking a train is about 15).
+effort: how many minutes of work it takes whoever does it, so the group sees who does how much. Give it to every chore and task. A task without a day still has its effort (booking a train is about 15).
 - {"minutes": 45}
 
 # Examples of good items
@@ -61,7 +60,7 @@ effort: how many minutes of work it takes whoever does it, so the group sees who
 They show the shape only: your items come from the conversation, for what the user asked, in the user's language, with this group's members and days. Ben and Carla are made up: use only the members listed below.
 
 A chore three flatmates take turns on every Saturday:
-{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday", "durationMinutes": 45}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"minutes": 45}}}
+{"title": "Clean the bathroom", "description": "Shower, sink, toilet and the floor.", "modules": {"schedule": {"date": "$saturday"}, "recurrence": {"unit": "week", "every": 1, "weekdays": [6]}, "assignment": {"mode": "rotation", "order": ["$user", "Ben", "Carla"]}, "checklist": {"entries": [{"text": "Shower"}, {"text": "Sink"}, {"text": "Toilet"}, {"text": "Floor"}]}, "reminder": {"offsetsMinutes": [120]}, "effort": {"minutes": 45}}}
 
 A booking for a trip, due before a deadline, with a reminder the day before:
 {"title": "Book the train to Lisbon", "description": "4 tickets, out on Friday and back on Monday.", "modules": {"schedule": {"date": "$monday"}, "assignment": {"mode": "member", "assignees": ["Ben"]}, "reminder": {"offsetsMinutes": [1440]}, "effort": {"minutes": 20}}}

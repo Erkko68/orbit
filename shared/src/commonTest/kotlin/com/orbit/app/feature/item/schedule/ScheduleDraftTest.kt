@@ -13,21 +13,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 
 class ScheduleDraftTest {
     private val day = LocalDate(2026, 10, 26)
 
     @Test
     fun opensOnWhatTheScheduleHolds() {
-        val editor = ScheduleDraft.of(Schedule(day, time = LocalTime(9, 5), duration = 90.minutes), recurrence = null, today = day)
+        val editor = ScheduleDraft.of(Schedule(day, time = LocalTime(9, 5)), recurrence = null, today = day)
 
         assertFalse(editor.window)
         assertEquals(LocalTime(9, 5), editor.time)
-        assertEquals(1, editor.durationHours)
-        assertEquals(30, editor.durationMinutes)
         assertEquals(LocalDate(2026, 10, 27), editor.endDate)
-        assertEquals(Schedule(day, time = LocalTime(9, 5), duration = 90.minutes), editor.schedule)
+        assertEquals(Schedule(day, time = LocalTime(9, 5)), editor.schedule)
     }
 
     @Test
@@ -36,13 +33,6 @@ class ScheduleDraftTest {
 
         assertTrue(editor.window)
         assertEquals(Schedule(day, endDate = LocalDate(2026, 10, 30)), editor.schedule)
-    }
-
-    @Test
-    fun theWheelsAddUpToTheLengthAndNothingOnThemIsNoLength() {
-        assertNull(ScheduleDraft(date = day).schedule?.duration)
-        assertEquals(90.minutes, ScheduleDraft(date = day, durationHours = 1, durationMinutes = 30).schedule?.duration)
-        assertEquals(6039.minutes, ScheduleDraft(date = day, durationHours = 99, durationMinutes = 99).schedule?.duration)
     }
 
     @Test
@@ -183,8 +173,6 @@ class ScheduleDraftTest {
     fun simpleFieldsChangeOnlyThemselves() {
         val draft = ScheduleDraft(date = day)
         assertTrue(draft.withWindow(true).window)
-        assertEquals(1, draft.withDurationHours(1).durationHours)
-        assertEquals(30, draft.withDurationMinutes(30).durationMinutes)
         assertEquals(ScheduleDate.END, draft.pickingDate(ScheduleDate.END).picking)
         assertNull(draft.pickingDate(ScheduleDate.END).closeDatePicker().picking)
         val ending = draft.copy(repeatUntil = day, picking = ScheduleDate.UNTIL).withoutRepeatUntil()

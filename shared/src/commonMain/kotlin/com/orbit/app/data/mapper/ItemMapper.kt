@@ -63,7 +63,6 @@ internal fun scheduleDocument(schedule: Schedule) = ScheduleDocument(
     date = schedule.date.toString(),
     time = schedule.time?.format(HOUR_MINUTE),
     endDate = schedule.endDate?.toString(),
-    durationMinutes = schedule.duration?.inWholeMinutes?.toInt(),
 )
 
 internal fun recurrenceDocument(recurrence: Recurrence): RecurrenceDocument {
@@ -190,7 +189,6 @@ private fun scheduleOf(document: ScheduleDocument): Schedule? = try {
         date = LocalDate.parse(document.date),
         time = document.time?.let(LocalTime::parse),
         endDate = document.endDate?.let(LocalDate::parse),
-        duration = document.durationMinutes?.minutes,
     )
 } catch (_: IllegalArgumentException) {
     null

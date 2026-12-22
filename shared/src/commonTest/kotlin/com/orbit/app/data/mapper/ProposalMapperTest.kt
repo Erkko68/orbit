@@ -39,7 +39,7 @@ class ProposalMapperTest {
     @Test
     fun readsEveryModuleAndMapsTheHandlesToTheMembers() {
         val proposal = """{"title":" Weekly shop ","description":"For the flat","modules":{""" +
-            """"schedule":{"date":"2026-11-09","time":"18:30","durationMinutes":45},""" +
+            """"schedule":{"date":"2026-11-09","time":"18:30"},""" +
             """"recurrence":{"unit":"week","every":1,"weekdays":[1,4],"until":"2027-06-30"},""" +
             """"assignment":{"mode":"member","assignees":["m2","m1"]},""" +
             """"checklist":{"entries":[{"text":"Milk","quantity":2},{"text":"Bread"}]},""" +
@@ -52,7 +52,7 @@ class ProposalMapperTest {
                 title = "Weekly shop",
                 description = "For the flat",
                 modules = ItemModules(
-                    schedule = Schedule(LocalDate(2026, 11, 9), LocalTime(18, 30), duration = 45.minutes),
+                    schedule = Schedule(LocalDate(2026, 11, 9), LocalTime(18, 30)),
                     recurrence = Recurrence.Weeks(1, setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), LocalDate(2027, 6, 30)),
                     assignment = Assignment.ToMembers(setOf("uid-biel", "uid-ana")),
                     checklist = Checklist(
@@ -125,7 +125,6 @@ class ProposalMapperTest {
         listOf(
             """"schedule":{"date":"2026-11-09","time":"21:00","endDate":"2026-11-10"}""",
             """"schedule":{"date":"2026-02-30"}""",
-            """"schedule":{"date":"2026-11-09","durationMinutes":0}""",
             """"recurrence":{"unit":"day","every":1}""",
             """"schedule":{"date":"2026-11-09"},"recurrence":{"unit":"year","every":1}""",
             """"schedule":{"date":"2026-11-09"},"recurrence":{"unit":"week","every":1,"weekdays":[8]}""",

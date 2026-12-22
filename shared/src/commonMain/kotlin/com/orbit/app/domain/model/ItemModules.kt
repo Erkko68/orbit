@@ -89,7 +89,6 @@ data class Schedule(
     val date: LocalDate,
     val time: LocalTime? = null,
     val endDate: LocalDate? = null,
-    val duration: Duration? = null,
 ) : Module {
     override val type get() = ModuleType.SCHEDULE
 

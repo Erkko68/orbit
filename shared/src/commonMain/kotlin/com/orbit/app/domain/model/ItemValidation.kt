@@ -9,7 +9,6 @@ sealed interface ItemError {
     data object TitleTooLong : ItemError
     data object TimeWithEndDate : ItemError
     data object EndNotAfterStart : ItemError
-    data object NonPositiveDuration : ItemError
     data object RecurrenceWithoutSchedule : ItemError
     data object NonPositiveInterval : ItemError
     data object NoWeekdays : ItemError
@@ -62,11 +61,9 @@ private fun titleErrors(title: String): List<ItemError> {
 fun scheduleErrors(schedule: Schedule?): List<ItemError> {
     if (schedule == null) return emptyList()
     val endDate = schedule.endDate
-    val duration = schedule.duration
     return listOfNotNull(
         ItemError.TimeWithEndDate.takeIf { endDate != null && schedule.time != null },
         ItemError.EndNotAfterStart.takeIf { endDate != null && endDate <= schedule.date },
-        ItemError.NonPositiveDuration.takeIf { duration != null && duration <= Duration.ZERO },
     )
 }
 
