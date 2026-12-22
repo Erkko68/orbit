@@ -193,7 +193,6 @@ The email is not stored: it comes from the Firebase Auth account.
 | `date` | string | yes | `YYYY-MM-DD`: the due date, or the first day of a window |
 | `time` | string | no | `HH:mm`. Absent means all day. Not with `endDate`. |
 | `endDate` | string | no | `YYYY-MM-DD`, after `date`: due any time in the window |
-| `durationMinutes` | integer | no | Greater than 0 |
 
 The *deadline* is `endDate`, or `date` without one: an open item is overdue once it is before today. The *due moment*, for reminders, is the deadline at `time`, or at 09:00 without one.
 
@@ -209,7 +208,7 @@ Repeats the schedule, so it needs `modules.schedule`: completing the item moves 
 | `dayOfMonth` | integer | for `month` | 1 to 31. A shorter month uses its last day. |
 | `until` | string | no | `YYYY-MM-DD`, not before `schedule.date`: the last day an occurrence may fall on |
 
-The next occurrence is the first date after both the schedule's date and the completion day that matches the rule. The time, the duration and the length of a window move with it.
+The next occurrence is the first date after both the schedule's date and the completion day that matches the rule. The time and the length of a window move with it.
 
 #### `modules.assignment`
 
@@ -258,7 +257,7 @@ A new item plans it before Create and writes it with the item. Completing copies
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `minutes` | integer | yes | The time the item takes, 1 to 6039 (99 h 99 min, the time wheel's most) ([ADR 0029](../adr/0029-effort-as-time.md)). The module is optional; the sheet opens on the item's duration. Items without it earn no effort. |
+| `minutes` | integer | yes | The time the item takes, 1 to 6039 (99 h 99 min, the time wheel's most) ([ADR 0029](../adr/0029-effort-as-time.md)). The module is optional. Items without it earn no effort. |
 
 Completing snapshots the minutes to the history, in the item's batch. Editing or removing effort does not rewrite
 past contributions. A repeat completion records its current snapshot but does not earn another contribution for

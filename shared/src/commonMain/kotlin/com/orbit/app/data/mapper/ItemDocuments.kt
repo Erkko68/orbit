@@ -38,7 +38,6 @@ internal class ScheduleDocument(
     val date: String,
     val time: String? = null,
     val endDate: String? = null,
-    val durationMinutes: Int? = null,
 )
 
 /** [unit] is `day`, `week` or `month`; [weekdays] are ISO day numbers (Monday is 1), only for `week`. */

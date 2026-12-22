@@ -10,10 +10,8 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
-import kotlin.time.Duration.Companion.minutes
 
 private val DefaultPickerTime = LocalTime(9, 0)
-private const val MINUTES_PER_HOUR = 60
 private const val MONTHS_PER_YEAR = 12
 
 /** Where the calendar's list of years ends, as M3's default does. */
@@ -29,9 +27,6 @@ data class ScheduleDraft(
     val endDate: LocalDate = date.nextDay(),
     /** The time of day, or none. Only for a due date. */
     val time: LocalTime? = null,
-    /** How long it takes, on the two wheels. Nothing on either means no length. */
-    val durationHours: Int = 0,
-    val durationMinutes: Int = 0,
     /** The first day the calendar offers. */
     val today: LocalDate = date,
     /** Which date the sheet is picking, if any. */
@@ -61,14 +56,11 @@ data class ScheduleDraft(
             else -> ScheduleStep.FORM
         }
 
-    private val minutes: Int get() = durationHours * MINUTES_PER_HOUR + durationMinutes
-
     private val candidate: Schedule
         get() = Schedule(
             date = date,
             time = time.takeIf { !window },
             endDate = endDate.takeIf { window },
-            duration = minutes.takeIf { it > 0 }?.minutes,
         )
 
     /** What Save writes with the schedule. A monthly repeat falls on the start's day of the month. */
@@ -179,10 +171,6 @@ data class ScheduleDraft(
     /** Leaves the item without a time, so it is due at any point of its day. */
     fun withoutTime(): ScheduleDraft = copy(time = null, pickingTime = false)
 
-    fun withDurationHours(hours: Int): ScheduleDraft = copy(durationHours = hours)
-
-    fun withDurationMinutes(minutes: Int): ScheduleDraft = copy(durationMinutes = minutes)
-
     fun openRepeat(): ScheduleDraft = copy(editingRepeat = true)
 
     fun closeRepeat(): ScheduleDraft = copy(editingRepeat = false)
@@ -207,14 +195,11 @@ data class ScheduleDraft(
 
     companion object {
         fun of(schedule: Schedule, recurrence: Recurrence?, today: LocalDate): ScheduleDraft {
-            val minutes = schedule.duration?.inWholeMinutes?.toInt() ?: 0
             return ScheduleDraft(
                 window = schedule.endDate != null,
                 date = schedule.date,
                 endDate = schedule.endDate ?: schedule.date.nextDay(),
                 time = schedule.time,
-                durationHours = minutes / MINUTES_PER_HOUR,
-                durationMinutes = minutes % MINUTES_PER_HOUR,
                 today = today,
             ).withRecurrence(recurrence)
         }

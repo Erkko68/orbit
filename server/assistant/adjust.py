@@ -30,7 +30,7 @@ from assistant.interview import (
 )
 from assistant.proposals import by_name, item_errors, load, renamed, with_handles
 
-ADJUST_PROMPT = Template((PROMPTS / "adjust.v3.md").read_text(encoding="utf-8"))
+ADJUST_PROMPT = Template((PROMPTS / "adjust.v4.md").read_text(encoding="utf-8"))
 
 # The adjustment schema's version this server writes. A change an older app cannot read gets a new version.
 ADJUSTMENT_VERSION = 1

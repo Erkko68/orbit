@@ -526,12 +526,10 @@ class ItemViewModelTest {
         model.pickScheduleDate(ScheduleDate.START)
         model.onScheduleDatePicked(LocalDate(2026, 10, 27))
         model.onScheduleTimePicked(18, 30)
-        model.onDurationHoursChange(1)
-        model.onDurationMinutesChange(45)
         model.saveSchedule()
 
         val saved = items.observeItems("space-1").first().single { it.id == id }.modules.schedule
-        assertEquals(Schedule(LocalDate(2026, 10, 27), time = LocalTime(18, 30), duration = 105.minutes), saved)
+        assertEquals(Schedule(LocalDate(2026, 10, 27), time = LocalTime(18, 30)), saved)
         assertNull(model.uiState.value.scheduleDraft)
     }
 
@@ -1518,23 +1516,6 @@ class ItemViewModelTest {
 
         model.clearScheduleTime()
         assertNull(model.uiState.value.scheduleDraft!!.time)
-    }
-
-    @Test
-    fun aLengthGoesOnTheWheelsAndZeroTakesItOff() = runTest {
-        val id = createItem(ItemModules(schedule = Schedule(LocalDate(2026, 10, 26), duration = 45.minutes)))
-        val model = track(ItemViewModel("space-1", id, "", items, spaces, auth, PlanDraft()))
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
-        model.uiState.first { !it.loading }
-        model.editSchedule()
-
-        assertEquals(0, model.uiState.value.scheduleDraft?.durationHours)
-        assertEquals(45, model.uiState.value.scheduleDraft?.durationMinutes)
-
-        model.onDurationMinutesChange(0)
-        model.saveSchedule()
-
-        assertNull(items.observeItems("space-1").first().single { it.id == id }.modules.schedule?.duration)
     }
 
     @Test

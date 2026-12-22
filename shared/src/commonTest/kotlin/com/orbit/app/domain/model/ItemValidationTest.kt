@@ -39,7 +39,7 @@ class ItemValidationTest {
     @Test
     fun validItemHasNoErrors() {
         val modules = ItemModules(
-            schedule = Schedule(friday, time = LocalTime(20, 0), duration = 30.minutes),
+            schedule = Schedule(friday, time = LocalTime(20, 0)),
             assignment = Assignment.ToMembers(setOf("ana")),
             checklist = Checklist(listOf(ChecklistEntry("1", "Milk", quantity = 2))),
             reminder = Reminder(listOf(Duration.ZERO)),
@@ -65,10 +65,6 @@ class ItemValidationTest {
         assertEquals(
             listOf(ItemError.EndNotAfterStart),
             errors(modules = ItemModules(Schedule(friday, endDate = friday))),
-        )
-        assertEquals(
-            listOf(ItemError.NonPositiveDuration),
-            errors(modules = ItemModules(Schedule(friday, duration = Duration.ZERO))),
         )
     }
 

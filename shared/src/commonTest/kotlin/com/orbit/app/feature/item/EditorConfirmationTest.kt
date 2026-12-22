@@ -199,7 +199,7 @@ class EditorConfirmationTest {
 
         fun change(model: ItemViewModel) = when (this) {
             WHO -> model.toggleAnyone()
-            WHEN -> model.onDurationHoursChange(2)
+            WHEN -> model.onScheduleTimePicked(18, 30)
             EFFORT -> model.onEffortMinutesChange(5)
             REMINDER -> model.addReminderOffset(20.minutes)
             CHECKLIST -> model.onChecklistTextChange("Oat milk")

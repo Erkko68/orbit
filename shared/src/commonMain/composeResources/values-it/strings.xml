@@ -232,7 +232,6 @@
     <string name="schedule_pick_time">Scegli un orario</string>
     <string name="schedule_add_time">Aggiungi un orario</string>
     <string name="schedule_no_time">Nessun orario</string>
-    <string name="schedule_how_long">Quanto dura</string>
     <string name="schedule_tap_to_change">Tocca per cambiare</string>
     <string name="schedule_tap_to_set">Facoltativo</string>
     <string name="schedule_repeat">Ripeti</string>

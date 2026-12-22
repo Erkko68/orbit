@@ -95,7 +95,7 @@ NOT_PLANS = [
         plan_with(item=item_with(schedule={"time": "21:00"})),
         plan_with(item=item_with(schedule={"date": "9/11/2026"})),
         plan_with(item=item_with(schedule={"date": "2026-11-09", "time": "25:00"})),
-        plan_with(item=item_with(schedule={"date": "2026-11-09", "durationMinutes": 0})),
+        plan_with(item=item_with(schedule={"date": "2026-11-09", "durationMinutes": 30})),
         plan_with(item=item_with(assignment={"mode": "member"})),
         plan_with(item=item_with(assignment={"mode": "member", "assignees": []})),
         plan_with(item=item_with(assignment={"mode": "member", "assignees": ["Ana"]})),

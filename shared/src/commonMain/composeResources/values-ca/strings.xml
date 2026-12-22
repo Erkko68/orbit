@@ -232,7 +232,6 @@
     <string name="schedule_pick_time">Tria una hora</string>
     <string name="schedule_add_time">Afegeix una hora</string>
     <string name="schedule_no_time">Sense hora</string>
-    <string name="schedule_how_long">Quant dura</string>
     <string name="schedule_tap_to_change">Toca per canviar</string>
     <string name="schedule_tap_to_set">Opcional</string>
     <string name="schedule_repeat">Repetir</string>
